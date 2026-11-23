@@ -1681,10 +1681,12 @@
                         </div>
                     </div>
 
-                    <!-- Right Stats: Gold Coin Counter -->
-                    <div id="ringsCoinBadge" style="display: flex; align-items: center; gap: 5px; background: #fef3c7; border: 1px solid #fde68a; padding: 4px 10px; border-radius: 12px; box-shadow: 0 1px 4px rgba(245,158,11,0.15);">
-                        <span style="font-size: 16px;">🪙</span>
-                        <span id="ringsCoinCountDisplay" style="font-size: 15px; font-weight: 900; color: #b45309;">241</span>
+                    <!-- Right Stats: Quick Restart Button -->
+                    <div style="display: flex; align-items: center; gap: 5px;">
+                        <button type="button" onclick="resetCurrentRingsLevel()" title="Restart Level"
+                            style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 14px; cursor: pointer; color: #475569; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                            🔄
+                        </button>
                     </div>
                 </div>
 
@@ -13490,7 +13492,7 @@
 function generateClaspLevels(W, H) {
     var levels = [];
 
-    var cRing = function(id, nx, ny, nr, color, gapAngleDeg, gapSpanDeg, startAngleDeg, hasCoin, isFrozen) {
+    var cRing = function(id, nx, ny, nr, color, gapAngleDeg, gapSpanDeg, startAngleDeg, _legacyCoin, isFrozen) {
         return {
             id: id, type: 'C_RING',
             cx: nx * W, cy: ny * H, r: nr * W,
@@ -13499,8 +13501,6 @@ function generateClaspLevels(W, H) {
             targetAngle: ((startAngleDeg || 0) * Math.PI) / 180,
             gapAngle: ((gapAngleDeg || 0) * Math.PI) / 180,
             gapSpan: ((gapSpanDeg || 110) * Math.PI) / 180,
-            hasCoin: !!hasCoin,
-            coinCollected: false,
             isFrozen: !!isFrozen,
             isEscaping: false, isEscaped: false,
             escapeVx: 0, escapeVy: 0, escapeAlpha: 1.0,
@@ -13508,14 +13508,12 @@ function generateClaspLevels(W, H) {
         };
     };
 
-    var oRing = function(id, nx, ny, nr, color, hasCoin, isFrozen) {
+    var oRing = function(id, nx, ny, nr, color, _legacyCoin, isFrozen) {
         return {
             id: id, type: 'O_RING',
             cx: nx * W, cy: ny * H, r: nr * W,
             thick: 16, color: color,
             angle: 0, targetAngle: 0,
-            hasCoin: !!hasCoin,
-            coinCollected: false,
             isFrozen: !!isFrozen,
             isEscaping: false, isEscaped: false,
             escapeVx: 0, escapeVy: 0, escapeAlpha: 1.0,
@@ -13523,15 +13521,13 @@ function generateClaspLevels(W, H) {
         };
     };
 
-    var sBar = function(id, nx, ny, nlen, angleDeg, color, hasCoin, isFrozen) {
+    var sBar = function(id, nx, ny, nlen, angleDeg, color, _legacyCoin, isFrozen) {
         return {
             id: id, type: 'STRAIGHT_BAR',
             cx: nx * W, cy: ny * H, len: nlen * W,
             thick: 14, color: color,
             angle: ((angleDeg || 0) * Math.PI) / 180,
             slideOffset: 0, targetSlideOffset: 0,
-            hasCoin: !!hasCoin,
-            coinCollected: false,
             isFrozen: !!isFrozen,
             isEscaping: false, isEscaped: false,
             escapeVx: 0, escapeVy: 0, escapeAlpha: 1.0,
@@ -13539,7 +13535,7 @@ function generateClaspLevels(W, H) {
         };
     };
 
-    var lBar = function(id, nx, ny, nlen, angleDeg, color, hookSide, hasCoin, isFrozen) {
+    var lBar = function(id, nx, ny, nlen, angleDeg, color, hookSide, _legacyCoin, isFrozen) {
         return {
             id: id, type: 'L_BAR',
             cx: nx * W, cy: ny * H, len: nlen * W,
@@ -13547,8 +13543,6 @@ function generateClaspLevels(W, H) {
             angle: ((angleDeg || 0) * Math.PI) / 180,
             hookSide: hookSide || 1,
             slideOffset: 0, targetSlideOffset: 0,
-            hasCoin: !!hasCoin,
-            coinCollected: false,
             isFrozen: !!isFrozen,
             isEscaping: false, isEscaped: false,
             escapeVx: 0, escapeVy: 0, escapeAlpha: 1.0,
@@ -13556,15 +13550,13 @@ function generateClaspLevels(W, H) {
         };
     };
 
-    var uBar = function(id, nx, ny, nlen, nwidth, angleDeg, color, hasCoin, isFrozen) {
+    var uBar = function(id, nx, ny, nlen, nwidth, angleDeg, color, _legacyCoin, isFrozen) {
         return {
             id: id, type: 'U_BAR',
             cx: nx * W, cy: ny * H, len: nlen * W, width: (nwidth || 0.12) * W,
             thick: 14, color: color,
             angle: ((angleDeg || 0) * Math.PI) / 180,
             slideOffset: 0, targetSlideOffset: 0,
-            hasCoin: !!hasCoin,
-            coinCollected: false,
             isFrozen: !!isFrozen,
             isEscaping: false, isEscaped: false,
             escapeVx: 0, escapeVy: 0, escapeAlpha: 1.0,
@@ -14241,7 +14233,6 @@ function generateClaspLevels(W, H) {
         clasps: [],
         movesLeft: 20,
         timeLeft: 100,
-        coins: 241,
         rocketBoosters: 3,
         hammerBoosters: 3,
         isPaused: false,
@@ -14265,15 +14256,12 @@ function generateClaspLevels(W, H) {
 
         // Particles & VFX
         particles: [],
-        flyingCoins: [],
         floatingTexts: [],
         comboCount: 0
     };
 
     function loadSavedArcadeProgress() {
         try {
-            var savedCoins = localStorage.getItem('restro_rings_coins');
-            if (savedCoins !== null) ringsState.coins = parseInt(savedCoins, 10) || 241;
             var savedRockets = localStorage.getItem('restro_rings_rockets');
             if (savedRockets !== null) ringsState.rocketBoosters = parseInt(savedRockets, 10);
             var savedHammers = localStorage.getItem('restro_rings_hammers');
@@ -14283,7 +14271,6 @@ function generateClaspLevels(W, H) {
 
     function saveArcadeProgress() {
         try {
-            localStorage.setItem('restro_rings_coins', ringsState.coins);
             localStorage.setItem('restro_rings_rockets', ringsState.rocketBoosters);
             localStorage.setItem('restro_rings_hammers', ringsState.hammerBoosters);
         } catch (e) {}
@@ -14451,11 +14438,6 @@ function generateClaspLevels(W, H) {
             fadeSpeed: 0.75
         });
 
-        if (piece.hasCoin && !piece.coinCollected) {
-            piece.coinCollected = true;
-            collectCoin(piece.cx, piece.cy);
-        }
-
         spawnSparks(piece.cx, piece.cy, piece.color, 18);
 
         checkIceThaw(piece);
@@ -14563,38 +14545,6 @@ function generateClaspLevels(W, H) {
         }
 
         return anyEscaped;
-    }
-
-    // --- COIN & PARTICLE SYSTEM ---
-    function collectCoin(startX, startY) {
-        playRingsSound('coin');
-        ringsState.coins += 1;
-        saveArcadeProgress();
-        updateHUD();
-
-        var hudCoinElem = document.getElementById('ringsCoinBadge');
-        var targetX = 420 - 40;
-        var targetY = -20;
-        if (hudCoinElem && ringsCanvas) {
-            var canvasRect = ringsCanvas.getBoundingClientRect();
-            var coinRect = hudCoinElem.getBoundingClientRect();
-            targetX = (coinRect.left + coinRect.width / 2) - canvasRect.left;
-            targetY = (coinRect.top + coinRect.height / 2) - canvasRect.top;
-        }
-
-        ringsState.flyingCoins.push({
-            x: startX, y: startY,
-            startX: startX, startY: startY,
-            targetX: targetX, targetY: targetY,
-            t: 0
-        });
-
-        ringsState.floatingTexts.push({
-            x: startX, y: startY - 15,
-            text: "+1 🪙",
-            alpha: 1.0,
-            vy: -45
-        });
     }
 
     function spawnSparks(x, y, color, count) {
@@ -14793,7 +14743,6 @@ function generateClaspLevels(W, H) {
         ringsState.hintPieceId = null;
         ringsState.particles = [];
         ringsState.comboCount = 0;
-        ringsState.flyingCoins = [];
         ringsState.floatingTexts = [];
 
         updateHUD();
@@ -14895,13 +14844,11 @@ function generateClaspLevels(W, H) {
         var leftDisplay = document.getElementById('ringsRemainingDisplay');
         var movesDisplay = document.getElementById('ringsMovesDisplay');
         var badgeDisplay = document.getElementById('ringsLevelBadge');
-        var coinDisplay = document.getElementById('ringsCoinCountDisplay');
 
         var remaining = ringsState.pieces.filter(function(p) { return !p.isEscaped && !p.isEscaping; }).length;
         if (leftDisplay) leftDisplay.innerText = remaining;
         if (movesDisplay) movesDisplay.innerText = ringsState.movesLeft;
         if (badgeDisplay) badgeDisplay.innerText = 'Level ' + (ringsState.levelIdx + 1);
-        if (coinDisplay) coinDisplay.innerText = ringsState.coins;
     }
 
     window.pauseOrExitRingsGame = function() {
@@ -15260,19 +15207,6 @@ function generateClaspLevels(W, H) {
             }
         }
 
-        for (var c = 0; c < ringsState.pieces.length; c++) {
-            var cp = ringsState.pieces[c];
-            if (cp.hasCoin && !cp.coinCollected && !cp.isEscaped) {
-                var coinX = cp.cx;
-                var coinY = cp.cy;
-                if (cp.type === 'STRAIGHT_BAR' || cp.type === 'L_BAR' || cp.type === 'U_BAR') {
-                    coinX += (cp.slideOffset || 0) * Math.cos(cp.angle);
-                    coinY += (cp.slideOffset || 0) * Math.sin(cp.angle);
-                }
-                drawCoinAt(ctx, coinX, coinY);
-            }
-        }
-
         for (var f = 0; f < ringsState.pieces.length; f++) {
             var fp = ringsState.pieces[f];
             if (fp.isFrozen && !fp.isEscaped) {
@@ -15281,7 +15215,6 @@ function generateClaspLevels(W, H) {
         }
 
         renderParticles(ctx, dt);
-        renderFlyingCoins(ctx, dt);
         renderFloatingTexts(ctx, dt);
 
         if (ringsState.hintPulseTime > 0) {
@@ -15668,43 +15601,6 @@ function generateClaspLevels(W, H) {
         ctx.restore();
     }
 
-    function drawCoinAt(ctx, x, y) {
-        ctx.save();
-        ctx.translate(x, y);
-
-        ctx.fillStyle = 'rgba(0,0,0,0.14)';
-        ctx.beginPath();
-        ctx.arc(1, 2.5, 14, 0, Math.PI * 2);
-        ctx.fill();
-
-        var rimGrad = ctx.createLinearGradient(-13, -13, 13, 13);
-        rimGrad.addColorStop(0, '#fef08a');
-        rimGrad.addColorStop(0.4, '#eab308');
-        rimGrad.addColorStop(1, '#ca8a04');
-        ctx.fillStyle = rimGrad;
-        ctx.beginPath();
-        ctx.arc(0, 0, 13, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#fde047';
-        ctx.beginPath();
-        ctx.arc(0, 0, 10, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#a16207';
-        ctx.font = 'bold 12px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('$', 0, 0.5);
-
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-        ctx.beginPath();
-        ctx.arc(-4, -4, 2, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.restore();
-    }
-
     function drawIceOverlay(ctx, p) {
         ctx.save();
         var iceX = p.cx;
@@ -15796,23 +15692,6 @@ function generateClaspLevels(W, H) {
 
             if (pt.life <= 0) {
                 ringsState.particles.splice(i, 1);
-            }
-        }
-    }
-
-    function renderFlyingCoins(ctx, dt) {
-        for (var i = ringsState.flyingCoins.length - 1; i >= 0; i--) {
-            var fc = ringsState.flyingCoins[i];
-            fc.t += dt * 2.2;
-            var t = Math.min(1.0, fc.t);
-
-            var curX = fc.startX + (fc.targetX - fc.startX) * t;
-            var curY = fc.startY + (fc.targetY - fc.startY) * t - Math.sin(t * Math.PI) * 55;
-
-            drawCoinAt(ctx, curX, curY);
-
-            if (t >= 1.0) {
-                ringsState.flyingCoins.splice(i, 1);
             }
         }
     }
