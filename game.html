@@ -1206,7 +1206,8 @@
 
         .game-box.fullscreen-arcade-active .game-nav #navTOWER,
         .game-box.fullscreen-arcade-active .game-nav #navHOCKEY,
-        .game-box.fullscreen-arcade-active .game-nav #navARROW {
+        .game-box.fullscreen-arcade-active .game-nav #navARROW,
+        .game-box.fullscreen-arcade-active .game-nav #navRINGS {
             grid-column: auto !important;
         }
 
@@ -1502,6 +1503,17 @@
                 </div>
                 <span>Arrows</span>
             </button>
+            <button id="navRINGS" onclick="switchGameMode('RINGS')">
+                <div
+                    style="width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #00f2fe, #a855f7); border-radius: 6px; box-shadow: 0 0 8px rgba(168, 85, 247, 0.5);">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#ffffff" stroke-width="2.5"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="9" cy="12" r="5" stroke-dasharray="24 7"></circle>
+                        <circle cx="15" cy="12" r="5" stroke-dasharray="24 7" stroke="#f1c40f"></circle>
+                    </svg>
+                </div>
+                <span>Rings</span>
+            </button>
         </div>
         <div class="arcade-top-actions">
             <button type="button" id="exitGameBtn" onclick="exitGameEngine()">🔙 Back to Table Menu</button>
@@ -1594,7 +1606,7 @@
                 </div>
 
                 <!-- Canvas with RestroFlow Neon Arcade Glow -->
-                <canvas id="arrowCanvas" width="440" height="480"
+                <canvas id="arrowCanvas" width="400" height="380"
                     style="background: #0b0e17; border-radius: 14px; box-shadow: 0 0 30px rgba(0, 242, 254, 0.25), inset 0 0 20px rgba(0, 0, 0, 0.85); border: 2px solid rgba(0, 242, 254, 0.35); max-width: 100%; touch-action: manipulation; cursor: pointer; display: none;"></canvas>
 
                 <!-- Sleek RestroFlow Toolbar -->
@@ -1640,6 +1652,127 @@
                 </div>
             </div>
 
+            <!-- Rotate the Rings Arcade Engine Interface (Light Studio Aesthetic) -->
+            <div id="ringsGameWrapper" style="display: none; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 480px; margin: 0 auto; box-sizing: border-box; touch-action: none; user-select: none;">
+                <!-- Sleek Modern RestroFlow Light Arcade Top Bar -->
+                <div id="ringsHUD" style="display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 4px 10px; margin-bottom: 4px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,0.04); box-sizing: border-box;">
+                    <!-- Pause & Sound Controls -->
+                    <div style="display: flex; align-items: center; gap: 5px;">
+                        <button type="button" onclick="pauseOrExitRingsGame()" title="Pause Game"
+                            style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 14px; cursor: pointer; color: #475569; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                            ⏸️
+                        </button>
+                        <button type="button" id="btnRingsSoundToggle" onclick="toggleRingsMute()" title="Toggle Sound"
+                            style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 14px; cursor: pointer; color: #475569; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                            🔊
+                        </button>
+                    </div>
+
+                    <!-- Center Stats: Level Badge & Moves & Pieces -->
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span id="ringsLevelBadge" style="font-size: 11px; font-weight: 800; color: #0284c7; background: #e0f2fe; padding: 4px 10px; border-radius: 8px; border: 1px solid #bae6fd;">Level 1</span>
+                        <div style="display: flex; align-items: center; gap: 4px;">
+                            <span style="font-size: 10px; font-weight: 800; color: #64748b;">MOVES:</span>
+                            <span id="ringsMovesDisplay" style="font-size: 15px; font-weight: 900; color: #7c3aed; min-width: 20px;">12</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 4px;">
+                            <span style="font-size: 10px; font-weight: 800; color: #64748b;">LEFT:</span>
+                            <span id="ringsRemainingDisplay" style="font-size: 15px; font-weight: 900; color: #0f172a; min-width: 20px;">2</span>
+                        </div>
+                    </div>
+
+                    <!-- Right Stats: Gold Coin Counter -->
+                    <div id="ringsCoinBadge" style="display: flex; align-items: center; gap: 5px; background: #fef3c7; border: 1px solid #fde68a; padding: 4px 10px; border-radius: 12px; box-shadow: 0 1px 4px rgba(245,158,11,0.15);">
+                        <span style="font-size: 16px;">🪙</span>
+                        <span id="ringsCoinCountDisplay" style="font-size: 15px; font-weight: 900; color: #b45309;">241</span>
+                    </div>
+                </div>
+
+                <!-- Dedicated Light Studio Canvas for Rotate the Rings -->
+                <canvas id="ringsCanvas" width="420" height="490"
+                    style="background: #f8fafc; border-radius: 18px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04); border: 2px solid #e2e8f0; max-width: 100%; touch-action: none; cursor: grab; display: none;"></canvas>
+
+                <!-- Boosters & Stars Action Bar (Directly beneath Canvas) -->
+                <div id="ringsBoosterBar" style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 4px; padding: 4px 10px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,0.04); box-sizing: border-box;">
+                    <!-- Boosters -->
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <button type="button" id="btnRocketBooster" onclick="activateRocketBooster()" title="Rocket Booster: Blast away any piece"
+                            style="position: relative; width: 44px; height: 44px; border-radius: 12px; background: #93c5fd; border: 1px solid #60a5fa; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 3px 8px rgba(59,130,246,0.25); transition: all 0.2s;">
+                            🚀
+                            <span id="rocketBoosterCount" style="position: absolute; top: -4px; right: -4px; background: #ffffff; color: #1e293b; font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">3</span>
+                        </button>
+                        <button type="button" id="btnHammerBooster" onclick="activateHammerBooster()" title="Hammer Booster: Smash any clasp lock"
+                            style="position: relative; width: 44px; height: 44px; border-radius: 12px; background: #93c5fd; border: 1px solid #60a5fa; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 3px 8px rgba(59,130,246,0.25); transition: all 0.2s;">
+                            🔨
+                            <span id="hammerBoosterCount" style="position: absolute; top: -4px; right: -4px; background: #ffffff; color: #1e293b; font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">3</span>
+                        </button>
+                        <span id="boosterHelpText" style="font-size: 10px; font-weight: 700; color: #64748b; margin-left: 2px;"></span>
+                    </div>
+
+                    <!-- 3-Star RestroFlow Discount Milestones -->
+                    <div id="ringsStarsMilestones" style="display: flex; align-items: center; gap: 12px;">
+                        <div id="starMilestone1" style="display: flex; flex-direction: column; align-items: center; opacity: 0.45; transition: all 0.3s;" title="Clear 3 levels for +5% discount">
+                            <span style="font-size: 20px; filter: drop-shadow(0 2px 4px rgba(245,158,11,0.4));">⭐</span>
+                            <span style="font-size: 10px; font-weight: 900; color: #b45309;">+5%</span>
+                        </div>
+                        <div id="starMilestone2" style="display: flex; flex-direction: column; align-items: center; opacity: 0.45; transition: all 0.3s;" title="Clear 8 levels for +10% discount">
+                            <span style="font-size: 20px; filter: drop-shadow(0 2px 4px rgba(245,158,11,0.4));">⭐</span>
+                            <span style="font-size: 10px; font-weight: 900; color: #b45309;">+10%</span>
+                        </div>
+                        <div id="starMilestone3" style="display: flex; flex-direction: column; align-items: center; opacity: 0.45; transition: all 0.3s;" title="Clear 15 levels for +15% discount">
+                            <span style="font-size: 20px; filter: drop-shadow(0 2px 4px rgba(245,158,11,0.4));">⭐</span>
+                            <span style="font-size: 10px; font-weight: 900; color: #b45309;">+15%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rings Controls Toolbar -->
+                <div id="ringsControls" style="display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: 100%; margin-top: 4px; padding: 2px; box-sizing: border-box;">
+                    <div style="display: flex; align-items: center; gap: 4px;">
+                        <span style="font-size: 11px; font-weight: 700; color: #475569;">LVL:</span>
+                        <select id="ringsLevelSelect" onchange="selectRingsLevel(parseInt(this.value))"
+                            style="background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 11px; padding: 5px 7px; font-weight: 600; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.05); max-width: 170px;">
+                            <option value="0">1: Duo Link 🟢 (2 Rings)</option>
+                            <option value="1">2: Trio Chain 🔗 (3 Rings)</option>
+                            <option value="2">3: Triangle Gate 📐 (3 Rings)</option>
+                            <option value="3">4: Four-Ring Clover 🍀 (4 Rings)</option>
+                            <option value="4">5: First Slider 🚀 (2 Pieces)</option>
+                            <option value="5">6: Hook & Lock 🪝 (2 Pieces)</option>
+                            <option value="6">7: Twin Sliders ⚔️ (3 Pieces)</option>
+                            <option value="7">8: Crossroad Lock ➕ (3 Pieces)</option>
+                            <option value="8">9: Concentric Core 🎯 (3 Pieces)</option>
+                            <option value="9">10: Candy Orb 'H' 🍬 (8 Pieces)</option>
+                            <option value="10">11: Space Rocket 🛰️ (8 Pieces)</option>
+                            <option value="11">12: Triple Gear Nexus ⚙️ (4 Pieces)</option>
+                            <option value="12">13: Quad Maze 🌀 (5 Pieces)</option>
+                            <option value="13">14: Double Padlock 🔐 (5 Pieces)</option>
+                            <option value="14">15: Pentagram Star 🌟 (5 Pieces)</option>
+                            <option value="15">16: Pinwheel Swirl 🏵️ (6 Pieces)</option>
+                            <option value="16">17: Anchor & Chain ⚓ (7 Pieces)</option>
+                            <option value="17">18: Orbit Satellite 🪐 (7 Pieces)</option>
+                            <option value="18">19: Dragon Tail 🐉 (8 Pieces)</option>
+                            <option value="19">20: Royal Crown 👑 (8 Pieces)</option>
+                            <option value="20">21: Cyber Matrix 🌐 (8 Pieces)</option>
+                            <option value="21">22: Titan Fortress 🛡️ (8 Pieces)</option>
+                            <option value="22">23: Galaxy Spiral 🌌 (8 Pieces)</option>
+                            <option value="23">24: Enigma Knot 🔮 (8 Pieces)</option>
+                            <option value="24">25: Master Untangle 🏆 (10 Pieces)</option>
+                        </select>
+                    </div>
+                    <button type="button" onclick="triggerRingsHint()" title="Highlight solvable ring"
+                        style="background: linear-gradient(135deg, #f59e0b, #d97706); color: #ffffff; border: none; font-size: 11px; font-weight: 800; padding: 6px 11px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 3px 10px rgba(245,158,11,0.35);">
+                        💡 Hint (<span id="ringsHintCountDisplay">2</span>)
+                    </button>
+                    <button type="button" onclick="resetCurrentRingsLevel()" title="Restart current level"
+                        style="background: #ffffff; color: #475569; border: 1px solid #cbd5e1; font-size: 11px; font-weight: 700; padding: 6px 10px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        🔄 Reset
+                    </button>
+                    <button type="button" onclick="cycleRingsTheme()" title="Switch Visual Theme"
+                        style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-size: 11px; font-weight: 700; padding: 6px 10px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        🎨 <span id="ringsThemeLabel">Light Studio</span>
+                    </button>
+                </div>
+            </div>
             <!-- Touch Controls & Level Toolbar for Brick Breaker -->
             <div class="control-pad brick-controls-panel" id="brickControls" style="display: none;">
                 <div class="brick-btn-row">
@@ -1762,11 +1895,13 @@
         if (typeof window.rules === 'undefined') {
             window.rules = JSON.parse(localStorage.getItem('gameRulesConfig')) || {
                 flappyTar: 5, flappyDisc: 10, spaceTar: 3, spaceDisc: 15, snakeTar: 10, snakeDisc: 12, brickTar: 3, brickDisc: 8,
-                towerTar: 3, towerDisc: 15, hockeyTar: 5, hockeyDisc: 15, arrowTar: 3, arrowDisc: 12 // Seeded baseline default rules
+                towerTar: 3, towerDisc: 15, hockeyTar: 5, hockeyDisc: 15, arrowTar: 3, arrowDisc: 12, ringsTar: 3, ringsDisc: 10 // Seeded baseline default rules
             };
         }
         if (window.rules) {
             if (!window.rules.arrowTar) window.rules.arrowTar = 3;
+            if (!window.rules.ringsTar) window.rules.ringsTar = 3;
+            if (!window.rules.ringsDisc) window.rules.ringsDisc = 10;
             if (!window.rules.arrowDisc) window.rules.arrowDisc = 12;
         }
         rules = window.rules;
@@ -2062,6 +2197,10 @@
         var towerHasTapped = false;
         var towerMaxCombo = 0;
         var towerClawOpen = 0;
+        var towerWindSpeed = 0;
+        var towerTargetWind = 0;
+        var towerWindTimer = 0;
+        var towerWindGustParticles = [];
 
         // ===================================================================
         //GAME SWITCHER & CONTROLLER DISPATCHER
@@ -2089,7 +2228,10 @@
             if (document.getElementById('towerCanvas')) document.getElementById('towerCanvas').style.display = 'none';
             if (document.getElementById('hockeyCanvas')) document.getElementById('hockeyCanvas').style.display = 'none';
             if (document.getElementById('arrowCanvas')) document.getElementById('arrowCanvas').style.display = 'none';
+            if (document.getElementById('ringsCanvas')) document.getElementById('ringsCanvas').style.display = 'none';
+            if (typeof stopRingsGame === 'function') stopRingsGame();
             if (document.getElementById('arrowGameWrapper')) document.getElementById('arrowGameWrapper').style.display = 'none';
+            if (document.getElementById('ringsGameWrapper')) document.getElementById('ringsGameWrapper').style.display = 'none';
             if (document.getElementById('hockeyControls')) document.getElementById('hockeyControls').style.display = 'none';
             if (document.getElementById('couponDisplay')) document.getElementById('couponDisplay').style.display = 'none';
             if (document.getElementById('inGameLossOverlay')) document.getElementById('inGameLossOverlay').style.display = 'none';
@@ -2149,13 +2291,15 @@
             if (lossOverlay) lossOverlay.style.display = "none";
 
             // 3. Reset and hide all game canvases to eliminate overlap
-            const allGameCanvasIds = ['flappyCanvas', 'spaceCanvas', 'snakeCanvas', 'brickCanvas', 'towerCanvas', 'hockeyCanvas', 'arrowCanvas'];
+            const allGameCanvasIds = ['flappyCanvas', 'spaceCanvas', 'snakeCanvas', 'brickCanvas', 'towerCanvas', 'hockeyCanvas', 'arrowCanvas', 'ringsCanvas'];
             allGameCanvasIds.forEach(id => {
                 const targetElement = document.getElementById(id);
                 if (targetElement) targetElement.style.display = 'none';
             });
             const arrowWrapperElem = document.getElementById('arrowGameWrapper');
             if (arrowWrapperElem) arrowWrapperElem.style.display = (activeGameMode === 'ARROW') ? 'flex' : 'none';
+            const ringsWrapperElem = document.getElementById('ringsGameWrapper');
+            if (ringsWrapperElem) ringsWrapperElem.style.display = (activeGameMode === 'RINGS') ? 'flex' : 'none';
 
             // 4. Toggle specific mobile touch controls (Space & Snake handled via direct screen touch/swipe)
             const brickControls = document.getElementById('brickControls');
@@ -2277,6 +2421,24 @@
                     initArrowGame();
                 }
             }
+            else if (activeGameMode === 'RINGS') {
+                const ringsWrapper = document.getElementById('ringsGameWrapper');
+                if (ringsWrapper) ringsWrapper.style.display = 'flex';
+                ringsCanvasElement = document.getElementById('ringsCanvas');
+                if (ringsCanvasElement) {
+                    let rw = Math.min(window.innerWidth * 0.95, 480);
+                    let rh = Math.min(window.innerHeight * 0.65, 520);
+                    if (rw < 320) rw = 320;
+                    if (rh < 380) rh = 380;
+                    ringsCanvasElement.width = Math.floor(rw);
+                    ringsCanvasElement.height = Math.floor(rh);
+                    ringsCanvasElement.style.display = 'block';
+                    ringsCtx = ringsCanvasElement.getContext('2d');
+                }
+                if (typeof initRingsGame === 'function') {
+                    initRingsGame();
+                }
+            }
         }
 
         // ===================================================================
@@ -2317,13 +2479,16 @@
             if (lossOverlay) lossOverlay.style.display = "none";
 
             // 3. Hide all canvas layers
-            const allGameCanvasIds = ['flappyCanvas', 'spaceCanvas', 'snakeCanvas', 'brickCanvas', 'towerCanvas', 'hockeyCanvas', 'arrowCanvas'];
+            const allGameCanvasIds = ['flappyCanvas', 'spaceCanvas', 'snakeCanvas', 'brickCanvas', 'towerCanvas', 'hockeyCanvas', 'arrowCanvas', 'ringsCanvas'];
             allGameCanvasIds.forEach(id => {
                 const targetElement = document.getElementById(id);
                 if (targetElement) targetElement.style.display = 'none';
             });
             const arrowWrapper = document.getElementById('arrowGameWrapper');
             if (arrowWrapper) arrowWrapper.style.display = 'none';
+            const ringsWrapper = document.getElementById('ringsGameWrapper');
+            if (ringsWrapper) ringsWrapper.style.display = 'none';
+            if (typeof stopRingsGame === 'function') stopRingsGame();
             const hkControls = document.getElementById('hockeyControls');
             if (hkControls) hkControls.style.display = 'none';
 
@@ -2365,6 +2530,13 @@
                     }
                 });
             });
+
+            // Auto-boot into activeGameMode from query parameter
+            const validModes = ['FLAPPY', 'SPACE', 'SNAKE', 'BRICK', 'TOWER', 'HOCKEY', 'ARROW', 'RINGS'];
+            const bootMode = (typeof activeGameMode !== 'undefined' && activeGameMode) ? String(activeGameMode).toUpperCase() : 'FLAPPY';
+            if (validModes.includes(bootMode) && typeof switchGameMode === 'function') {
+                switchGameMode(bootMode);
+            }
 
             // ===================================================================
             //CLOUD BOOTSTRAP: Load rules + table discount from Supabase on page load
@@ -2558,6 +2730,7 @@
                 <li style="color: black;">🏗 Tower Bloxx: Stack ${r.towerTar || 3} Floor(s) = ${r.towerDisc || 15}% OFF</li>
                 <li style="color: black;">🏒 Cyber Air Hockey: Score ${r.hockeyTar || 5} Goal(s) vs Chef AI = ${r.hockeyDisc || 15}% OFF</li>
                 <li style="color: black;">🏹 Arrow Flow: Clear ${r.arrowTar || 3} Level(s) = ${r.arrowDisc || 12}% OFF</li>
+                <li style="color: black;">💍 Rotate the Rings: Clear ${r.ringsTar || 3} Level(s) = ${r.ringsDisc || 10}% OFF</li>
             `;
         }
         window.refreshDiscountRulesUI = refreshDiscountRulesUI;
@@ -3163,10 +3336,47 @@
             snakePowerUpObj = null;
             snakeParticlesArray = [];
 
-            // Generate background ambient stars once to prevent GC spikes
+            // Generate background ambient elements once to prevent GC spikes
             snakeBgStars = [];
-            for (let i = 0; i < 25; i++) {
-                snakeBgStars.push({ x: Math.random() * 400, y: Math.random() * 400, speed: Math.random() * 0.5 + 0.1 });
+            let _snW = snakeCanvasElement.width || 400, _snH = snakeCanvasElement.height || 400;
+            // Layer 1: Twinkling neon stars (static, alpha-pulsing)
+            for (let i = 0; i < 50; i++) {
+                snakeBgStars.push({
+                    type: 'star',
+                    x: Math.random() * _snW,
+                    y: Math.random() * _snH,
+                    size: Math.random() * 1.8 + 0.4,
+                    speed: 0,
+                    alpha: Math.random() * 0.5 + 0.2,
+                    twinkleOffset: Math.random() * Math.PI * 2,
+                    twinkleSpeed: Math.random() * 0.04 + 0.01,
+                    color: Math.random() > 0.6 ? '0,255,200' : (Math.random() > 0.5 ? '100,180,255' : '255,255,255')
+                });
+            }
+            // Layer 2: Falling matrix rain drops (grid-aligned columns)
+            let cols = Math.floor(_snW / 20);
+            for (let i = 0; i < 20; i++) {
+                snakeBgStars.push({
+                    type: 'rain',
+                    x: Math.floor(Math.random() * cols) * 20 + 10,
+                    y: Math.random() * _snH,
+                    size: Math.random() * 3 + 2,
+                    speed: Math.random() * 1.2 + 0.4,
+                    alpha: Math.random() * 0.25 + 0.08,
+                    trailLen: Math.floor(Math.random() * 5) + 3
+                });
+            }
+            // Layer 3: Drifting nebula orbs (slow horizontal drift)
+            for (let i = 0; i < 6; i++) {
+                snakeBgStars.push({
+                    type: 'orb',
+                    x: Math.random() * _snW,
+                    y: Math.random() * _snH,
+                    radius: Math.random() * 40 + 20,
+                    speed: (Math.random() - 0.5) * 0.15,
+                    alpha: Math.random() * 0.06 + 0.02,
+                    color: Math.random() > 0.5 ? '0,255,160' : '0,120,255'
+                });
             }
 
             generateSnakeFoodLocation();
@@ -3326,19 +3536,78 @@
             snCtx.clearRect(0, 0, snakeCanvasElement.width, snakeCanvasElement.height);
 
             // 1. Dynamic Cyber Background
-            let bgGrad = snCtx.createLinearGradient(0, 20, 0, snakeCanvasElement.height);
-            bgGrad.addColorStop(0, '#090a0f');
-            bgGrad.addColorStop(1, '#111522');
-            snCtx.fillStyle = bgGrad;
-            snCtx.fillRect(0, 20, snakeCanvasElement.width, snakeCanvasElement.height - 20);
+            let snW = snakeCanvasElement.width, snH = snakeCanvasElement.height;
 
-            // Floating matrix particles
-            snCtx.fillStyle = 'rgba(0, 210, 211, 0.15)';
+            // Deep space radial gradient (centered around snake head for dynamic feel)
+            let hx = snakeArr[0] ? snakeArr[0].x : snW / 2;
+            let hy = snakeArr[0] ? snakeArr[0].y : snH / 2;
+            let radGrad = snCtx.createRadialGradient(hx, hy, 10, snW / 2, snH / 2, snW * 0.85);
+            radGrad.addColorStop(0, '#0d1f2d');
+            radGrad.addColorStop(0.4, '#080e1a');
+            radGrad.addColorStop(1, '#03060f');
+            snCtx.fillStyle = radGrad;
+            snCtx.fillRect(0, 20, snW, snH - 20);
+
+            // Subtle grid lines (20×20 cell grid matching game, faint cyan)
+            snCtx.save();
+            snCtx.strokeStyle = 'rgba(0,220,210,0.045)';
+            snCtx.lineWidth = 0.5;
+            let gridCols = Math.floor(snW / 20), gridRows = Math.floor((snH - 20) / 20);
+            for (let gc = 0; gc <= gridCols; gc++) {
+                snCtx.beginPath();
+                snCtx.moveTo(gc * 20, 20);
+                snCtx.lineTo(gc * 20, snH);
+                snCtx.stroke();
+            }
+            for (let gr = 0; gr <= gridRows; gr++) {
+                snCtx.beginPath();
+                snCtx.moveTo(0, 20 + gr * 20);
+                snCtx.lineTo(snW, 20 + gr * 20);
+                snCtx.stroke();
+            }
+            snCtx.restore();
+
+            // Animate background layers
             snakeBgStars.forEach(s => {
-                s.y -= s.speed;
-                if (s.y < 20) s.y = snakeCanvasElement.height;
-                snCtx.fillRect(s.x, s.y, s.size, s.size);
+                if (s.type === 'star') {
+                    // Twinkling stars — alpha pulse via sine wave
+                    s.twinkleOffset += s.twinkleSpeed;
+                    let a = s.alpha * (0.55 + 0.45 * Math.sin(s.twinkleOffset));
+                    snCtx.fillStyle = `rgba(${s.color},${a.toFixed(2)})`;
+                    snCtx.beginPath();
+                    snCtx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                    snCtx.fill();
+                } else if (s.type === 'rain') {
+                    // Matrix rain drops — falling cyan streaks
+                    s.y += s.speed;
+                    if (s.y > snH) { s.y = 22; s.x = Math.floor(Math.random() * Math.floor(snW / 20)) * 20 + 10; }
+                    // Draw a short vertical trail
+                    for (let t = 0; t < s.trailLen; t++) {
+                        let ta = s.alpha * (1 - t / s.trailLen);
+                        snCtx.fillStyle = `rgba(0,230,210,${ta.toFixed(2)})`;
+                        snCtx.fillRect(s.x - 1, s.y - t * (s.size + 1), s.size, s.size);
+                    }
+                } else if (s.type === 'orb') {
+                    // Nebula orbs — slow drift, soft glow
+                    s.x += s.speed;
+                    if (s.x > snW + s.radius) s.x = -s.radius;
+                    if (s.x < -s.radius) s.x = snW + s.radius;
+                    let orbGrad = snCtx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.radius);
+                    orbGrad.addColorStop(0, `rgba(${s.color},${s.alpha.toFixed(2)})`);
+                    orbGrad.addColorStop(1, 'rgba(0,0,0,0)');
+                    snCtx.fillStyle = orbGrad;
+                    snCtx.beginPath();
+                    snCtx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+                    snCtx.fill();
+                }
             });
+
+            // Corner vignette for depth
+            let vigGrad = snCtx.createRadialGradient(snW / 2, snH / 2, snH * 0.3, snW / 2, snH / 2, snH * 0.85);
+            vigGrad.addColorStop(0, 'rgba(0,0,0,0)');
+            vigGrad.addColorStop(1, 'rgba(0,0,0,0.55)');
+            snCtx.fillStyle = vigGrad;
+            snCtx.fillRect(0, 20, snW, snH - 20);
 
             // Subtle Micro-Camera Follow Effect
             let visualHeadX = snakeArr[0].px + (snakeArr[0].x - snakeArr[0].px) * lerpP;
@@ -3844,10 +4113,24 @@
 
             initTowerVFXState();
 
-            // Rich multi-magnitude stars for stratosphere and cosmos
-            towerStarsArray = [];
+            // Atmospheric Wind & Particle Turbulence State
+            towerWindSpeed = 0;
+            towerTargetWind = 0;
+            towerWindTimer = 0;
+            towerWindGustParticles = [];
             const canvasW = towerCanvasElement.width;
             const canvasH = towerCanvasElement.height;
+            for (let i = 0; i < 24; i++) {
+                towerWindGustParticles.push({
+                    x: Math.random() * canvasW,
+                    y: Math.random() * (canvasH * 0.75),
+                    len: 16 + Math.random() * 30,
+                    alpha: 0.12 + Math.random() * 0.26
+                });
+            }
+
+            // Rich multi-magnitude stars for stratosphere and cosmos
+            towerStarsArray = [];
             for (let i = 0; i < 75; i++) {
                 towerStarsArray.push({
                     x: Math.random() * canvasW,
@@ -3922,6 +4205,7 @@
                     towerHasTapped = true;
                     currentSwingingBlock.dropX = currentSwingingBlock.x;
                     currentSwingingBlock.dropY = currentSwingingBlock.y;
+                    currentSwingingBlock.releaseX = currentSwingingBlock.x;
                     currentSwingingBlock.dropSpeedY = 2.4;
                     currentSwingingBlock.dropAccY = 0.58;
                     towerClawOpen = 1.0;
@@ -4931,8 +5215,8 @@
             let surfaceAnchorBaseBlock = activeTowerBlocksArray[activeTowerBlocksArray.length - 1];
             let structuralTargetLandingY = surfaceAnchorBaseBlock.y;
 
-            // Crane stays fixed in relative distance above top floor
-            currentSwingingBlock.pivotY = structuralTargetLandingY - 175;
+            // Crane stays fixed in relative distance above top floor (raised higher for dramatic drop height)
+            currentSwingingBlock.pivotY = structuralTargetLandingY - 260;
 
             // Smooth monotonic upward tracking: lock crane to comfortable view below HUD (~64px)
             // Eliminates any bouncing, dipping down and up at 4-5 blocks!
@@ -4949,6 +5233,39 @@
 
             // 2. Render 50-Floor Continuous Dynamic Atmosphere
             render50FloorAtmosphere(towerScoreCounter);
+
+            // Dynamic High-Altitude Crosswind Evolution (Starts at floor 2, intensifies with altitude)
+            if (towerScoreCounter >= 2) {
+                towerWindTimer -= dt;
+                if (towerWindTimer <= 0) {
+                    let maxWindAtAltitude = Math.min(3.4, 0.75 + (towerScoreCounter * 0.08));
+                    towerTargetWind = (Math.random() * 2 - 1) * maxWindAtAltitude;
+                    towerWindTimer = 110 + Math.random() * 110;
+                }
+            } else {
+                towerTargetWind = 0;
+            }
+            towerWindSpeed += (towerTargetWind - towerWindSpeed) * (0.024 * dt);
+
+            // Visual Crosswind Particle Streaks (Atmospheric wind effect)
+            if (Math.abs(towerWindSpeed) > 0.25) {
+                twCtx.save();
+                twCtx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+                twCtx.lineWidth = 1.3;
+                twCtx.lineCap = 'round';
+                towerWindGustParticles.forEach(wp => {
+                    wp.x += towerWindSpeed * 4.2 * dt;
+                    if (wp.x > towerCanvasElement.width + 50) wp.x = -50;
+                    if (wp.x < -50) wp.x = towerCanvasElement.width + 50;
+                    let pAlpha = wp.alpha * Math.min(1.0, Math.abs(towerWindSpeed) / 1.5);
+                    twCtx.globalAlpha = pAlpha;
+                    twCtx.beginPath();
+                    twCtx.moveTo(wp.x, wp.y);
+                    twCtx.lineTo(wp.x - (towerWindSpeed * wp.len * 0.55), wp.y);
+                    twCtx.stroke();
+                });
+                twCtx.restore();
+            }
 
             // ==========================================
             //START WORLD SPACE MATRIX
@@ -4987,8 +5304,12 @@
                 }
             }
 
-            // 4. Render Placed Skyscraper Floors (with Elastic Spring Compression & Sway)
+            // High-Altitude Harmonic Skyscraper Sway (Increases organically as tower builds into the sky)
             let totalBlocks = activeTowerBlocksArray.length;
+            let altitudeSwayMax = totalBlocks > 3 ? Math.min(8.0, (totalBlocks - 3) * 0.36) : 0;
+            let towerHarmonicOscillation = altitudeSwayMax > 0 ? (Math.sin(Date.now() * 0.0022) * altitudeSwayMax) : 0;
+
+            // 4. Render Placed Skyscraper Floors (with Elastic Spring Compression & Sway)
             activeTowerBlocksArray.forEach((block, idx) => {
                 twCtx.save();
 
@@ -4997,11 +5318,16 @@
                 let squashFactor = distFromTop <= 4 ? Math.max(0, 1 - (distFromTop * 0.24)) : 0;
                 let currentBlockSquashY = towerStackSquashY * block.h * squashFactor;
 
-                // Subtle structural sway ripple along height
+                // Subtle structural sway ripple along height from landing impact
                 let swayX = distFromTop <= 8 ? (towerStackSwayAngle * (8 - distFromTop) * 2.8) : 0;
 
+                // Continuous altitude sway: foundation is rock solid (idx=0), top floors sway in the wind
+                let distFromFoundation = idx;
+                let swayProgress = distFromFoundation / Math.max(1, totalBlocks - 1);
+                let continuousSwayX = towerHarmonicOscillation * (swayProgress * swayProgress);
+
                 drawStylizedSquareBlock(
-                    block.x + swayX,
+                    block.x + swayX + continuousSwayX,
                     block.y + currentBlockSquashY,
                     block.w,
                     block.h,
@@ -5097,8 +5423,9 @@
                 // Horizontal Infinity âˆž Path: X ~ sin(t), Y ~ sin(2t)
                 let infinityAmpX = currentSwingingBlock.length * Math.sin(currentSwingingBlock.maxAngle);
                 let infinityAmpY = 18; // Vertical lobe loop elevation
+                let windSwingBias = towerWindSpeed * 3.4;
 
-                let offsetX = infinityAmpX * Math.sin(t);
+                let offsetX = (infinityAmpX * Math.sin(t)) + windSwingBias;
                 let offsetY = currentSwingingBlock.length + (infinityAmpY * Math.sin(2 * t));
 
                 currentSwingingBlock.x = currentSwingingBlock.pivotX + offsetX - (currentSwingingBlock.w / 2);
@@ -5113,7 +5440,7 @@
                 twCtx.lineWidth = 1.8;
                 [-2.5, 2.5].forEach(offsetCable => {
                     twCtx.beginPath();
-                    twCtx.moveTo(cranePivotX + offsetCable, cranePivotY - 50);
+                    twCtx.moveTo(cranePivotX + offsetCable, cranePivotY - 100);
                     twCtx.lineTo(blockCenterX + offsetCable, blockTopY);
                     twCtx.stroke();
                 });
@@ -5130,16 +5457,6 @@
                 twCtx.fillRect(blockCenterX - (currentSwingingBlock.w * 0.48), blockTopY - 5, clawW, clawH);
                 // Right arm
                 twCtx.fillRect(blockCenterX + (currentSwingingBlock.w * 0.48) - clawW, blockTopY - 5, clawW, clawH);
-
-                // Subtle Downward Plumb Laser Alignment Guide
-                twCtx.strokeStyle = 'rgba(0, 255, 255, 0.22)';
-                twCtx.lineWidth = 1.0;
-                twCtx.setLineDash([4, 4]);
-                twCtx.beginPath();
-                twCtx.moveTo(blockCenterX, currentSwingingBlock.y + currentSwingingBlock.h);
-                twCtx.lineTo(blockCenterX, structuralTargetLandingY);
-                twCtx.stroke();
-                twCtx.setLineDash([]);
                 twCtx.restore();
 
                 // Draw the Swinging Skyscraper Block
@@ -5157,16 +5474,18 @@
                 // 8. â›“ï¸ FREE FALL ACCELERATING GRAVITY PHYSICS
                 currentSwingingBlock.dropSpeedY = Math.min(16.0, currentSwingingBlock.dropSpeedY + currentSwingingBlock.dropAccY * dt);
                 currentSwingingBlock.dropY += currentSwingingBlock.dropSpeedY * dt;
+                // Lateral atmospheric crosswind pushes the falling block through the air
+                currentSwingingBlock.dropX += towerWindSpeed * 0.42 * dt;
 
-                // Draw Clean Suspension Cable from Sky (No top bar)
+                // Draw Clean Suspension Cable from Sky (Claw stays steady at release coordinates)
                 twCtx.save();
-                let cableEndBlockX = currentSwingingBlock.dropX + (currentSwingingBlock.w / 2);
+                let cableEndBlockX = (typeof currentSwingingBlock.releaseX === 'number' ? currentSwingingBlock.releaseX : currentSwingingBlock.dropX) + (currentSwingingBlock.w / 2);
                 let cableEndBlockY = currentSwingingBlock.pivotY + 85;
                 [-2.5, 2.5].forEach(offsetCable => {
                     twCtx.strokeStyle = '#64748b';
                     twCtx.lineWidth = 1.5;
                     twCtx.beginPath();
-                    twCtx.moveTo(cranePivotX + offsetCable, cranePivotY - 50);
+                    twCtx.moveTo(cranePivotX + offsetCable, cranePivotY - 100);
                     twCtx.lineTo(cableEndBlockX + offsetCable, cableEndBlockY);
                     twCtx.stroke();
                 });
@@ -5191,8 +5510,13 @@
                 if ((currentSwingingBlock.dropY + currentSwingingBlock.h) >= structuralTargetLandingY) {
                     isTowerBlockDropping = false;
                     let blockContactX = currentSwingingBlock.dropX;
-                    let structuralOffsetErrorX = Math.abs(blockContactX - surfaceAnchorBaseBlock.x);
-                    let maximumAllowableMarginWidth = surfaceAnchorBaseBlock.w * 0.70;
+                    // Landing target accounts for the building's high-altitude harmonic wind sway
+                    let effectiveLandingX = surfaceAnchorBaseBlock.x + towerHarmonicOscillation;
+                    let structuralOffsetErrorX = Math.abs(blockContactX - effectiveLandingX);
+
+                    // Dynamic tolerance tightening: error margin tightens from 70% down to 40% as altitude climbs
+                    let marginTightening = Math.max(0.40, 0.70 - (towerScoreCounter * 0.0075));
+                    let maximumAllowableMarginWidth = surfaceAnchorBaseBlock.w * marginTightening;
 
                     if (structuralOffsetErrorX <= maximumAllowableMarginWidth) {
                         // Successful Landing!
@@ -5201,8 +5525,8 @@
 
                         // Trigger elastic spring squash & structural sway
                         towerStackSquashY = -0.20;
-                        let offsetDir = (blockContactX - surfaceAnchorBaseBlock.x) / surfaceAnchorBaseBlock.w;
-                        towerStackSwayVel += offsetDir * 0.07;
+                        let offsetDir = (blockContactX - effectiveLandingX) / surfaceAnchorBaseBlock.w;
+                        towerStackSwayVel += offsetDir * 0.09;
 
                         if (structuralOffsetErrorX <= 4) {
                             // Perfect drop!
@@ -5212,7 +5536,7 @@
                             createPerfectDropVFX(blockContactX + (currentSwingingBlock.w / 2), structuralTargetLandingY);
                         } else {
                             // Good landing!
-                            if (structuralOffsetErrorX > maximumAllowableMarginWidth * 0.65) {
+                            if (structuralOffsetErrorX > maximumAllowableMarginWidth * 0.55) {
                                 playTowerSound('WOBBLE');
                             }
                             towerPerfectCombo = 0;
@@ -5226,7 +5550,7 @@
                         let chosenColorHex = blockSpectrumColors[towerScoreCounter % blockSpectrumColors.length];
 
                         activeTowerBlocksArray.push({
-                            x: blockContactX,
+                            x: blockContactX - towerHarmonicOscillation,
                             y: structuralTargetLandingY - currentSwingingBlock.h,
                             w: currentSwingingBlock.w,
                             h: currentSwingingBlock.h,
@@ -5277,10 +5601,10 @@
                             y: structuralTargetLandingY - currentSwingingBlock.h,
                             w: currentSwingingBlock.w,
                             h: currentSwingingBlock.h,
-                            vx: (blockContactX > surfaceAnchorBaseBlock.x ? 3.5 : -3.5),
+                            vx: (blockContactX > effectiveLandingX ? 3.5 : -3.5),
                             vy: -2.0,
                             rot: 0,
-                            vRot: (blockContactX > surfaceAnchorBaseBlock.x ? 0.08 : -0.08),
+                            vRot: (blockContactX > effectiveLandingX ? 0.08 : -0.08),
                             color: currentSwingingBlock.color
                         };
 
@@ -5410,6 +5734,23 @@
             } else {
                 twCtx.fillText(`🎯 Goal: Lv.${targetFloors} (${targetFloors * 10}F) ➔ ${targetDisc}% OFF`, 16, 62);
             }
+
+            // Top Right Sub-Chip: Dynamic Crosswind Speed & Direction Indicator
+            twCtx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+            twCtx.beginPath();
+            twCtx.roundRect(canvasW - 130, 48, 120, 20, 6);
+            twCtx.fill();
+            let isHighWind = Math.abs(towerWindSpeed) > 2.0;
+            twCtx.strokeStyle = isHighWind ? 'rgba(239, 68, 68, 0.55)' : 'rgba(255, 255, 255, 0.12)';
+            twCtx.stroke();
+
+            let windArrow = towerWindSpeed > 0.25 ? '➔' : (towerWindSpeed < -0.25 ? '⬅' : '●');
+            let windColor = isHighWind ? '#f87171' : (Math.abs(towerWindSpeed) > 0.8 ? '#38bdf8' : '#94a3b8');
+            twCtx.fillStyle = windColor;
+            twCtx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+            twCtx.textAlign = 'right';
+            let windLabel = Math.abs(towerWindSpeed) < 0.25 ? '🍃 CALM' : `💨 ${Math.abs(towerWindSpeed).toFixed(1)}m/s ${windArrow}`;
+            twCtx.fillText(windLabel, canvasW - 18, 62);
 
             // Initial "TAP SCREEN TO DROP" Breathing Visual Cue
             if (towerScoreCounter === 0 && !isTowerBlockDropping && !towerHasTapped) {
@@ -7807,13 +8148,16 @@
                 refreshDiscountRulesUI();
             }
             const urlParams = new URLSearchParams(window.location.search);
-            const validModes = ['BRICK', 'FLAPPY', 'SPACE', 'SNAKE', 'TOWER', 'HOCKEY', 'ARROW'];
+            const validModes = ['BRICK', 'FLAPPY', 'SPACE', 'SNAKE', 'TOWER', 'HOCKEY', 'ARROW', 'RINGS'];
             const modeParam = (urlParams.get('mode') || '').toUpperCase();
             const bootMode = validModes.includes(modeParam)
                 ? modeParam
                 : (validModes.includes(String(activeGameMode || '').toUpperCase()) ? String(activeGameMode).toUpperCase() : 'FLAPPY');
             if (typeof switchGameMode === 'function') {
                 switchGameMode(bootMode);
+                if (typeof startSelectedGame === 'function') {
+                    startSelectedGame();
+                }
             }
 
             const discParam = urlParams.get('discount');
@@ -7840,26 +8184,26 @@
             if (isFinalBoss) { // Level 10: OMEGA WORLD-EATER DOOMSDAY TITAN
                 shipW = 154;
                 shipH = 106;
-                bHealth = 95;
+                bHealth = 320;
                 shipSpeed = 1.05;
             } else if (isBoss) { // Level 5: GOLIATH DREADNOUGHT MOTHERSHIP
                 shipW = 120;
                 shipH = 84;
-                bHealth = 52;
+                bHealth = 180;
                 shipSpeed = 1.35;
             } else {
                 // Standard ships with ascending threat, armor, and size
                 const tierConfigs = {
-                    1: { w: 38, h: 30, hp: 4, speed: 1.9 },   // Tier 1: Viper Scout Drone
-                    2: { w: 44, h: 34, hp: 7, speed: 2.05 },  // Tier 2: Shadow Interceptor
-                    3: { w: 50, h: 38, hp: 10, speed: 2.15 }, // Tier 3: Ironclad Raider Gunship
-                    4: { w: 56, h: 42, hp: 14, speed: 2.25 }, // Tier 4: Void Phantom Hunter
-                    6: { w: 64, h: 46, hp: 20, speed: 2.3 },  // Tier 6: Oblivion Marauder
-                    7: { w: 72, h: 50, hp: 25, speed: 2.4 },  // Tier 7: Plasma Vortex Cruiser
-                    8: { w: 80, h: 55, hp: 30, speed: 2.45 }, // Tier 8: Dark Harvester Battlecruiser
-                    9: { w: 88, h: 60, hp: 36, speed: 2.5 }   // Tier 9: Apex Nemesis Devastator
+                    1: { w: 38, h: 30, hp: 18, speed: 1.9 },   // Tier 1: Viper Scout Drone
+                    2: { w: 44, h: 34, hp: 30, speed: 2.05 },  // Tier 2: Shadow Interceptor
+                    3: { w: 50, h: 38, hp: 45, speed: 2.15 }, // Tier 3: Ironclad Raider Gunship
+                    4: { w: 56, h: 42, hp: 62, speed: 2.25 }, // Tier 4: Void Phantom Hunter
+                    6: { w: 64, h: 46, hp: 85, speed: 2.3 },  // Tier 6: Oblivion Marauder
+                    7: { w: 72, h: 50, hp: 110, speed: 2.4 },  // Tier 7: Plasma Vortex Cruiser
+                    8: { w: 80, h: 55, hp: 140, speed: 2.45 }, // Tier 8: Dark Harvester Battlecruiser
+                    9: { w: 88, h: 60, hp: 175, speed: 2.5 }   // Tier 9: Apex Nemesis Devastator
                 };
-                const cfg = tierConfigs[currentLevelState] || { w: 46, h: 36, hp: 12, speed: 2.1 };
+                const cfg = tierConfigs[currentLevelState] || { w: 46, h: 36, hp: 35, speed: 2.1 };
                 shipW = cfg.w;
                 shipH = cfg.h;
                 bHealth = cfg.hp;
@@ -7883,12 +8227,17 @@
                 chargeGlow: 0,
                 level: currentLevelState,
                 isBoss: isBoss,
-                isFinalBoss: isFinalBoss
+                isFinalBoss: isFinalBoss,
+                patrolPhase: Math.random() * Math.PI * 2,
+                basePatrolY: isBoss ? 45 : 42,
+                dodgeCooldown: 0,
+                feintTimer: 45 + Math.random() * 40,
+                curveDir: Math.random() < 0.5 ? -1 : 1
             };
 
             spaceBullets = []; enemyLasers = []; powerUps = [];
             spaceParticlesArray = [];
-            sShieldTimer = 0; sMultiTimer = 0;
+            // Keep shield/multi timers between levels as reward carry-over
 
             if (isBoss) {
                 applySpaceCameraShake(14);
@@ -7999,7 +8348,8 @@
                 w: 40,
                 h: 32,
                 health: 5,
-                maxHealth: 5
+                maxHealth: 5,
+                invincible: 0
             };
 
             // Level setup function call
@@ -8105,6 +8455,7 @@
             // --- 4. PLAYER MOVEMENT & AUTO-FIRE ---
             if (sShieldTimer > 0) sShieldTimer = Math.max(0, sShieldTimer - dt);
             if (sMultiTimer > 0) sMultiTimer = Math.max(0, sMultiTimer - dt);
+            if (pShipObj.invincible > 0) pShipObj.invincible = Math.max(0, pShipObj.invincible - dt);
             spaceFrameTracker++;
 
             if (typeof spaceTouchActive !== 'undefined' && spaceTouchActive) {
@@ -8133,6 +8484,9 @@
             }
 
             // --- 5. PLAYER SPACESHIP RENDERING ---
+            // During invincibility, blink the ship (flash every 4 frames)
+            let playerVisible = !(pShipObj.invincible > 0 && Math.floor(spaceFrameTracker / 4) % 2 === 0);
+            if (playerVisible) {
             spCtx.save();
             spCtx.translate(playerCenterX, playerCenterY);
 
@@ -8206,6 +8560,7 @@
                 spCtx.stroke();
             }
             spCtx.restore();
+            } // end playerVisible blink
 
             // --- 6. ALIEN / BOSS AI STATE MACHINE ---
             if (alienInvaderObj) {
@@ -8216,56 +8571,261 @@
                 if (alienInvaderObj.isBoss && alienInvaderObj.y < 35) alienInvaderObj.y += 2.0 * dt;
             }
             if (alienInvaderObj && alienInvaderObj.hp > 0) {
+                // Default state and timer fallbacks
                 if (!alienInvaderObj.aiState) alienInvaderObj.aiState = 'PATROL';
                 if (typeof alienInvaderObj.aiTimer !== 'number') alienInvaderObj.aiTimer = 80;
                 if (typeof alienInvaderObj.chargeGlow !== 'number') alienInvaderObj.chargeGlow = 0;
                 if (typeof alienInvaderObj.vx !== 'number') alienInvaderObj.vx = 2.2;
                 if (typeof alienInvaderObj.vy !== 'number') alienInvaderObj.vy = 0;
+                if (typeof alienInvaderObj.dodgeCooldown !== 'number') alienInvaderObj.dodgeCooldown = 0;
+                if (typeof alienInvaderObj.feintTimer !== 'number') alienInvaderObj.feintTimer = 45;
+                if (typeof alienInvaderObj.patrolPhase !== 'number') alienInvaderObj.patrolPhase = Math.random() * Math.PI * 2;
+                if (typeof alienInvaderObj.basePatrolY !== 'number') alienInvaderObj.basePatrolY = alienInvaderObj.isBoss ? 45 : 40;
+                if (typeof alienInvaderObj.curveDir !== 'number') alienInvaderObj.curveDir = Math.random() < 0.5 ? -1 : 1;
 
                 const alienCenterX = alienInvaderObj.x + alienInvaderObj.w / 2;
                 const alienMaxHp = alienInvaderObj.maxHp || 100;
                 const isRage = alienInvaderObj.hp <= alienMaxHp * 0.4;
+
+                // --- UNPREDICTABLE TACTICAL EVASION: SENSORY RADAR DODGE ---
+                if (alienInvaderObj.dodgeCooldown > 0) {
+                    alienInvaderObj.dodgeCooldown = Math.max(0, alienInvaderObj.dodgeCooldown - dt);
+                } else if (spaceBullets && spaceBullets.length > 0 && alienInvaderObj.aiState !== 'RETREAT') {
+                    for (let bi = 0; bi < spaceBullets.length; bi++) {
+                        let sb = spaceBullets[bi];
+                        // If player bullet is in the vertical collision corridor and climbing
+                        if (Math.abs(sb.x - alienCenterX) < (alienInvaderObj.w * 0.55) &&
+                            sb.y > alienInvaderObj.y + alienInvaderObj.h &&
+                            sb.y < alienInvaderObj.y + alienInvaderObj.h + 150) {
+
+                            // Dodge direction: away from bullet trajectory
+                            let dodgeDir = (sb.x > alienCenterX) ? -1 : 1;
+                            if (alienInvaderObj.x < 32) dodgeDir = 1;
+                            else if (alienInvaderObj.x > W - alienInvaderObj.w - 32) dodgeDir = -1;
+
+                            let dodgePower = (4.6 + (alienInvaderObj.level || 1) * 0.24) * (isRage ? 1.3 : 1);
+                            alienInvaderObj.vx = dodgeDir * dodgePower;
+                            alienInvaderObj.bankAngle = dodgeDir * 0.42;
+                            alienInvaderObj.dodgeCooldown = isRage ? 25 : (52 - Math.min(24, (alienInvaderObj.level || 1) * 2.2));
+
+                            // Reactive thruster flares
+                            for (let dp = 0; dp < 7; dp++) {
+                                spaceParticlesArray.push({
+                                    x: alienCenterX - (dodgeDir * (alienInvaderObj.w * 0.35)),
+                                    y: alienInvaderObj.y + alienInvaderObj.h * 0.5,
+                                    vx: -dodgeDir * (2 + Math.random() * 3.5),
+                                    vy: (Math.random() - 0.5) * 3,
+                                    size: 2.5,
+                                    color: isRage ? '#ff4757' : '#00d2d3',
+                                    life: 0.65,
+                                    decay: 0.08
+                                });
+                            }
+                            break;
+                        }
+                    }
+                }
 
                 alienInvaderObj.aiTimer -= dt;
 
                 switch (alienInvaderObj.aiState) {
                     case 'PATROL': {
                         alienInvaderObj.chargeGlow *= 0.9;
-                        let patrolSpeed = (2.0 + (alienInvaderObj.level || currentLevelState || 1) * 0.25) * (isRage ? 1.35 : 1);
-                        if (Math.abs(alienInvaderObj.vx) < 0.5) alienInvaderObj.vx = patrolSpeed;
-                        alienInvaderObj.vy = ((48 - alienInvaderObj.y) * 0.08);
+                        
+                        // Dynamic 2D Cosmic Wave Undulation (unpredictable floating altitude)
+                        alienInvaderObj.patrolPhase += (0.042 + (alienInvaderObj.level || 1) * 0.005) * dt;
+                        let waveAmp = alienInvaderObj.isBoss ? 15 : 26;
+                        let targetAltitude = alienInvaderObj.basePatrolY + Math.sin(alienInvaderObj.patrolPhase) * waveAmp + Math.cos(alienInvaderObj.patrolPhase * 0.45) * 10;
+                        alienInvaderObj.vy += (targetAltitude - alienInvaderObj.y) * 0.075 * dt;
+                        alienInvaderObj.vy *= 0.86;
 
-                        // Regular laser volleys
-                        let fireRate = isRage ? 32 : 46;
+                        let baseCruiseSpeed = (2.2 + (alienInvaderObj.level || currentLevelState || 1) * 0.26) * (isRage ? 1.35 : 1);
+
+                        // Erratic Feints, Jukes & Speed Bursts
+                        alienInvaderObj.feintTimer -= dt;
+                        if (alienInvaderObj.feintTimer <= 0) {
+                            alienInvaderObj.feintTimer = 40 + Math.random() * 55;
+                            let feintRoll = Math.random();
+                            if (feintRoll < 0.32) {
+                                // Sudden direction reversal in mid-air
+                                alienInvaderObj.vx = -Math.sign(alienInvaderObj.vx || 1) * baseCruiseSpeed * 1.25;
+                            } else if (feintRoll < 0.62) {
+                                // Turbo afterburner burst
+                                alienInvaderObj.vx = Math.sign(alienInvaderObj.vx || 1) * baseCruiseSpeed * 1.85;
+                                for (let bp = 0; bp < 5; bp++) {
+                                    spaceParticlesArray.push({
+                                        x: alienCenterX - Math.sign(alienInvaderObj.vx) * (alienInvaderObj.w * 0.35),
+                                        y: alienInvaderObj.y + alienInvaderObj.h * 0.5,
+                                        vx: -Math.sign(alienInvaderObj.vx) * (2 + Math.random() * 3),
+                                        vy: (Math.random() - 0.5) * 2,
+                                        size: 2.2, color: '#f39c12', life: 0.5, decay: 0.08
+                                    });
+                                }
+                            } else if (feintRoll < 0.82) {
+                                // Sudden airbrake / stall
+                                alienInvaderObj.vx *= 0.2;
+                            }
+                        }
+
+                        // Maintain minimum patrol momentum
+                        if (Math.abs(alienInvaderObj.vx) < 0.8) {
+                            let dir = Math.random() < 0.5 ? -1 : 1;
+                            alienInvaderObj.vx = dir * baseCruiseSpeed;
+                        }
+
+                        // Laser volleys with aim variance
+                        let fireRate = isRage ? 28 : 42;
                         if (spaceFrameTracker % fireRate === 0) {
+                            let leadVariance = (Math.random() - 0.5) * 0.025;
                             enemyLasers.push({
                                 x: alienCenterX,
                                 y: alienInvaderObj.y + alienInvaderObj.h,
-                                dx: (playerCenterX - alienCenterX) * 0.012,
-                                dy: 4.2 + (currentLevelState || 1) * 0.15,
+                                dx: (playerCenterX - alienCenterX) * 0.012 + leadVariance,
+                                dy: 4.2 + (currentLevelState || 1) * 0.16,
                                 color: '#ff4757'
                             });
                         }
 
+                        // Unpredictable transition out of PATROL
                         if (alienInvaderObj.aiTimer <= 0) {
-                            alienInvaderObj.aiState = 'CHARGE_WINDUP';
-                            alienInvaderObj.aiTimer = 28;
-                            alienInvaderObj.vx *= 0.3;
-                            alienInvaderObj.vy = 0;
+                            let nextRoll = Math.random();
+                            if (nextRoll < 0.38) {
+                                // Direct charge windup
+                                alienInvaderObj.aiState = 'CHARGE_WINDUP';
+                                alienInvaderObj.aiTimer = 26;
+                                alienInvaderObj.vx *= 0.3;
+                                alienInvaderObj.vy = 0;
+                            } else if (nextRoll < 0.72) {
+                                // Rapid Zig-Zag flanking swoop
+                                alienInvaderObj.aiState = 'ZIGZAG_SWOOP';
+                                alienInvaderObj.aiTimer = 55 + Math.random() * 25;
+                                alienInvaderObj.curveDir = Math.random() < 0.5 ? -1 : 1;
+                            } else {
+                                // False lunge feint attack
+                                alienInvaderObj.aiState = 'FALSE_LUNGE';
+                                alienInvaderObj.aiTimer = 34;
+                                alienInvaderObj.curveDir = (playerCenterX > alienCenterX) ? 1 : -1;
+                                alienInvaderObj.vy = 4.4 + (alienInvaderObj.level || 1) * 0.2;
+                            }
+                        }
+                        break;
+                    }
+
+                    case 'ZIGZAG_SWOOP': {
+                        alienInvaderObj.chargeGlow = Math.min(0.65, (alienInvaderObj.chargeGlow || 0) + 0.03 * dt);
+
+                        // High-speed lateral cut
+                        let zigzagFreq = 0.18 + (alienInvaderObj.level || 1) * 0.01;
+                        let zigzagSpeed = (4.8 + (alienInvaderObj.level || 1) * 0.28) * (isRage ? 1.25 : 1);
+                        alienInvaderObj.vx = Math.sin(spaceFrameTracker * zigzagFreq) * zigzagSpeed * alienInvaderObj.curveDir;
+
+                        // Deep dipping wave into mid-altitude (Y ~ 80 to 125)
+                        let swoopTargetY = 95 + Math.sin(spaceFrameTracker * 0.12) * 32;
+                        alienInvaderObj.vy = (swoopTargetY - alienInvaderObj.y) * 0.12;
+
+                        // Thruster particles during zig-zag
+                        if (spaceFrameTracker % 2 === 0) {
+                            spaceParticlesArray.push({
+                                x: alienCenterX - Math.sign(alienInvaderObj.vx) * (alienInvaderObj.w * 0.3),
+                                y: alienInvaderObj.y + alienInvaderObj.h * 0.3,
+                                vx: -alienInvaderObj.vx * 0.3 + (Math.random() - 0.5),
+                                vy: (Math.random() - 0.5) * 2,
+                                size: 2.2,
+                                color: '#a855f7',
+                                life: 0.5,
+                                decay: 0.08
+                            });
+                        }
+
+                        // Rapid firing during swoop
+                        if (spaceFrameTracker % (isRage ? 18 : 24) === 0) {
+                            enemyLasers.push({
+                                x: alienCenterX,
+                                y: alienInvaderObj.y + alienInvaderObj.h,
+                                dx: (Math.random() - 0.5) * 2.2,
+                                dy: 4.8 + (currentLevelState || 1) * 0.15,
+                                color: '#ff3838'
+                            });
+                        }
+
+                        if (alienInvaderObj.aiTimer <= 0) {
+                            if (Math.random() < 0.45) {
+                                alienInvaderObj.aiState = 'CHARGE_WINDUP';
+                                alienInvaderObj.aiTimer = 22;
+                            } else {
+                                alienInvaderObj.aiState = 'RETREAT';
+                                alienInvaderObj.aiTimer = 36;
+                            }
+                        }
+                        break;
+                    }
+
+                    case 'FALSE_LUNGE': {
+                        // Deceptive dive that fakes out player, brakes suddenly at Y >= 135 and veers laterally
+                        alienInvaderObj.chargeGlow = 0.85;
+                        alienInvaderObj.vx = alienInvaderObj.curveDir * 2.6;
+
+                        if (spaceFrameTracker % 3 === 0) {
+                            spaceParticlesArray.push({
+                                x: alienCenterX + (Math.random() - 0.5) * 16,
+                                y: alienInvaderObj.y + alienInvaderObj.h,
+                                vx: (Math.random() - 0.5) * 2,
+                                vy: 2 + Math.random() * 2,
+                                size: 2.5,
+                                color: '#e67e22',
+                                life: 0.7,
+                                decay: 0.07
+                            });
+                        }
+
+                        if (alienInvaderObj.y >= 135 || alienInvaderObj.aiTimer <= 0) {
+                            safeShake(3);
+                            let escapeDir = (alienInvaderObj.x > W / 2) ? -1 : 1;
+                            alienInvaderObj.vx = escapeDir * (6.0 + (alienInvaderObj.level || 1) * 0.28);
+                            alienInvaderObj.vy = -4.0;
+                            alienInvaderObj.bankAngle = escapeDir * 0.45;
+
+                            // Flanking split-volley
+                            enemyLasers.push(
+                                { x: alienCenterX - 10, y: alienInvaderObj.y + alienInvaderObj.h, dx: -1.8, dy: 4.6, color: '#ff9f43' },
+                                { x: alienCenterX + 10, y: alienInvaderObj.y + alienInvaderObj.h, dx: 1.8, dy: 4.6, color: '#ff9f43' }
+                            );
+
+                            alienInvaderObj.aiState = 'RETREAT';
+                            alienInvaderObj.aiTimer = 38;
                         }
                         break;
                     }
 
                     case 'CHARGE_WINDUP': {
-                        alienInvaderObj.chargeGlow = Math.min(1, alienInvaderObj.chargeGlow + 0.06 * dt);
-                        alienInvaderObj.vx *= 0.9;
+                        alienInvaderObj.chargeGlow = Math.min(1, alienInvaderObj.chargeGlow + 0.07 * dt);
+                        // Shiver / vibrate in place during charge build-up
+                        alienInvaderObj.vx = (Math.random() - 0.5) * 2.4;
+                        alienInvaderObj.vy *= 0.8;
+
+                        if (spaceFrameTracker % 2 === 0) {
+                            let angle = Math.random() * Math.PI * 2;
+                            let dist = 28 + Math.random() * 16;
+                            spaceParticlesArray.push({
+                                x: alienCenterX + Math.cos(angle) * dist,
+                                y: (alienInvaderObj.y + alienInvaderObj.h / 2) + Math.sin(angle) * dist,
+                                vx: -Math.cos(angle) * 3,
+                                vy: -Math.sin(angle) * 3,
+                                size: 2.2,
+                                color: '#00d2d3',
+                                life: 0.5,
+                                decay: 0.08
+                            });
+                        }
+
                         if (alienInvaderObj.aiTimer <= 0) {
                             alienInvaderObj.aiState = 'LUNGE_STRIKE';
-                            alienInvaderObj.aiTimer = 38;
-                            let lungeAim = (playerCenterX - alienCenterX) * 0.035;
+                            alienInvaderObj.aiTimer = 40;
+                            let lungeAim = (playerCenterX - alienCenterX) * 0.038;
                             alienInvaderObj.vx = lungeAim * 1.5;
-                            alienInvaderObj.vy = (5.4 + ((alienInvaderObj.level || 1) * 0.22)) * (isRage ? 1.3 : 1);
-                            safeShake(3);
+                            alienInvaderObj.vy = (5.5 + ((alienInvaderObj.level || 1) * 0.24)) * (isRage ? 1.3 : 1);
+                            alienInvaderObj.curveDir = Math.random() < 0.5 ? -1 : 1;
+                            safeShake(4);
                             if (typeof triggerAudioBeepAlert === 'function') triggerAudioBeepAlert(null, 'BOSS_ALARM');
                         }
                         break;
@@ -8273,6 +8833,9 @@
 
                     case 'LUNGE_STRIKE': {
                         alienInvaderObj.chargeGlow = 1;
+                        // S-curve drift during dive
+                        alienInvaderObj.vx += Math.sin(spaceFrameTracker * 0.24) * 1.6 * alienInvaderObj.curveDir * dt;
+
                         spaceParticlesArray.push({
                             x: alienCenterX + (Math.random() - 0.5) * (alienInvaderObj.w * 0.5),
                             y: alienInvaderObj.y,
@@ -8309,15 +8872,16 @@
                             if (typeof triggerAudioBeepAlert === 'function') triggerAudioBeepAlert(null, 'ENEMY_LASER');
 
                             alienInvaderObj.aiState = 'RETREAT';
-                            alienInvaderObj.aiTimer = 40;
+                            alienInvaderObj.aiTimer = 42;
                         }
                         break;
                     }
 
                     case 'RETREAT': {
                         alienInvaderObj.chargeGlow *= 0.9;
-                        alienInvaderObj.vy = -4.4 - ((alienInvaderObj.level || 1) * 0.12);
-                        alienInvaderObj.vx *= 0.94;
+                        alienInvaderObj.vy = -4.8 - ((alienInvaderObj.level || 1) * 0.14);
+                        // Evasive weaving ascent
+                        alienInvaderObj.vx = Math.sin(spaceFrameTracker * 0.25) * 3.2;
 
                         if (Math.random() < 0.5) {
                             spaceParticlesArray.push({
@@ -8335,14 +8899,20 @@
                         if (alienInvaderObj.y <= 46 || alienInvaderObj.aiTimer <= 0) {
                             alienInvaderObj.y = Math.max(36, alienInvaderObj.y);
                             alienInvaderObj.aiState = 'PATROL';
-                            alienInvaderObj.aiTimer = isRage ? 55 : 85;
+                            alienInvaderObj.aiTimer = isRage ? 50 : 80;
                             let dir = Math.random() < 0.5 ? -1 : 1;
-                            alienInvaderObj.vx = dir * (2.2 + (alienInvaderObj.level || 1) * 0.25);
+                            alienInvaderObj.vx = dir * (2.4 + (alienInvaderObj.level || 1) * 0.28);
                             alienInvaderObj.vy = 0;
+                            alienInvaderObj.patrolPhase = Math.random() * Math.PI * 2;
+                            alienInvaderObj.basePatrolY = 38 + Math.random() * 15;
                         }
                         break;
                     }
                 }
+
+                // Dynamic 3D tilt banking based on lateral velocity
+                let targetBank = Math.max(-0.45, Math.min(0.45, alienInvaderObj.vx * 0.075));
+                alienInvaderObj.bankAngle = (alienInvaderObj.bankAngle || 0) + (targetBank - (alienInvaderObj.bankAngle || 0)) * 0.16 * dt;
 
                 // Apply enemy physics & wall bounce
                 alienInvaderObj.x += alienInvaderObj.vx * dt;
@@ -8350,10 +8920,10 @@
 
                 if (alienInvaderObj.x < 8) {
                     alienInvaderObj.x = 8;
-                    alienInvaderObj.vx = Math.abs(alienInvaderObj.vx);
+                    alienInvaderObj.vx = Math.abs(alienInvaderObj.vx) * 1.05;
                 } else if (alienInvaderObj.x > W - alienInvaderObj.w - 8) {
                     alienInvaderObj.x = W - alienInvaderObj.w - 8;
-                    alienInvaderObj.vx = -Math.abs(alienInvaderObj.vx);
+                    alienInvaderObj.vx = -Math.abs(alienInvaderObj.vx) * 1.05;
                 }
                 if (alienInvaderObj.y < 28) alienInvaderObj.y = 28;
 
@@ -8403,7 +8973,7 @@
                     b.x >= alienInvaderObj.x && b.x <= alienInvaderObj.x + alienInvaderObj.w &&
                     b.y >= alienInvaderObj.y && b.y <= alienInvaderObj.y + alienInvaderObj.h) {
                     spaceBullets.splice(i, 1);
-                    alienInvaderObj.hp -= (sMultiTimer > 0 ? 8 : 10);
+                    alienInvaderObj.hp -= (sMultiTimer > 0 ? 4 : 10);
                     alienInvaderObj.health = alienInvaderObj.hp;
 
                     // Hit sparks
@@ -8417,11 +8987,16 @@
                     }
 
                     // Random power-up drop
-                    if (Math.random() < 0.06) {
+                    if (Math.random() < 0.08) {
+                        let roll = Math.random();
+                        let puType;
+                        if (roll < 0.35) puType = 'SHIELD';
+                        else if (roll < 0.65) puType = 'MULTI';
+                        else puType = 'HEALTH';
                         powerUps.push({
                             x: alienInvaderObj.x + alienInvaderObj.w / 2,
                             y: alienInvaderObj.y + alienInvaderObj.h,
-                            type: Math.random() < 0.5 ? 'SHIELD' : 'MULTI',
+                            type: puType,
                             vy: 2.2
                         });
                     }
@@ -8479,27 +9054,69 @@
                     l.y + hitPad >= pShipObj.y && l.y - hitPad <= pShipObj.y + pShipObj.h) {
                     enemyLasers.splice(i, 1);
                     if (sShieldTimer > 0) {
-                        sShieldTimer = 0;
-                        safeShake(6);
-                    } else {
-                        safeShake(12);
-                        spCtx.restore();
-                        if (typeof triggerSpaceGameOver === 'function') {
-                            triggerSpaceGameOver("Your starfighter was destroyed by alien fire!");
-                        } else if (typeof showInGameLossOverlay === 'function') {
-                            showInGameLossOverlay("Your starfighter was destroyed!");
-                        } else {
-                            if (typeof loopTimerInstance !== 'undefined' && loopTimerInstance) {
-                                clearInterval(loopTimerInstance);
-                                cancelAnimationFrame(loopTimerInstance);
-                                loopTimerInstance = null;
-                            }
-                            let lossOv = document.getElementById('inGameLossOverlay');
-                            let lossTxt = document.getElementById('inGameLossReason');
-                            if (lossTxt) lossTxt.innerText = "Your starfighter was destroyed!";
-                            if (lossOv) lossOv.style.display = 'flex';
+                        // Shield absorbs hit, loses 2 seconds of duration
+                        sShieldTimer = Math.max(0, sShieldTimer - 120);
+                        safeShake(4);
+                        // Shield deflect sparks
+                        for (let sp = 0; sp < 6; sp++) {
+                            spaceParticlesArray.push({
+                                x: l.x, y: l.y,
+                                vx: (Math.random() - 0.5) * 6,
+                                vy: (Math.random() - 0.5) * 6,
+                                size: 2.5, color: '#00f2fe', life: 0.8, decay: 0.07
+                            });
                         }
-                        return;
+                    } else if (pShipObj.invincible > 0) {
+                        // During invincibility frames, ignore hit
+                    } else {
+                        // Take HP damage
+                        let dmg = l.isHeavy ? 2 : 1;
+                        pShipObj.health = Math.max(0, pShipObj.health - dmg);
+                        safeShake(8);
+                        pShipObj.invincible = 60; // 1 second of invincibility frames
+
+                        // Damage sparks on player ship
+                        for (let sp = 0; sp < 8; sp++) {
+                            spaceParticlesArray.push({
+                                x: playerCenterX + (Math.random() - 0.5) * 20,
+                                y: playerCenterY + (Math.random() - 0.5) * 16,
+                                vx: (Math.random() - 0.5) * 5,
+                                vy: (Math.random() - 0.5) * 5,
+                                size: 2.5, color: '#ff4757', life: 0.9, decay: 0.06
+                            });
+                        }
+
+                        if (pShipObj.health <= 0) {
+                            safeShake(14);
+                            // Death explosion particles
+                            for (let sp = 0; sp < 20; sp++) {
+                                spaceParticlesArray.push({
+                                    x: playerCenterX + (Math.random() - 0.5) * 30,
+                                    y: playerCenterY + (Math.random() - 0.5) * 24,
+                                    vx: (Math.random() - 0.5) * 8,
+                                    vy: (Math.random() - 0.5) * 8,
+                                    size: 3 + Math.random() * 3, color: Math.random() < 0.5 ? '#ff4757' : '#f39c12',
+                                    life: 1.0, decay: 0.04
+                                });
+                            }
+                            spCtx.restore();
+                            if (typeof triggerSpaceGameOver === 'function') {
+                                triggerSpaceGameOver("Your starfighter was destroyed by alien fire!");
+                            } else if (typeof showInGameLossOverlay === 'function') {
+                                showInGameLossOverlay("Your starfighter was destroyed!");
+                            } else {
+                                if (typeof loopTimerInstance !== 'undefined' && loopTimerInstance) {
+                                    clearInterval(loopTimerInstance);
+                                    cancelAnimationFrame(loopTimerInstance);
+                                    loopTimerInstance = null;
+                                }
+                                let lossOv = document.getElementById('inGameLossOverlay');
+                                let lossTxt = document.getElementById('inGameLossReason');
+                                if (lossTxt) lossTxt.innerText = "Your starfighter was destroyed!";
+                                if (lossOv) lossOv.style.display = 'flex';
+                            }
+                            return;
+                        }
                     }
                 }
             }
@@ -8510,14 +9127,19 @@
                 p.y += (p.vy || 2.2) * dt;
 
                 spCtx.save();
-                spCtx.fillStyle = p.type === 'SHIELD' ? '#00f2fe' : '#f1c40f';
+                let puColor = p.type === 'SHIELD' ? '#00f2fe' : (p.type === 'HEALTH' ? '#2ecc71' : '#f1c40f');
+                spCtx.fillStyle = puColor;
+                spCtx.shadowColor = puColor;
+                spCtx.shadowBlur = 8;
                 spCtx.beginPath();
                 spCtx.arc(p.x, p.y, 9, 0, Math.PI * 2);
                 spCtx.fill();
+                spCtx.shadowBlur = 0;
                 spCtx.fillStyle = '#0b0e17';
                 spCtx.font = 'bold 10px Segoe UI';
                 spCtx.textAlign = 'center';
-                spCtx.fillText(p.type === 'SHIELD' ? 'S' : 'M', p.x, p.y + 3.5);
+                let puLabel = p.type === 'SHIELD' ? 'S' : (p.type === 'HEALTH' ? '+' : 'M');
+                spCtx.fillText(puLabel, p.x, p.y + 3.5);
                 spCtx.restore();
 
                 if (p.y > H + 15) {
@@ -8527,8 +9149,24 @@
 
                 if (p.x >= pShipObj.x - 6 && p.x <= pShipObj.x + pShipObj.w + 6 &&
                     p.y >= pShipObj.y - 6 && p.y <= pShipObj.y + pShipObj.h + 6) {
-                    if (p.type === 'SHIELD') sShieldTimer = 360;
-                    else sMultiTimer = 360;
+                    if (p.type === 'SHIELD') {
+                        sShieldTimer = 300; // 5 seconds at 60fps
+                    } else if (p.type === 'HEALTH') {
+                        // Medikit restores 2 HP (~40% of max 5)
+                        pShipObj.health = Math.min(pShipObj.maxHealth, pShipObj.health + 2);
+                        // Healing particle burst
+                        for (let sp = 0; sp < 10; sp++) {
+                            spaceParticlesArray.push({
+                                x: playerCenterX + (Math.random() - 0.5) * 24,
+                                y: playerCenterY + (Math.random() - 0.5) * 20,
+                                vx: (Math.random() - 0.5) * 3,
+                                vy: -1 - Math.random() * 3,
+                                size: 2, color: '#2ecc71', life: 0.9, decay: 0.06
+                            });
+                        }
+                    } else {
+                        sMultiTimer = 300; // 5 seconds at 60fps
+                    }
                     powerUps.splice(i, 1);
                 }
             }
@@ -8556,14 +9194,34 @@
             spCtx.font = "bold 12px Segoe UI";
             spCtx.textAlign = "left";
             spCtx.fillText(`SECTOR ${currentLevelState || 1}`, 10, 20);
+
+            // Player HP Bar (bottom-left)
+            let hpBarW = 80, hpBarH = 8, hpBarX = 10, hpBarY = H - 18;
+            let hpFrac = Math.max(0, Math.min(1, pShipObj.health / pShipObj.maxHealth));
+            spCtx.fillStyle = "rgba(0,0,0,0.5)";
+            spCtx.fillRect(hpBarX, hpBarY, hpBarW, hpBarH);
+            let hpColor = hpFrac > 0.6 ? '#2ecc71' : (hpFrac > 0.3 ? '#f39c12' : '#e74c3c');
+            spCtx.fillStyle = hpColor;
+            spCtx.fillRect(hpBarX, hpBarY, hpBarW * hpFrac, hpBarH);
+            spCtx.strokeStyle = "rgba(255,255,255,0.4)";
+            spCtx.lineWidth = 1;
+            spCtx.strokeRect(hpBarX, hpBarY, hpBarW, hpBarH);
+            spCtx.fillStyle = "rgba(255,255,255,0.9)";
+            spCtx.font = "bold 9px Segoe UI";
+            spCtx.fillText(`HP ${pShipObj.health}/${pShipObj.maxHealth}`, hpBarX + hpBarW + 6, hpBarY + 8);
+
+            // Shield timer indicator
             if (sShieldTimer > 0) {
                 spCtx.fillStyle = "#00f2fe";
-                spCtx.fillText("🛡️ SHIELD", 95, 20);
+                spCtx.font = "bold 11px Segoe UI";
+                spCtx.fillText(`🛡️ ${Math.ceil(sShieldTimer / 60)}s`, 95, 20);
             }
+            // Multi-shot timer indicator
             if (sMultiTimer > 0) {
                 spCtx.fillStyle = "#f1c40f";
                 spCtx.textAlign = "right";
-                spCtx.fillText("🔥 MULTI", W - 10, 20);
+                spCtx.font = "bold 11px Segoe UI";
+                spCtx.fillText(`🔥 ${Math.ceil(sMultiTimer / 60)}s`, W - 10, 20);
                 spCtx.textAlign = "left";
             }
 
@@ -11624,7 +12282,9 @@
             return true;
         }
 
-        // High-Density Reverse-Peel Generator (100% Solvable, zero deadlocks)
+        // ===================================================================
+        // 🏹 HIGH-DENSITY INSIDE-OUT LONG-TAIL ARROW GENERATOR (100% SOLVABLE)
+        // ===================================================================
         function generateArrowLevelData(cols, rows, maskType, seed, targetArrows) {
             var rng = createArrowPRNG(seed);
             var mask = getArrowSilhouetteMask(maskType, cols, rows);
@@ -11633,13 +12293,20 @@
             var nextId = 1;
 
             var maskCells = [];
+            var centerX = 0, centerY = 0;
             for (var y = 0; y < rows; y++) {
                 for (var x = 0; x < cols; x++) {
-                    if (mask[y * cols + x] === 1) maskCells.push({ x: x, y: y });
+                    if (mask[y * cols + x] === 1) {
+                        maskCells.push({ x: x, y: y });
+                        centerX += x;
+                        centerY += y;
+                    }
                 }
             }
+            if (maskCells.length === 0) return { arrows: [], occupancy: occ };
+            centerX /= maskCells.length;
+            centerY /= maskCells.length;
 
-            var totalMaskCells = maskCells.length;
             var available = new Uint8Array(mask);
 
             var isLaneClear = function (headX, headY, dirObj) {
@@ -11653,7 +12320,7 @@
                 return true;
             };
 
-            var getValidDirs = function(x, y) {
+            var getValidDirs = function (x, y) {
                 var res = [];
                 for (var d = 0; d < ARROW_DIRS.length; d++) {
                     if (isLaneClear(x, y, ARROW_DIRS[d])) res.push(ARROW_DIRS[d]);
@@ -11661,66 +12328,24 @@
                 return res;
             };
 
-            // 3x3 Spatial Quadrants for completely uniform distribution (preventing clumping and dead zones)
-            var quadCounts = [
-                [0, 0, 0],
-                [0, 0, 0],
-                [0, 0, 0]
-            ];
-
-            var attempts = 0;
-            var maxAttempts = 35000;
-
-            // PASS 1: Multi-cell winding snake arrows balanced across all quadrants
-            while (placedArrows.length < targetArrows && attempts < maxAttempts) {
-                attempts++;
-
-                var free = [];
-                for (var i = 0; i < maskCells.length; i++) {
-                    var mc = maskCells[i];
-                    if (available[mc.y * cols + mc.x] === 1) free.push(mc);
-                }
-                if (free.length === 0) break;
-
-                // Collect free cells that have at least one valid exit lane
-                var validCandidates = [];
-                for (var f = 0; f < free.length; f++) {
-                    var vDirs = getValidDirs(free[f].x, free[f].y);
-                    if (vDirs.length > 0) {
-                        validCandidates.push({ cell: free[f], dirs: vDirs });
+            var countFreeNeighbors = function (cx, cy) {
+                var count = 0;
+                for (var d = 0; d < ARROW_DIRS.length; d++) {
+                    var nx = cx + ARROW_DIRS[d].dx;
+                    var ny = cy + ARROW_DIRS[d].dy;
+                    if (nx >= 0 && nx < cols && ny >= 0 && ny < rows && available[ny * cols + nx] === 1) {
+                        count++;
                     }
                 }
-                if (validCandidates.length === 0) break;
+                return count;
+            };
 
-                // Priority to the least-populated quadrant to maintain strict spatial uniformity
-                var minQuadCount = Infinity;
-                var balancedSubset = [];
-
-                for (var v = 0; v < validCandidates.length; v++) {
-                    var cand = validCandidates[v];
-                    var qx = Math.min(2, Math.floor((cand.cell.x / cols) * 3));
-                    var qy = Math.min(2, Math.floor((cand.cell.y / rows) * 3));
-                    var qc = quadCounts[qy][qx];
-                    if (qc < minQuadCount) {
-                        minQuadCount = qc;
-                        balancedSubset = [cand];
-                    } else if (qc === minQuadCount) {
-                        balancedSubset.push(cand);
-                    }
-                }
-
-                var chosenCandidate = balancedSubset[Math.floor(rng() * balancedSubset.length)];
-                var head = chosenCandidate.cell;
-                var dir = chosenCandidate.dirs[Math.floor(rng() * chosenCandidate.dirs.length)];
-
-                var rLen = rng();
-                var targetLen = rLen < 0.25 ? 1 : (rLen < 0.75 ? 2 : 3);
-
+            function growArrowTail(head, dir, maxLen) {
                 var cells = [head];
                 var curr = head;
                 var currExtDir = { dx: -dir.dx, dy: -dir.dy };
 
-                for (var s = 1; s < targetLen; s++) {
+                for (var s = 1; s < maxLen; s++) {
                     var candExtensions = [];
                     for (var cdI = 0; cdI < ARROW_DIRS.length; cdI++) {
                         var cd = ARROW_DIRS[cdI];
@@ -11728,7 +12353,9 @@
                         var nx = curr.x + cd.dx, ny = curr.y + cd.dy;
                         if (nx >= 0 && nx < cols && ny >= 0 && ny < rows && available[ny * cols + nx] === 1) {
                             var isStraight = (cd.dx === currExtDir.dx && cd.dy === currExtDir.dy);
-                            candExtensions.push({ x: nx, y: ny, dir: cd, weight: isStraight ? 2.5 : 1.2 });
+                            var freeAdj = countFreeNeighbors(nx, ny);
+                            var weight = (isStraight ? 3.2 : 1.5) + freeAdj * 1.5;
+                            candExtensions.push({ x: nx, y: ny, dir: cd, weight: weight });
                         }
                     }
                     if (candExtensions.length === 0) break;
@@ -11748,16 +12375,49 @@
                     currExtDir = chosenExt.dir;
                 }
 
-                // CRITICAL: Reverse so cells[0] is Tail and cells[cells.length - 1] is Head
                 cells.reverse();
+                return cells;
+            }
+
+            var attempts = 0;
+            var maxAttempts = 35000;
+
+            // PASS 1: Inside-out core growth with long winding snake tails (4 to 9 cells)
+            while (attempts < maxAttempts) {
+                attempts++;
+
+                var free = [];
+                for (var i = 0; i < maskCells.length; i++) {
+                    var mc = maskCells[i];
+                    if (available[mc.y * cols + mc.x] === 1) free.push(mc);
+                }
+                if (free.length === 0) break;
+
+                var validCandidates = [];
+                for (var f = 0; f < free.length; f++) {
+                    var vDirs = getValidDirs(free[f].x, free[f].y);
+                    if (vDirs.length > 0) {
+                        var distFromCenter = Math.hypot(free[f].x - centerX, free[f].y - centerY);
+                        validCandidates.push({ cell: free[f], dirs: vDirs, dist: distFromCenter });
+                    }
+                }
+                if (validCandidates.length === 0) break;
+
+                // Prioritize center-outwards so the core of the silhouette is solidly packed
+                validCandidates.sort(function (a, b) {
+                    return (a.dist + rng() * 4.0) - (b.dist + rng() * 4.0);
+                });
+                var chosenCandidate = validCandidates[0];
+                var head = chosenCandidate.cell;
+                var dir = chosenCandidate.dirs[Math.floor(rng() * chosenCandidate.dirs.length)];
+
+                var targetLen = 4 + Math.floor(rng() * 6); // 4 to 9 cells long
+                var cells = growArrowTail(head, dir, targetLen);
 
                 var arrowId = nextId++;
                 cells.forEach(function (c) {
                     available[c.y * cols + c.x] = 0;
                     occ[c.y * cols + c.x] = arrowId;
-                    var qx = Math.min(2, Math.floor((c.x / cols) * 3));
-                    var qy = Math.min(2, Math.floor((c.y / rows) * 3));
-                    quadCounts[qy][qx]++;
                 });
 
                 placedArrows.push({
@@ -11772,35 +12432,31 @@
                 });
             }
 
-            // PASS 2: Multi-pass hole-plugging to eliminate any empty voids or gaps
-            var pass2Sweeps = 0;
-            while (pass2Sweeps < 4) {
-                pass2Sweeps++;
-                var plugged = 0;
-                for (var p = 0; p < maskCells.length; p++) {
-                    var c = maskCells[p];
-                    if (available[c.y * cols + c.x] === 1) {
-                        var vDirs = getValidDirs(c.x, c.y);
-                        if (vDirs.length > 0) {
-                            var pDir = vDirs[Math.floor(rng() * vDirs.length)];
-                            var pArrowId = nextId++;
-                            available[c.y * cols + c.x] = 0;
-                            occ[c.y * cols + c.x] = pArrowId;
-                            placedArrows.push({
-                                id: pArrowId,
-                                cells: [{ x: c.x, y: c.y }],
-                                dir: pDir.name,
-                                state: 'STATIC',
-                                animProgress: 0,
-                                slideDistance: 0,
-                                wobbleTime: 0,
-                                isHinted: false
-                            });
-                            plugged++;
-                        }
+            // PASS 2: Hole-plugging with medium tails (2 to 5 cells)
+            for (var p = 0; p < maskCells.length; p++) {
+                var c = maskCells[p];
+                if (available[c.y * cols + c.x] === 1) {
+                    var vDirs = getValidDirs(c.x, c.y);
+                    if (vDirs.length > 0) {
+                        var pDir = vDirs[Math.floor(rng() * vDirs.length)];
+                        var pArrowId = nextId++;
+                        var pCells = growArrowTail(c, pDir, 2 + Math.floor(rng() * 4));
+                        pCells.forEach(function (pc) {
+                            available[pc.y * cols + pc.x] = 0;
+                            occ[pc.y * cols + pc.x] = pArrowId;
+                        });
+                        placedArrows.push({
+                            id: pArrowId,
+                            cells: pCells,
+                            dir: pDir.name,
+                            state: 'STATIC',
+                            animProgress: 0,
+                            slideDistance: 0,
+                            wobbleTime: 0,
+                            isHinted: false
+                        });
                     }
                 }
-                if (plugged === 0) break;
             }
 
             return {
@@ -12660,6 +13316,2634 @@
         window.toggleArrowZoom = toggleArrowZoom;
         window.selectArrowPack = selectArrowPack;
         window.selectArrowLevel = selectArrowLevel;
+
+
+
+        // ===================================================================
+// 💍 RESTROFLOW 3D CLASP, ROD, U-BAR & C-RING MASTER ARCADE ENGINE
+// 60/120 FPS Native, Dynamic Proximity Guides, Magnetic Escape Snapping,
+// Volumetric 3D Plastic Tube Shaders, 35 Solvable Levels & High-DPI Retina
+// ===================================================================
+
+(function() {
+    // --- SOUND ENGINE (WEB AUDIO API SYNTHESIZER) ---
+    var ringsAudioCtx = null;
+    var isRingsMuted = false;
+    function getRingsAudio() {
+        if (!ringsAudioCtx) {
+            var AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) ringsAudioCtx = new AudioContext();
+        }
+        if (ringsAudioCtx && ringsAudioCtx.state === 'suspended') {
+            ringsAudioCtx.resume();
+        }
+        return ringsAudioCtx;
+    }
+
+    function playRingsSound(type) {
+        if (isRingsMuted) return;
+        var actx = getRingsAudio();
+        if (!actx) return;
+        var now = actx.currentTime;
+
+        try {
+            if (type === 'click') {
+                var osc = actx.createOscillator();
+                var gain = actx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(540, now);
+                osc.frequency.exponentialRampToValueAtTime(220, now + 0.04);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+                osc.connect(gain);
+                gain.connect(actx.destination);
+                osc.start(now);
+                osc.stop(now + 0.04);
+            } else if (type === 'snap') {
+                var osc = actx.createOscillator();
+                var gain = actx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(680, now);
+                osc.frequency.exponentialRampToValueAtTime(980, now + 0.06);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                osc.connect(gain);
+                gain.connect(actx.destination);
+                osc.start(now);
+                osc.stop(now + 0.06);
+            } else if (type === 'escape') {
+                var osc1 = actx.createOscillator();
+                var osc2 = actx.createOscillator();
+                var gain = actx.createGain();
+                osc1.type = 'sine';
+                osc2.type = 'triangle';
+                osc1.frequency.setValueAtTime(440, now);
+                osc1.frequency.exponentialRampToValueAtTime(880, now + 0.16);
+                osc2.frequency.setValueAtTime(660, now);
+                osc2.frequency.exponentialRampToValueAtTime(1320, now + 0.16);
+                gain.gain.setValueAtTime(0.35, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                osc1.connect(gain);
+                osc2.connect(gain);
+                gain.connect(actx.destination);
+                osc1.start(now);
+                osc2.start(now);
+                osc1.stop(now + 0.18);
+                osc2.stop(now + 0.18);
+            } else if (type === 'coin') {
+                var osc = actx.createOscillator();
+                var gain = actx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(987.77, now);
+                osc.frequency.setValueAtTime(1318.51, now + 0.08);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                osc.connect(gain);
+                gain.connect(actx.destination);
+                osc.start(now);
+                osc.stop(now + 0.28);
+            } else if (type === 'ice_shatter') {
+                var osc = actx.createOscillator();
+                var gain = actx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(1200, now);
+                osc.frequency.exponentialRampToValueAtTime(120, now + 0.18);
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                osc.connect(gain);
+                gain.connect(actx.destination);
+                osc.start(now);
+                osc.stop(now + 0.22);
+            } else if (type === 'rocket') {
+                var osc = actx.createOscillator();
+                var gain = actx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.35);
+                gain.gain.setValueAtTime(0.5, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.connect(gain);
+                gain.connect(actx.destination);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            } else if (type === 'hammer') {
+                var osc = actx.createOscillator();
+                var gain = actx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(60, now + 0.14);
+                gain.gain.setValueAtTime(0.45, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                osc.connect(gain);
+                gain.connect(actx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'locked') {
+                var osc = actx.createOscillator();
+                var gain = actx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.setValueAtTime(110, now + 0.06);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                osc.connect(gain);
+                gain.connect(actx.destination);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            } else if (type === 'win') {
+                var notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach(function(freq, idx) {
+                    var osc = actx.createOscillator();
+                    var gain = actx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+                    gain.gain.setValueAtTime(0.28, now + idx * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(actx.destination);
+                    osc.start(now + idx * 0.1);
+                    osc.stop(now + idx * 0.1 + 0.25);
+                });
+            }
+        } catch (e) {}
+    }
+
+    // --- MATH & UTILITIES ---
+    function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+    }
+
+    function normalizeAngle(ang) {
+        ang = ang % (Math.PI * 2);
+        if (ang < 0) ang += Math.PI * 2;
+        return ang;
+    }
+
+    function shortestAngleDiff(target, current) {
+        var diff = (target - current) % (Math.PI * 2);
+        if (diff > Math.PI) diff -= Math.PI * 2;
+        if (diff < -Math.PI) diff += Math.PI * 2;
+        return diff;
+    }
+
+    // --- 35 VERIFIED HAND-CRAFTED BLUEPRINT LEVELS ---
+function generateClaspLevels(W, H) {
+    var levels = [];
+
+    var cRing = function(id, nx, ny, nr, color, gapAngleDeg, gapSpanDeg, startAngleDeg, hasCoin, isFrozen) {
+        return {
+            id: id, type: 'C_RING',
+            cx: nx * W, cy: ny * H, r: nr * W,
+            thick: 16, color: color,
+            angle: ((startAngleDeg || 0) * Math.PI) / 180,
+            targetAngle: ((startAngleDeg || 0) * Math.PI) / 180,
+            gapAngle: ((gapAngleDeg || 0) * Math.PI) / 180,
+            gapSpan: ((gapSpanDeg || 110) * Math.PI) / 180,
+            hasCoin: !!hasCoin,
+            coinCollected: false,
+            isFrozen: !!isFrozen,
+            isEscaping: false, isEscaped: false,
+            escapeVx: 0, escapeVy: 0, escapeAlpha: 1.0,
+            state: 'IDLE', shakeTimer: 0
+        };
+    };
+
+    var oRing = function(id, nx, ny, nr, color, hasCoin, isFrozen) {
+        return {
+            id: id, type: 'O_RING',
+            cx: nx * W, cy: ny * H, r: nr * W,
+            thick: 16, color: color,
+            angle: 0, targetAngle: 0,
+            hasCoin: !!hasCoin,
+            coinCollected: false,
+            isFrozen: !!isFrozen,
+            isEscaping: false, isEscaped: false,
+            escapeVx: 0, escapeVy: 0, escapeAlpha: 1.0,
+            state: 'IDLE', shakeTimer: 0
+        };
+    };
+
+    var sBar = function(id, nx, ny, nlen, angleDeg, color, hasCoin, isFrozen) {
+        return {
+            id: id, type: 'STRAIGHT_BAR',
+            cx: nx * W, cy: ny * H, len: nlen * W,
+            thick: 14, color: color,
+            angle: ((angleDeg || 0) * Math.PI) / 180,
+            slideOffset: 0, targetSlideOffset: 0,
+            hasCoin: !!hasCoin,
+            coinCollected: false,
+            isFrozen: !!isFrozen,
+            isEscaping: false, isEscaped: false,
+            escapeVx: 0, escapeVy: 0, escapeAlpha: 1.0,
+            state: 'IDLE', shakeTimer: 0
+        };
+    };
+
+    var lBar = function(id, nx, ny, nlen, angleDeg, color, hookSide, hasCoin, isFrozen) {
+        return {
+            id: id, type: 'L_BAR',
+            cx: nx * W, cy: ny * H, len: nlen * W,
+            thick: 14, color: color,
+            angle: ((angleDeg || 0) * Math.PI) / 180,
+            hookSide: hookSide || 1,
+            slideOffset: 0, targetSlideOffset: 0,
+            hasCoin: !!hasCoin,
+            coinCollected: false,
+            isFrozen: !!isFrozen,
+            isEscaping: false, isEscaped: false,
+            escapeVx: 0, escapeVy: 0, escapeAlpha: 1.0,
+            state: 'IDLE', shakeTimer: 0
+        };
+    };
+
+    var uBar = function(id, nx, ny, nlen, nwidth, angleDeg, color, hasCoin, isFrozen) {
+        return {
+            id: id, type: 'U_BAR',
+            cx: nx * W, cy: ny * H, len: nlen * W, width: (nwidth || 0.12) * W,
+            thick: 14, color: color,
+            angle: ((angleDeg || 0) * Math.PI) / 180,
+            slideOffset: 0, targetSlideOffset: 0,
+            hasCoin: !!hasCoin,
+            coinCollected: false,
+            isFrozen: !!isFrozen,
+            isEscaping: false, isEscaped: false,
+            escapeVx: 0, escapeVy: 0, escapeAlpha: 1.0,
+            state: 'IDLE', shakeTimer: 0
+        };
+    };
+
+    var clasp = function(id, ownerId, targetId, targetAngleDeg, targetOffset, type) {
+        return {
+            id: id, ownerId: ownerId, targetId: targetId,
+            targetAngle: ((targetAngleDeg || 0) * Math.PI) / 180,
+            targetOffset: (targetOffset || 0) * W,
+            type: type || 'T_BRACKET',
+            isBroken: false
+        };
+    };
+
+    // LEVEL 1: Duo Link 🟢
+    levels.push({
+        id: 1, title: "Duo Link 🟢", moveLimit: 12, timeLimit: 90,
+        pieces: [
+            cRing('R1', 0.5, 0.35, 0.16, '#0284c7', 0, 110, 180, true),
+            cRing('R2', 0.5, 0.65, 0.16, '#ea580c', 0, 110, 0, false)
+        ],
+        clasps: [clasp('C1', 'R2', 'R1', 90)]
+    });
+
+    // LEVEL 2: Trio Chain 🔗
+    levels.push({
+        id: 2, title: "Trio Chain 🔗", moveLimit: 15, timeLimit: 90,
+        pieces: [
+            cRing('R1', 0.5, 0.25, 0.14, '#7c3aed', 0, 110, 180, true),
+            cRing('R2', 0.5, 0.50, 0.14, '#0284c7', 0, 110, 90, false),
+            cRing('R3', 0.5, 0.75, 0.14, '#16a34a', 0, 110, 0, false)
+        ],
+        clasps: [
+            clasp('C1', 'R2', 'R1', 90),
+            clasp('C2', 'R3', 'R2', 90)
+        ]
+    });
+
+    // LEVEL 3: Triangle Gate 📐
+    levels.push({
+        id: 3, title: "Triangle Gate 📐", moveLimit: 16, timeLimit: 90,
+        pieces: [
+            cRing('R1', 0.50, 0.30, 0.14, '#e11d48', 0, 110, 180, true),
+            cRing('R2', 0.32, 0.65, 0.14, '#0284c7', 0, 110, 90, false),
+            cRing('R3', 0.68, 0.65, 0.14, '#ea580c', 0, 110, 270, false)
+        ],
+        clasps: [
+            clasp('C1', 'R2', 'R1', 120),
+            clasp('C2', 'R3', 'R2', 0)
+        ]
+    });
+
+    // LEVEL 4: Four-Ring Clover 🍀 (Image 3)
+    levels.push({
+        id: 4, title: "Four-Ring Clover 🍀", moveLimit: 18, timeLimit: 90,
+        pieces: [
+            cRing('R_TOP', 0.50, 0.28, 0.13, '#06b6d4', 270, 110, 0, false),
+            cRing('R_LEFT', 0.35, 0.48, 0.13, '#ea580c', 180, 110, 0, true),
+            cRing('R_RIGHT', 0.65, 0.48, 0.13, '#7c3aed', 0, 110, 0, false),
+            cRing('R_BOT', 0.50, 0.68, 0.13, '#e11d48', 90, 110, 0, false)
+        ],
+        clasps: [
+            clasp('C_TOP_L', 'R_TOP', 'R_LEFT', 45),
+            clasp('C_TOP_R', 'R_TOP', 'R_RIGHT', 135),
+            clasp('C_BOT_L', 'R_BOT', 'R_LEFT', 315)
+        ]
+    });
+
+    // LEVEL 5: First Slider 🚀
+    levels.push({
+        id: 5, title: "First Slider 🚀", moveLimit: 14, timeLimit: 90,
+        pieces: [
+            sBar('B1', 0.50, 0.30, 0.52, 0, '#0284c7', false),
+            cRing('R1', 0.50, 0.62, 0.16, '#16a34a', 0, 110, 0, true)
+        ],
+        clasps: [
+            clasp('C1', 'R1', 'B1', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 6: Hook & Lock 🪝
+    levels.push({
+        id: 6, title: "Hook & Lock 🪝", moveLimit: 15, timeLimit: 90,
+        pieces: [
+            lBar('L1', 0.38, 0.35, 0.45, 45, '#7c3aed', 1),
+            cRing('R1', 0.62, 0.60, 0.15, '#ea580c', 0, 110, 180, true)
+        ],
+        clasps: [
+            clasp('C1', 'R1', 'L1', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 7: Twin Sliders ⚔️
+    levels.push({
+        id: 7, title: "Twin Sliders ⚔️", moveLimit: 16, timeLimit: 90,
+        pieces: [
+            sBar('B1', 0.50, 0.28, 0.45, 0, '#0284c7', true),
+            sBar('B2', 0.50, 0.72, 0.45, 0, '#7c3aed', true),
+            cRing('R1', 0.50, 0.50, 0.15, '#16a34a', 0, 110, 90, false)
+        ],
+        clasps: [
+            clasp('C1', 'R1', 'B1', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C2', 'R1', 'B2', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 8: Crossroad Lock ➕
+    levels.push({
+        id: 8, title: "Crossroad Lock ➕", moveLimit: 18, timeLimit: 90,
+        pieces: [
+            sBar('B1', 0.50, 0.50, 0.55, 90, '#e11d48', false),
+            cRing('R1', 0.28, 0.50, 0.13, '#0284c7', 0, 110, 0, true),
+            cRing('R2', 0.72, 0.50, 0.13, '#ea580c', 0, 110, 180, true)
+        ],
+        clasps: [
+            clasp('C1', 'R1', 'B1', 0, -0.08, 'METALLIC_COLLAR'),
+            clasp('C2', 'R2', 'B1', 0, 0.08, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 9: Concentric Core 🎯
+    levels.push({
+        id: 9, title: "Concentric Core 🎯", moveLimit: 16, timeLimit: 90,
+        pieces: [
+            cRing('R0', 0.50, 0.50, 0.10, '#ea580c', 0, 110, 0, true),
+            cRing('R1', 0.50, 0.50, 0.22, '#0284c7', 0, 110, 0, false),
+            cRing('R2', 0.50, 0.80, 0.13, '#16a34a', 0, 110, 270, false)
+        ],
+        clasps: [
+            clasp('C1', 'R1', 'R0', 90),
+            clasp('C2', 'R2', 'R1', 90)
+        ]
+    });
+
+    // LEVEL 10: Candy Orb 'H' 🍬 (Video Level 10)
+    levels.push({
+        id: 10, title: "Candy Orb 'H' 🍬", moveLimit: 24, timeLimit: 110,
+        pieces: [
+            cRing('R_CENTER', 0.50, 0.44, 0.20, '#06b6d4', 0, 110, 0, true),
+            sBar('H_LEFT', 0.44, 0.44, 0.22, 90, '#0284c7', false),
+            sBar('H_RIGHT', 0.56, 0.44, 0.22, 90, '#0284c7', false),
+            sBar('H_CROSS', 0.50, 0.44, 0.14, 0, '#0284c7', false),
+            cRing('WING_TOP', 0.50, 0.18, 0.13, '#ea580c', 0, 110, 180, false),
+            cRing('WING_LEFT', 0.22, 0.44, 0.13, '#7c3aed', 0, 110, 90, false),
+            cRing('WING_RIGHT', 0.78, 0.44, 0.13, '#16a34a', 0, 110, 270, false),
+            cRing('WING_BOT', 0.50, 0.72, 0.13, '#e11d48', 0, 110, 0, false)
+        ],
+        clasps: [
+            clasp('C_H1', 'R_CENTER', 'H_LEFT', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_H2', 'R_CENTER', 'H_RIGHT', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_H3', 'R_CENTER', 'H_CROSS', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_W1', 'R_CENTER', 'WING_TOP', 90),
+            clasp('C_W2', 'R_CENTER', 'WING_LEFT', 0),
+            clasp('C_W3', 'R_CENTER', 'WING_RIGHT', 180),
+            clasp('C_W4', 'R_CENTER', 'WING_BOT', 270)
+        ]
+    });
+
+    // LEVEL 11: The Space Rocket 🛰️ (Image 2) - 100% Solvable!
+    levels.push({
+        id: 11, title: "The Space Rocket 🛰️", moveLimit: 38, timeLimit: 140,
+        pieces: [
+            sBar('NOSE_L', 0.43, 0.14, 0.26, 65, '#e11d48', false),
+            sBar('NOSE_R', 0.57, 0.14, 0.26, 115, '#16a34a', false),
+            sBar('HULL_TOP', 0.50, 0.23, 0.26, 0, '#7c3aed', false),
+            oRing('CORE_ORING', 0.50, 0.36, 0.11, '#ea580c', true),
+            cRing('CORE_CYAN', 0.50, 0.36, 0.065, '#06b6d4', 270, 120, 0, false),
+            sBar('HULL_MID', 0.50, 0.48, 0.26, 0, '#0284c7', false),
+            sBar('WING_L_TOP', 0.20, 0.49, 0.18, 55, '#e11d48', false),
+            sBar('WING_L_MID', 0.22, 0.53, 0.18, 55, '#7c3aed', false),
+            sBar('WING_L_BOT', 0.24, 0.58, 0.16, 0, '#16a34a', false),
+            sBar('WING_R_TOP', 0.78, 0.57, 0.16, 0, '#7c3aed', false),
+            sBar('WING_R_BOT', 0.80, 0.60, 0.16, 10, '#ea580c', false),
+            sBar('BODY_L', 0.38, 0.55, 0.18, 90, '#16a34a', false),
+            sBar('BODY_R', 0.62, 0.55, 0.18, 90, '#06b6d4', false),
+            sBar('SKIRT_RED', 0.50, 0.63, 0.24, 0, '#e11d48', false),
+            sBar('SKIRT_GRN', 0.50, 0.68, 0.22, 0, '#16a34a', false),
+            sBar('EXHAUST_1', 0.38, 0.77, 0.14, 70, '#e11d48', false),
+            sBar('EXHAUST_2', 0.46, 0.78, 0.16, 90, '#ea580c', false),
+            sBar('EXHAUST_3', 0.54, 0.78, 0.16, 90, '#e11d48', false),
+            sBar('EXHAUST_4', 0.62, 0.77, 0.14, 110, '#7c3aed', false),
+            lBar('NOZZLE_L', 0.43, 0.88, 0.14, 60, '#06b6d4', 1),
+            lBar('NOZZLE_R', 0.57, 0.88, 0.14, 120, '#16a34a', -1)
+        ],
+        clasps: [
+            // Core O-Ring owns clasps on inner Cyan ring and outer hull bars
+            clasp('C_CC', 'CORE_ORING', 'CORE_CYAN', 90),
+            clasp('C_HT', 'CORE_ORING', 'HULL_TOP', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_HM', 'CORE_ORING', 'HULL_MID', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_NL', 'HULL_TOP', 'NOSE_L', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_NR', 'HULL_TOP', 'NOSE_R', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_WL1', 'WING_L_MID', 'WING_L_TOP', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_WL2', 'WING_L_BOT', 'BODY_L', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_WR1', 'WING_R_TOP', 'WING_R_BOT', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_BL', 'SKIRT_RED', 'BODY_L', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_BR', 'SKIRT_RED', 'BODY_R', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_SK', 'SKIRT_RED', 'SKIRT_GRN', 0, 0, 'T_BRACKET'),
+            clasp('C_EX1', 'SKIRT_GRN', 'EXHAUST_1', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_EX2', 'SKIRT_GRN', 'EXHAUST_2', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_EX3', 'SKIRT_GRN', 'EXHAUST_3', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_EX4', 'SKIRT_GRN', 'EXHAUST_4', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_NZ1', 'EXHAUST_1', 'NOZZLE_L', 0, 0, 'METALLIC_COLLAR'),
+            clasp('C_NZ2', 'EXHAUST_4', 'NOZZLE_R', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 12: Triple Gear Nexus ⚙️ (Cycle broken: G3 is the key piece!)
+    levels.push({
+        id: 12, title: "Triple Gear Nexus ⚙️", moveLimit: 20, timeLimit: 95,
+        pieces: [
+            cRing('G1', 0.50, 0.28, 0.14, '#0284c7', 0, 110, 0, true),
+            cRing('G2', 0.32, 0.60, 0.14, '#ea580c', 0, 110, 90, false),
+            cRing('G3', 0.68, 0.60, 0.14, '#7c3aed', 0, 110, 180, false)
+        ],
+        clasps: [
+            clasp('CG1', 'G1', 'G2', 60),
+            clasp('CG2', 'G2', 'G3', 0)
+        ]
+    });
+
+    // LEVEL 13: Quad Maze 🌀
+    levels.push({
+        id: 13, title: "Quad Maze 🌀", moveLimit: 22, timeLimit: 100,
+        pieces: [
+            cRing('R1', 0.30, 0.35, 0.13, '#16a34a', 0, 110, 90, false),
+            cRing('R2', 0.70, 0.35, 0.13, '#e11d48', 0, 110, 270, true),
+            cRing('R3', 0.30, 0.65, 0.13, '#0284c7', 0, 110, 0, false),
+            cRing('R4', 0.70, 0.65, 0.13, '#ea580c', 0, 110, 180, false),
+            sBar('B_MID', 0.50, 0.50, 0.55, 0, '#7c3aed', false)
+        ],
+        clasps: [
+            clasp('CM1', 'R1', 'B_MID', 0, -0.15, 'METALLIC_COLLAR'),
+            clasp('CM2', 'R2', 'B_MID', 0, 0.15, 'METALLIC_COLLAR'),
+            clasp('CM3', 'R3', 'R1', 270),
+            clasp('CM4', 'R4', 'R2', 90)
+        ]
+    });
+
+    // LEVEL 14: Double Padlock 🔐
+    levels.push({
+        id: 14, title: "Double Padlock 🔐", moveLimit: 20, timeLimit: 95,
+        pieces: [
+            lBar('L1', 0.35, 0.40, 0.38, 90, '#0284c7', 1),
+            lBar('L2', 0.65, 0.40, 0.38, 90, '#7c3aed', -1),
+            cRing('R1', 0.50, 0.65, 0.16, '#ea580c', 0, 120, 0, true)
+        ],
+        clasps: [
+            clasp('CP1', 'R1', 'L1', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CP2', 'R1', 'L2', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 15: Pentagram Star 🌟 (P5 is the key piece!)
+    levels.push({
+        id: 15, title: "Pentagram Star 🌟", moveLimit: 25, timeLimit: 110,
+        pieces: [
+            cRing('P1', 0.50, 0.22, 0.12, '#0284c7', 0, 110, 180, true),
+            cRing('P2', 0.72, 0.38, 0.12, '#ea580c', 0, 110, 252, false),
+            cRing('P3', 0.64, 0.68, 0.12, '#7c3aed', 0, 110, 324, false),
+            cRing('P4', 0.36, 0.68, 0.12, '#16a34a', 0, 110, 36, false),
+            cRing('P5', 0.28, 0.38, 0.12, '#e11d48', 0, 110, 108, false)
+        ],
+        clasps: [
+            clasp('C_P1', 'P1', 'P2', 36),
+            clasp('C_P2', 'P2', 'P3', 108),
+            clasp('C_P3', 'P3', 'P4', 180),
+            clasp('C_P4', 'P4', 'P5', 252)
+        ]
+    });
+
+    // LEVEL 16: Pinwheel Swirl 🏵️
+    levels.push({
+        id: 16, title: "Pinwheel Swirl 🏵️", moveLimit: 26, timeLimit: 110,
+        pieces: [
+            cRing('S1', 0.50, 0.50, 0.10, '#06b6d4', 0, 110, 0, true),
+            cRing('S2', 0.30, 0.35, 0.11, '#e11d48', 0, 110, 90, false),
+            cRing('S3', 0.70, 0.35, 0.11, '#ea580c', 0, 110, 270, false),
+            cRing('S4', 0.30, 0.65, 0.11, '#16a34a', 0, 110, 45, false),
+            cRing('S5', 0.70, 0.65, 0.11, '#7c3aed', 0, 110, 135, false)
+        ],
+        clasps: [
+            clasp('CS1', 'S1', 'S2', 45),
+            clasp('CS2', 'S1', 'S3', 135),
+            clasp('CS3', 'S1', 'S4', 225),
+            clasp('CS4', 'S1', 'S5', 315)
+        ]
+    });
+
+    // LEVEL 17: Anchor & Chain ⚓
+    levels.push({
+        id: 17, title: "Anchor & Chain ⚓", moveLimit: 24, timeLimit: 105,
+        pieces: [
+            cRing('A_TOP', 0.50, 0.20, 0.12, '#0284c7', 0, 110, 180, true),
+            cRing('A_MID', 0.50, 0.42, 0.12, '#ea580c', 0, 110, 90, false),
+            uBar('A_BASE', 0.50, 0.72, 0.48, 0.14, 0, '#16a34a', false)
+        ],
+        clasps: [
+            clasp('CA1', 'A_MID', 'A_TOP', 90),
+            clasp('CA2', 'A_MID', 'A_BASE', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 18: Orbit Satellite 🪐 (SAT_CORE is owner!)
+    levels.push({
+        id: 18, title: "Orbit Satellite 🪐", moveLimit: 25, timeLimit: 110,
+        pieces: [
+            oRing('SAT_CORE', 0.50, 0.45, 0.12, '#ea580c', true),
+            sBar('SOLAR_L', 0.22, 0.45, 0.32, 0, '#0284c7', false),
+            sBar('SOLAR_R', 0.78, 0.45, 0.32, 0, '#0284c7', false),
+            cRing('ANTENNA', 0.50, 0.20, 0.11, '#7c3aed', 0, 110, 180, false)
+        ],
+        clasps: [
+            clasp('CSAT1', 'SAT_CORE', 'ANTENNA', 90),
+            clasp('CSAT2', 'SAT_CORE', 'SOLAR_L', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CSAT3', 'SAT_CORE', 'SOLAR_R', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 19: Dragon Tail 🐉
+    levels.push({
+        id: 19, title: "Dragon Tail 🐉", moveLimit: 28, timeLimit: 120,
+        pieces: [
+            cRing('D1', 0.25, 0.25, 0.11, '#e11d48', 0, 110, 0, true),
+            cRing('D2', 0.45, 0.35, 0.11, '#ea580c', 0, 110, 90, false),
+            cRing('D3', 0.65, 0.30, 0.11, '#f59e0b', 0, 110, 180, false),
+            cRing('D4', 0.75, 0.52, 0.11, '#16a34a', 0, 110, 270, false),
+            cRing('D5', 0.55, 0.65, 0.11, '#0284c7', 0, 110, 45, false),
+            lBar('D_TAIL', 0.35, 0.78, 0.36, 135, '#7c3aed', 1)
+        ],
+        clasps: [
+            clasp('CD1', 'D2', 'D1', 45),
+            clasp('CD2', 'D3', 'D2', 135),
+            clasp('CD3', 'D4', 'D3', 225),
+            clasp('CD4', 'D5', 'D4', 315),
+            clasp('CD5', 'D5', 'D_TAIL', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 20: Frost Labyrinth ❄️ (Image 4)
+    levels.push({
+        id: 20, title: "Frost Labyrinth ❄️", moveLimit: 32, timeLimit: 130,
+        pieces: [
+            uBar('U_TOP', 0.50, 0.18, 0.42, 0.12, 180, '#7c3aed', false),
+            uBar('U_LEFT', 0.22, 0.50, 0.38, 0.12, 90, '#0284c7', false),
+            uBar('U_BOT', 0.50, 0.82, 0.42, 0.12, 0, '#16a34a', false),
+            cRing('R_ICE1', 0.50, 0.35, 0.13, '#06b6d4', 0, 110, 90, false, true),
+            cRing('R_ICE2', 0.68, 0.45, 0.13, '#ea580c', 0, 110, 180, true, true),
+            cRing('R_CENTER', 0.48, 0.55, 0.12, '#e11d48', 0, 110, 0, false),
+            sBar('BAR_VERT', 0.78, 0.65, 0.36, 90, '#16a34a', false)
+        ],
+        clasps: [
+            clasp('CF1', 'U_TOP', 'R_ICE1', 90),
+            clasp('CF2', 'R_ICE1', 'R_ICE2', 180),
+            clasp('CF3', 'R_CENTER', 'U_LEFT', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CF4', 'R_CENTER', 'U_BOT', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CF5', 'R_ICE2', 'BAR_VERT', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 21: Cyber Matrix 🌐 (Cleanly staged)
+    levels.push({
+        id: 21, title: "Cyber Matrix 🌐", moveLimit: 30, timeLimit: 120,
+        pieces: [
+            sBar('MAT_H1', 0.50, 0.32, 0.60, 0, '#0284c7', false),
+            sBar('MAT_H2', 0.50, 0.68, 0.60, 0, '#7c3aed', false),
+            cRing('MC1', 0.28, 0.50, 0.12, '#ea580c', 0, 110, 0, true),
+            cRing('MC2', 0.50, 0.50, 0.12, '#16a34a', 0, 110, 90, false),
+            cRing('MC3', 0.72, 0.50, 0.12, '#e11d48', 0, 110, 180, true)
+        ],
+        clasps: [
+            clasp('CMC1', 'MAT_H1', 'MC1', 0),
+            clasp('CMC2', 'MAT_H1', 'MC2', 0),
+            clasp('CMC3', 'MAT_H2', 'MC3', 0)
+        ]
+    });
+
+    // LEVEL 22: Royal Crown 👑
+    levels.push({
+        id: 22, title: "Royal Crown 👑", moveLimit: 28, timeLimit: 120,
+        pieces: [
+            cRing('CR_PEAK1', 0.28, 0.25, 0.11, '#f59e0b', 0, 110, 180, true),
+            cRing('CR_PEAK2', 0.50, 0.18, 0.13, '#e11d48', 0, 110, 180, true),
+            cRing('CR_PEAK3', 0.72, 0.25, 0.11, '#f59e0b', 0, 110, 180, true),
+            sBar('CR_BASE', 0.50, 0.62, 0.65, 0, '#7c3aed', false),
+            cRing('CR_BODY', 0.50, 0.42, 0.14, '#0284c7', 0, 110, 0, false)
+        ],
+        clasps: [
+            clasp('CCR1', 'CR_BODY', 'CR_PEAK1', 30),
+            clasp('CCR2', 'CR_BODY', 'CR_PEAK2', 90),
+            clasp('CCR3', 'CR_BODY', 'CR_PEAK3', 150),
+            clasp('CCR4', 'CR_BODY', 'CR_BASE', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 23: Titan Fortress 🛡️
+    levels.push({
+        id: 23, title: "Titan Fortress 🛡️", moveLimit: 32, timeLimit: 130,
+        pieces: [
+            uBar('FORT_U1', 0.35, 0.30, 0.40, 0.12, 90, '#0284c7', false),
+            uBar('FORT_U2', 0.65, 0.30, 0.40, 0.12, 270, '#0284c7', false),
+            cRing('FORT_GATE', 0.50, 0.55, 0.16, '#ea580c', 0, 120, 0, true),
+            sBar('FORT_BEAM', 0.50, 0.75, 0.55, 0, '#16a34a', false)
+        ],
+        clasps: [
+            clasp('CFT1', 'FORT_GATE', 'FORT_U1', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CFT2', 'FORT_GATE', 'FORT_U2', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CFT3', 'FORT_GATE', 'FORT_BEAM', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 24: Enigma Knot 🔮 (EK_KEY is the key piece!)
+    levels.push({
+        id: 24, title: "Enigma Knot 🔮", moveLimit: 34, timeLimit: 135,
+        pieces: [
+            cRing('EK1', 0.36, 0.36, 0.14, '#7c3aed', 0, 110, 0, true),
+            cRing('EK2', 0.64, 0.36, 0.14, '#06b6d4', 0, 110, 90, false),
+            cRing('EK3', 0.50, 0.60, 0.14, '#ea580c', 0, 110, 180, true),
+            lBar('EK_KEY', 0.50, 0.42, 0.35, 45, '#e11d48', 1)
+        ],
+        clasps: [
+            clasp('CEK1', 'EK1', 'EK2', 0),
+            clasp('CEK2', 'EK2', 'EK3', 120),
+            clasp('CEK4', 'EK3', 'EK_KEY', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 25: Master Untangle Labyrinth 🏆 (Image 1) - 100% Solvable!
+    levels.push({
+        id: 25, title: "Master Untangle 🏆", moveLimit: 42, timeLimit: 150,
+        pieces: [
+            sBar('M_SLIDER_TOP', 0.28, 0.22, 0.32, 45, '#0284c7', false),
+            cRing('M_PURPLE_TOP', 0.52, 0.16, 0.10, '#7c3aed', 270, 110, 0, true),
+            cRing('M_ORANGE_TOP', 0.72, 0.16, 0.10, '#ea580c', 90, 110, 0, false),
+            cRing('M_RED_UPPER', 0.45, 0.26, 0.10, '#e11d48', 180, 110, 0, false),
+            oRing('M_CYAN_ORING', 0.66, 0.28, 0.11, '#06b6d4', false),
+            lBar('M_BLUE_LBAR', 0.52, 0.34, 0.24, 115, '#0284c7', 1),
+            lBar('M_GREEN_LBAR', 0.74, 0.36, 0.28, 65, '#16a34a', -1),
+            oRing('M_GREEN_ORING', 0.26, 0.47, 0.10, '#16a34a', false),
+            cRing('M_BLUE_MID', 0.42, 0.47, 0.10, '#0284c7', 90, 110, 0, false),
+            cRing('M_GREEN_MID', 0.32, 0.58, 0.10, '#16a34a', 0, 110, 0, false),
+            cRing('M_GREEN_OPEN', 0.56, 0.58, 0.10, '#16a34a', 270, 110, 0, false),
+            cRing('M_CYAN_OPEN', 0.74, 0.58, 0.10, '#06b6d4', 90, 110, 0, false),
+            sBar('M_CYAN_SLIDER', 0.68, 0.68, 0.26, 0, '#06b6d4', false),
+            sBar('M_PURP_SLIDER', 0.30, 0.68, 0.18, 90, '#7c3aed', false),
+            cRing('M_RED_BOT', 0.46, 0.69, 0.09, '#e11d48', 180, 110, 0, false),
+            cRing('M_PURPLE_BOT', 0.36, 0.78, 0.10, '#7c3aed', 270, 110, 0, false),
+            oRing('M_ORANGE_BOT', 0.56, 0.78, 0.10, '#ea580c', true),
+            cRing('M_CYAN_BOT', 0.74, 0.78, 0.10, '#06b6d4', 90, 110, 0, true)
+        ],
+        clasps: [
+            clasp('CMC_T1', 'M_ORANGE_TOP', 'M_PURPLE_TOP', 90),
+            clasp('CMC_T2', 'M_ORANGE_TOP', 'M_RED_UPPER', 0),
+            clasp('CMC_CY1', 'M_CYAN_ORING', 'M_BLUE_LBAR', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CMC_CY2', 'M_CYAN_ORING', 'M_GREEN_LBAR', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CMC_CY3', 'M_CYAN_ORING', 'M_RED_UPPER', 180),
+            clasp('CMC_GR1', 'M_GREEN_ORING', 'M_BLUE_MID', 0),
+            clasp('CMC_GR2', 'M_BLUE_MID', 'M_GREEN_MID', 270),
+            clasp('CMC_GR3', 'M_GREEN_OPEN', 'M_CYAN_OPEN', 0),
+            // Bottom section: M_ORANGE_BOT owns clasps on C-rings
+            clasp('CMC_BT1', 'M_ORANGE_BOT', 'M_PURPLE_BOT', 180),
+            clasp('CMC_BT2', 'M_ORANGE_BOT', 'M_CYAN_BOT', 0),
+            clasp('CMC_BT3', 'M_ORANGE_BOT', 'M_RED_BOT', 90),
+            clasp('CMC_SL1', 'M_CYAN_BOT', 'M_CYAN_SLIDER', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CMC_SL2', 'M_PURPLE_BOT', 'M_PURP_SLIDER', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 26: Solar Eclipse ☀️ (SUN_CORE is owner!)
+    levels.push({
+        id: 26, title: "Solar Eclipse ☀️", moveLimit: 32, timeLimit: 125,
+        pieces: [
+            oRing('SUN_CORE', 0.50, 0.45, 0.12, '#f59e0b', true),
+            cRing('MOON_SHADOW', 0.50, 0.45, 0.19, '#0284c7', 0, 120, 0, false),
+            sBar('CORONA_N', 0.50, 0.16, 0.24, 90, '#e11d48', false),
+            sBar('CORONA_S', 0.50, 0.74, 0.24, 90, '#e11d48', false),
+            sBar('CORONA_E', 0.80, 0.45, 0.24, 0, '#e11d48', false),
+            sBar('CORONA_W', 0.20, 0.45, 0.24, 0, '#e11d48', false)
+        ],
+        clasps: [
+            clasp('CSE1', 'SUN_CORE', 'MOON_SHADOW', 90),
+            clasp('CSE2', 'SUN_CORE', 'CORONA_N', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CSE3', 'SUN_CORE', 'CORONA_S', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CSE4', 'SUN_CORE', 'CORONA_E', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CSE5', 'SUN_CORE', 'CORONA_W', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 27: Glacial Cavern 🧊 (ICE_GEM is owner!)
+    levels.push({
+        id: 27, title: "Glacial Cavern 🧊", moveLimit: 34, timeLimit: 130,
+        pieces: [
+            oRing('ICE_GEM', 0.50, 0.45, 0.11, '#06b6d4', true, false),
+            cRing('ICE_WALL1', 0.30, 0.30, 0.13, '#0284c7', 0, 110, 45, false, true),
+            cRing('ICE_WALL2', 0.70, 0.30, 0.13, '#7c3aed', 0, 110, 135, false, true),
+            cRing('FREE_RING', 0.50, 0.75, 0.15, '#ea580c', 0, 120, 270, false)
+        ],
+        clasps: [
+            clasp('CGC1', 'ICE_GEM', 'ICE_WALL1', 30),
+            clasp('CGC2', 'ICE_GEM', 'ICE_WALL2', 150),
+            clasp('CGC3', 'ICE_WALL1', 'FREE_RING', 90),
+            clasp('CGC4', 'ICE_WALL2', 'FREE_RING', 90)
+        ]
+    });
+
+    // LEVEL 28: Titan's Trident 🔱
+    levels.push({
+        id: 28, title: "Titan's Trident 🔱", moveLimit: 35, timeLimit: 135,
+        pieces: [
+            uBar('TRIDENT_HEAD', 0.50, 0.32, 0.55, 0.16, 0, '#0284c7', true),
+            sBar('PRONG_L', 0.28, 0.20, 0.28, 90, '#16a34a', false),
+            sBar('PRONG_M', 0.50, 0.16, 0.36, 90, '#e11d48', false),
+            sBar('PRONG_R', 0.72, 0.20, 0.28, 90, '#16a34a', false),
+            cRing('TRIDENT_HANDLE', 0.50, 0.65, 0.16, '#ea580c', 0, 120, 0, false)
+        ],
+        clasps: [
+            clasp('CTR1', 'TRIDENT_HEAD', 'PRONG_L', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CTR2', 'TRIDENT_HEAD', 'PRONG_M', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CTR3', 'TRIDENT_HEAD', 'PRONG_R', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CTR4', 'TRIDENT_HANDLE', 'TRIDENT_HEAD', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 29: Double Infinity ♾️
+    levels.push({
+        id: 29, title: "Double Infinity ♾️", moveLimit: 36, timeLimit: 135,
+        pieces: [
+            cRing('INF_L', 0.33, 0.45, 0.16, '#0284c7', 0, 110, 0, true),
+            cRing('INF_R', 0.67, 0.45, 0.16, '#7c3aed', 0, 110, 180, true),
+            cRing('INF_TOP', 0.50, 0.24, 0.12, '#ea580c', 0, 110, 90, false),
+            cRing('INF_BOT', 0.50, 0.66, 0.12, '#16a34a', 0, 110, 270, false)
+        ],
+        clasps: [
+            clasp('CINF1', 'INF_TOP', 'INF_L', 45),
+            clasp('CINF2', 'INF_TOP', 'INF_R', 135),
+            clasp('CINF3', 'INF_BOT', 'INF_L', 315)
+        ]
+    });
+
+    // LEVEL 30: Phoenix Wing 🪶
+    levels.push({
+        id: 30, title: "Phoenix Wing 🪶", moveLimit: 36, timeLimit: 140,
+        pieces: [
+            lBar('PHX_BONE1', 0.30, 0.35, 0.42, 60, '#e11d48', 1),
+            lBar('PHX_BONE2', 0.70, 0.35, 0.42, 120, '#e11d48', -1),
+            cRing('PHX_HEART', 0.50, 0.52, 0.14, '#f59e0b', 0, 110, 0, true),
+            sBar('PHX_FEATHER1', 0.20, 0.55, 0.28, 30, '#ea580c', false),
+            sBar('PHX_FEATHER2', 0.80, 0.55, 0.28, 150, '#ea580c', false)
+        ],
+        clasps: [
+            clasp('CPHX1', 'PHX_HEART', 'PHX_BONE1', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CPHX2', 'PHX_HEART', 'PHX_BONE2', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CPHX3', 'PHX_BONE1', 'PHX_FEATHER1', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CPHX4', 'PHX_BONE2', 'PHX_FEATHER2', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 31: Crystal Palace 💎 (PALACE_GEM is owner!)
+    levels.push({
+        id: 31, title: "Crystal Palace 💎", moveLimit: 38, timeLimit: 140,
+        pieces: [
+            oRing('PALACE_GEM', 0.50, 0.45, 0.10, '#06b6d4', true),
+            uBar('PALACE_GATE', 0.50, 0.75, 0.45, 0.14, 0, '#7c3aed', false),
+            cRing('PALACE_T1', 0.28, 0.30, 0.12, '#0284c7', 0, 110, 45, false, true),
+            cRing('PALACE_T2', 0.72, 0.30, 0.12, '#16a34a', 0, 110, 135, false, true),
+            sBar('PALACE_SPIRE', 0.50, 0.18, 0.30, 90, '#e11d48', false)
+        ],
+        clasps: [
+            clasp('CPL1', 'PALACE_GEM', 'PALACE_GATE', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CPL2', 'PALACE_GEM', 'PALACE_T1', 30),
+            clasp('CPL3', 'PALACE_GEM', 'PALACE_T2', 150),
+            clasp('CPL4', 'PALACE_GEM', 'PALACE_SPIRE', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 32: Clockwork Automaton ⏱️
+    levels.push({
+        id: 32, title: "Clockwork Automaton ⏱️", moveLimit: 38, timeLimit: 140,
+        pieces: [
+            cRing('GEAR_MAIN', 0.50, 0.45, 0.18, '#f59e0b', 0, 110, 0, true),
+            cRing('GEAR_ESC', 0.50, 0.18, 0.11, '#0284c7', 0, 110, 180, false),
+            sBar('ROD_LEFT', 0.22, 0.45, 0.35, 90, '#7c3aed', false),
+            sBar('ROD_RIGHT', 0.78, 0.45, 0.35, 90, '#16a34a', false),
+            lBar('LEVER_BOT', 0.50, 0.75, 0.38, 0, '#e11d48', 1)
+        ],
+        clasps: [
+            clasp('CAU1', 'GEAR_MAIN', 'GEAR_ESC', 90),
+            clasp('CAU2', 'GEAR_MAIN', 'ROD_LEFT', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CAU3', 'GEAR_MAIN', 'ROD_RIGHT', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CAU4', 'GEAR_MAIN', 'LEVER_BOT', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 33: Deep Space Voyager 🛸
+    levels.push({
+        id: 33, title: "Deep Space Voyager 🛸", moveLimit: 40, timeLimit: 145,
+        pieces: [
+            oRing('UFO_DOME', 0.50, 0.30, 0.13, '#06b6d4', true),
+            sBar('UFO_HULL', 0.50, 0.46, 0.68, 0, '#7c3aed', false),
+            cRing('UFO_THRUST_L', 0.30, 0.65, 0.12, '#ea580c', 0, 110, 90, false),
+            cRing('UFO_THRUST_R', 0.70, 0.65, 0.12, '#ea580c', 0, 110, 270, false),
+            sBar('BEAM_CENTER', 0.50, 0.70, 0.42, 90, '#16a34a', true)
+        ],
+        clasps: [
+            clasp('CUFO1', 'UFO_DOME', 'UFO_HULL', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CUFO2', 'UFO_HULL', 'UFO_THRUST_L', 0, -0.2, 'METALLIC_COLLAR'),
+            clasp('CUFO3', 'UFO_HULL', 'UFO_THRUST_R', 0, 0.2, 'METALLIC_COLLAR'),
+            clasp('CUFO4', 'UFO_HULL', 'BEAM_CENTER', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 34: Arctic Blizzard 🌨️ (WARM_CORE is owner!)
+    levels.push({
+        id: 34, title: "Arctic Blizzard 🌨️", moveLimit: 42, timeLimit: 150,
+        pieces: [
+            cRing('ICE_NORTH', 0.50, 0.22, 0.13, '#06b6d4', 0, 110, 90, false, true),
+            cRing('ICE_WEST', 0.25, 0.48, 0.13, '#0284c7', 0, 110, 0, true, true),
+            cRing('ICE_EAST', 0.75, 0.48, 0.13, '#7c3aed', 0, 110, 180, true, true),
+            oRing('WARM_CORE', 0.50, 0.48, 0.11, '#ea580c', true),
+            sBar('THAW_BAR', 0.50, 0.76, 0.50, 0, '#16a34a', false)
+        ],
+        clasps: [
+            clasp('CAB_CORE_N', 'WARM_CORE', 'ICE_NORTH', 90),
+            clasp('CAB_CORE_W', 'WARM_CORE', 'ICE_WEST', 180),
+            clasp('CAB_CORE_E', 'WARM_CORE', 'ICE_EAST', 0),
+            clasp('CAB_THAW', 'ICE_NORTH', 'THAW_BAR', 0, 0, 'METALLIC_COLLAR')
+        ]
+    });
+
+    // LEVEL 35: The Grand Masterpiece 👑 (TITAN_CROWN is owner!)
+    levels.push({
+        id: 35, title: "The Grand Masterpiece 👑", moveLimit: 48, timeLimit: 160,
+        pieces: [
+            oRing('TITAN_CROWN', 0.50, 0.15, 0.11, '#f59e0b', true),
+            cRing('TITAN_ICE_L', 0.26, 0.22, 0.11, '#06b6d4', 0, 110, 45, false, true),
+            cRing('TITAN_ICE_R', 0.74, 0.22, 0.11, '#06b6d4', 0, 110, 135, false, true),
+            uBar('TITAN_UBAR', 0.50, 0.38, 0.60, 0.14, 0, '#7c3aed', false),
+            cRing('TITAN_RING_L', 0.30, 0.52, 0.12, '#0284c7', 0, 110, 0, true),
+            cRing('TITAN_RING_M', 0.50, 0.52, 0.12, '#e11d48', 0, 110, 90, false),
+            cRing('TITAN_RING_R', 0.70, 0.52, 0.12, '#16a34a', 0, 110, 180, true),
+            lBar('TITAN_LBAR_L', 0.32, 0.72, 0.34, 135, '#ea580c', 1),
+            lBar('TITAN_LBAR_R', 0.68, 0.72, 0.34, 45, '#ea580c', -1),
+            sBar('TITAN_BASE', 0.50, 0.85, 0.65, 0, '#0284c7', false)
+        ],
+        clasps: [
+            clasp('CTIT1', 'TITAN_CROWN', 'TITAN_ICE_L', 30),
+            clasp('CTIT2', 'TITAN_CROWN', 'TITAN_ICE_R', 150),
+            clasp('CTIT3', 'TITAN_UBAR', 'TITAN_RING_M', 90),
+            clasp('CTIT4', 'TITAN_RING_M', 'TITAN_RING_L', 180),
+            clasp('CTIT5', 'TITAN_RING_M', 'TITAN_RING_R', 0),
+            clasp('CTIT6', 'TITAN_RING_L', 'TITAN_LBAR_L', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CTIT7', 'TITAN_RING_R', 'TITAN_LBAR_R', 0, 0, 'METALLIC_COLLAR'),
+            clasp('CTIT8', 'TITAN_BASE', 'TITAN_LBAR_L', 0, -0.18, 'METALLIC_COLLAR'),
+            clasp('CTIT9', 'TITAN_BASE', 'TITAN_LBAR_R', 0, 0.18, 'METALLIC_COLLAR')
+        ]
+    });
+
+    return levels;
+}
+
+    // --- GAME STATE ---
+    var ringsCanvas = null;
+    var ringsCtx = null;
+    var ringsAnimFrameId = null;
+    var ringsLastTimestamp = 0;
+    var ringsDpr = 1;
+
+    var ringsState = {
+        levelIdx: 0,
+        levels: [],
+        pieces: [],
+        clasps: [],
+        movesLeft: 20,
+        timeLeft: 100,
+        coins: 241,
+        rocketBoosters: 3,
+        hammerBoosters: 3,
+        isPaused: false,
+        isWon: false,
+        isLost: false,
+
+        // Interaction
+        draggedPieceId: null,
+        dragStartAngle: 0,
+        lastTouchAngle: 0,
+        dragStartSlide: 0,
+        dragStartTouchPos: { x: 0, y: 0 },
+        activeBoosterMode: null,
+        hasMovedMeaningfully: false,
+        hoveredPieceId: null,
+
+        // Visual Theme
+        theme: 'LIGHT_STUDIO',
+        hintPieceId: null,
+        hintPulseTime: 0,
+
+        // Particles & VFX
+        particles: [],
+        flyingCoins: [],
+        floatingTexts: [],
+        comboCount: 0
+    };
+
+    function loadSavedArcadeProgress() {
+        try {
+            var savedCoins = localStorage.getItem('restro_rings_coins');
+            if (savedCoins !== null) ringsState.coins = parseInt(savedCoins, 10) || 241;
+            var savedRockets = localStorage.getItem('restro_rings_rockets');
+            if (savedRockets !== null) ringsState.rocketBoosters = parseInt(savedRockets, 10);
+            var savedHammers = localStorage.getItem('restro_rings_hammers');
+            if (savedHammers !== null) ringsState.hammerBoosters = parseInt(savedHammers, 10);
+        } catch (e) {}
+    }
+
+    function saveArcadeProgress() {
+        try {
+            localStorage.setItem('restro_rings_coins', ringsState.coins);
+            localStorage.setItem('restro_rings_rockets', ringsState.rocketBoosters);
+            localStorage.setItem('restro_rings_hammers', ringsState.hammerBoosters);
+        } catch (e) {}
+    }
+
+    // --- OWNER-LOCK & COLLISION EVALUATION ---
+    function pieceHasActiveOutgoingClasp(pieceId) {
+        for (var i = 0; i < ringsState.clasps.length; i++) {
+            var cl = ringsState.clasps[i];
+            if (cl.isBroken) continue;
+            if (cl.ownerId === pieceId) {
+                var target = ringsState.pieces.find(function(p) { return p.id === cl.targetId; });
+                if (target && !target.isEscaped && !target.isEscaping) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    function getCollarWorldPos(target, clasp) {
+        if (!target) return { x: 0, y: 0 };
+        if (target.type === 'STRAIGHT_BAR' || target.type === 'L_BAR' || target.type === 'U_BAR') {
+            var offset = clasp.targetOffset || 0;
+            var cosA = Math.cos(target.angle);
+            var sinA = Math.sin(target.angle);
+            return {
+                x: target.cx + (target.slideOffset || 0) * cosA + cosA * offset,
+                y: target.cy + (target.slideOffset || 0) * sinA + sinA * offset
+            };
+        } else {
+            var ang = clasp.targetAngle || 0;
+            return {
+                x: target.cx + Math.cos(ang) * target.r,
+                y: target.cy + Math.sin(ang) * target.r
+            };
+        }
+    }
+
+    function isClaspReleasedFromTarget(clasp, target, parent) {
+        if (clasp.isBroken) return true;
+        if (parent && (parent.isEscaped || parent.isEscaping)) return true;
+
+        if (target.type === 'STRAIGHT_BAR' || target.type === 'L_BAR' || target.type === 'U_BAR') {
+            var offset = clasp.targetOffset || 0;
+            var currentPosOnBar = offset - (target.slideOffset || 0);
+            return Math.abs(currentPosOnBar) > target.len * 0.46;
+        }
+
+        if (target.type === 'C_RING') {
+            var gapCenter = normalizeAngle(target.angle + target.gapAngle);
+            var collarAngle = normalizeAngle(clasp.targetAngle || 0);
+            var diff = Math.abs(shortestAngleDiff(collarAngle, gapCenter));
+            var halfSpan = (target.gapSpan || 1.85) / 2;
+            return diff <= halfSpan + 0.28;
+        }
+
+        if (target.type === 'O_RING') {
+            return false;
+        }
+
+        return false;
+    }
+
+    function canPieceEscape(piece) {
+        if (piece.isEscaped || piece.isEscaping || piece.isFrozen) return false;
+
+        // 1. Check all clasps where this piece is OWNER
+        for (var i = 0; i < ringsState.clasps.length; i++) {
+            var cl = ringsState.clasps[i];
+            if (cl.isBroken) continue;
+            if (cl.ownerId === piece.id) {
+                var target = ringsState.pieces.find(function(p) { return p.id === cl.targetId; });
+                if (target && !target.isEscaped && !target.isEscaping) {
+                    if (!isClaspReleasedFromTarget(cl, target, piece)) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        // 2. Check all clasps where this piece is TARGET
+        for (var j = 0; j < ringsState.clasps.length; j++) {
+            var cl = ringsState.clasps[j];
+            if (cl.isBroken) continue;
+            if (cl.targetId === piece.id) {
+                var parent = ringsState.pieces.find(function(p) { return p.id === cl.ownerId; });
+                if (parent && !parent.isEscaped && !parent.isEscaping) {
+                    if (!isClaspReleasedFromTarget(cl, piece, parent)) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+
+    function findNearestEscapeAngle(piece) {
+        if (piece.type !== 'C_RING' || piece.isFrozen || pieceHasActiveOutgoingClasp(piece.id)) return null;
+
+        var incomingClasps = ringsState.clasps.filter(function(cl) {
+            if (cl.isBroken || cl.targetId !== piece.id) return false;
+            var owner = ringsState.pieces.find(function(p) { return p.id === cl.ownerId; });
+            return owner && !owner.isEscaped && !owner.isEscaping;
+        });
+
+        if (incomingClasps.length === 0) return { targetAngle: piece.angle, diff: 0 };
+
+        var bestAngle = null;
+        var minDiff = Infinity;
+        var origAngle = piece.angle;
+
+        for (var i = 0; i < 72; i++) {
+            var testAngle = (i * 5 * Math.PI) / 180;
+            piece.angle = testAngle;
+            if (canPieceEscape(piece)) {
+                var diff = Math.abs(shortestAngleDiff(testAngle, origAngle));
+                if (diff < minDiff) {
+                    minDiff = diff;
+                    bestAngle = testAngle;
+                }
+            }
+        }
+        piece.angle = origAngle;
+        return bestAngle !== null ? { targetAngle: bestAngle, diff: minDiff } : null;
+    }
+
+    function triggerEscape(piece) {
+        if (piece.isEscaping || piece.isEscaped) return;
+        piece.isEscaping = true;
+        piece.state = 'ESCAPING';
+
+        var centerOffsetX = piece.cx - (420 / 2);
+        var centerOffsetY = piece.cy - (490 / 2);
+        var dist = Math.hypot(centerOffsetX, centerOffsetY) || 1;
+        var speed = 680;
+        piece.escapeVx = (centerOffsetX / dist) * speed;
+        piece.escapeVy = (centerOffsetY / dist) * speed;
+        piece.escapeAlpha = 1.0;
+
+        playRingsSound('escape');
+
+        ringsState.comboCount = (ringsState.comboCount || 0) + 1;
+        var praises = [
+            { text: "Great! ✨", color: "#06b6d4" },
+            { text: "Excellent! 🌟", color: "#2563eb" },
+            { text: "Amazing! 🔮", color: "#9333ea" },
+            { text: "Fantastic! 🌈", color: "#ea580c" },
+            { text: "Incredible! 💥", color: "#e11d48" }
+        ];
+        var pIdx = Math.min(praises.length - 1, ringsState.comboCount - 1);
+        var praise = praises[pIdx];
+
+        ringsState.floatingTexts.push({
+            x: piece.cx,
+            y: piece.cy - 10,
+            text: praise.text,
+            color: praise.color,
+            isPraise: true,
+            size: 22,
+            scale: 0.85,
+            vy: -45,
+            alpha: 1.0,
+            fadeSpeed: 0.75
+        });
+
+        if (piece.hasCoin && !piece.coinCollected) {
+            piece.coinCollected = true;
+            collectCoin(piece.cx, piece.cy);
+        }
+
+        spawnSparks(piece.cx, piece.cy, piece.color, 18);
+
+        checkIceThaw(piece);
+
+        setTimeout(function() {
+            evaluateAllEscapes();
+        }, 120);
+    }
+
+    function checkIceThaw(justEscapedPiece) {
+        for (var i = 0; i < ringsState.pieces.length; i++) {
+            var p = ringsState.pieces[i];
+            if (p.isFrozen && !p.isEscaped && !p.isEscaping) {
+                // 1. If it was holding key targets, have all targets escaped?
+                var hasHeldTargets = false;
+                var activeHeldTargets = false;
+                for (var j = 0; j < ringsState.clasps.length; j++) {
+                    var cl = ringsState.clasps[j];
+                    if (cl.isBroken) continue;
+                    if (cl.ownerId === p.id) {
+                        hasHeldTargets = true;
+                        var target = ringsState.pieces.find(function(tp) { return tp.id === cl.targetId; });
+                        if (target && !target.isEscaped && !target.isEscaping) activeHeldTargets = true;
+                    }
+                }
+                if (hasHeldTargets && !activeHeldTargets) {
+                    p.isFrozen = false;
+                    spawnIceShatter(p.cx, p.cy);
+                    playRingsSound('ice_shatter');
+                    ringsState.floatingTexts.push({
+                        x: p.cx, y: p.cy - 25,
+                        text: "❄️ Ice Shattered!",
+                        color: "#38bdf8",
+                        alpha: 1.0,
+                        vy: -40
+                    });
+                    continue;
+                }
+
+                // 2. If held by incoming non-O-ring clasps, have all owners escaped?
+                var hasIncoming = false;
+                var activeIncoming = false;
+                for (var k = 0; k < ringsState.clasps.length; k++) {
+                    var clk = ringsState.clasps[k];
+                    if (clk.isBroken) continue;
+                    if (clk.targetId === p.id) {
+                        var owner = ringsState.pieces.find(function(op) { return op.id === clk.ownerId; });
+                        if (owner && owner.type !== 'O_RING') {
+                            hasIncoming = true;
+                            if (!owner.isEscaped && !owner.isEscaping) activeIncoming = true;
+                        }
+                    }
+                }
+                if (hasIncoming && !activeIncoming) {
+                    p.isFrozen = false;
+                    spawnIceShatter(p.cx, p.cy);
+                    playRingsSound('ice_shatter');
+                    ringsState.floatingTexts.push({
+                        x: p.cx, y: p.cy - 25,
+                        text: "❄️ Ice Shattered!",
+                        color: "#38bdf8",
+                        alpha: 1.0,
+                        vy: -40
+                    });
+                    continue;
+                }
+
+                // 3. Proximity / Cascade Thaw: Within 220px of just escaped piece
+                if (justEscapedPiece) {
+                    var dist = Math.hypot(p.cx - justEscapedPiece.cx, p.cy - justEscapedPiece.cy);
+                    if (dist <= 220) {
+                        p.isFrozen = false;
+                        spawnIceShatter(p.cx, p.cy);
+                        playRingsSound('ice_shatter');
+                        ringsState.floatingTexts.push({
+                            x: p.cx, y: p.cy - 25,
+                            text: "❄️ Ice Shattered!",
+                            color: "#38bdf8",
+                            alpha: 1.0,
+                            vy: -40
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    function evaluateAllEscapes() {
+        var anyEscaped = false;
+        for (var i = 0; i < ringsState.pieces.length; i++) {
+            var p = ringsState.pieces[i];
+            if (!p.isEscaped && !p.isEscaping) {
+                if (canPieceEscape(p)) {
+                    triggerEscape(p);
+                    anyEscaped = true;
+                }
+            }
+        }
+
+        var remaining = ringsState.pieces.filter(function(p) { return !p.isEscaped && !p.isEscaping; }).length;
+        updateHUD();
+
+        if (remaining === 0 && !ringsState.isWon) {
+            handleLevelWin();
+        }
+
+        return anyEscaped;
+    }
+
+    // --- COIN & PARTICLE SYSTEM ---
+    function collectCoin(startX, startY) {
+        playRingsSound('coin');
+        ringsState.coins += 1;
+        saveArcadeProgress();
+        updateHUD();
+
+        var hudCoinElem = document.getElementById('ringsCoinBadge');
+        var targetX = 420 - 40;
+        var targetY = -20;
+        if (hudCoinElem && ringsCanvas) {
+            var canvasRect = ringsCanvas.getBoundingClientRect();
+            var coinRect = hudCoinElem.getBoundingClientRect();
+            targetX = (coinRect.left + coinRect.width / 2) - canvasRect.left;
+            targetY = (coinRect.top + coinRect.height / 2) - canvasRect.top;
+        }
+
+        ringsState.flyingCoins.push({
+            x: startX, y: startY,
+            startX: startX, startY: startY,
+            targetX: targetX, targetY: targetY,
+            t: 0
+        });
+
+        ringsState.floatingTexts.push({
+            x: startX, y: startY - 15,
+            text: "+1 🪙",
+            alpha: 1.0,
+            vy: -45
+        });
+    }
+
+    function spawnSparks(x, y, color, count) {
+        for (var i = 0; i < count; i++) {
+            var angle = Math.random() * Math.PI * 2;
+            var speed = 60 + Math.random() * 160;
+            ringsState.particles.push({
+                x: x, y: y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                color: color || '#f59e0b',
+                alpha: 1.0,
+                size: 3 + Math.random() * 4,
+                life: 0.5 + Math.random() * 0.3
+            });
+        }
+    }
+
+    function spawnIceShatter(x, y) {
+        for (var i = 0; i < 28; i++) {
+            var angle = Math.random() * Math.PI * 2;
+            var speed = 80 + Math.random() * 220;
+            ringsState.particles.push({
+                x: x, y: y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                color: ['#e0f2fe', '#bae6fd', '#38bdf8', '#ffffff'][Math.floor(Math.random() * 4)],
+                alpha: 1.0,
+                size: 4 + Math.random() * 6,
+                life: 0.6 + Math.random() * 0.4,
+                isShard: true,
+                rot: Math.random() * Math.PI * 2,
+                vRot: (Math.random() - 0.5) * 8
+            });
+        }
+    }
+
+    function spawnExplosion(x, y) {
+        playRingsSound('rocket');
+        for (var i = 0; i < 35; i++) {
+            var angle = Math.random() * Math.PI * 2;
+            var speed = 90 + Math.random() * 240;
+            ringsState.particles.push({
+                x: x, y: y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                color: ['#ef4444', '#f97316', '#fbbf24', '#ffffff'][Math.floor(Math.random() * 4)],
+                alpha: 1.0,
+                size: 4 + Math.random() * 5,
+                life: 0.6 + Math.random() * 0.4
+            });
+        }
+    }
+
+    function spawnHammerImpact(x, y) {
+        playRingsSound('hammer');
+        for (var i = 0; i < 25; i++) {
+            var angle = Math.random() * Math.PI * 2;
+            var speed = 70 + Math.random() * 180;
+            ringsState.particles.push({
+                x: x, y: y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                color: ['#94a3b8', '#cbd5e1', '#ffffff', '#38bdf8'][Math.floor(Math.random() * 4)],
+                alpha: 1.0,
+                size: 3 + Math.random() * 4,
+                life: 0.5 + Math.random() * 0.3
+            });
+        }
+    }
+
+    // --- BOOSTERS ---
+    window.activateRocketBooster = function() {
+        if (ringsState.rocketBoosters <= 0) {
+            alert('No Rocket Boosters left! Clear more levels to earn boosters.');
+            return;
+        }
+        if (ringsState.activeBoosterMode === 'ROCKET') {
+            ringsState.activeBoosterMode = null;
+            updateBoosterUI();
+            return;
+        }
+        ringsState.activeBoosterMode = 'ROCKET';
+        updateBoosterUI();
+    };
+
+    window.activateHammerBooster = function() {
+        if (ringsState.hammerBoosters <= 0) {
+            alert('No Hammer Boosters left! Clear more levels to earn boosters.');
+            return;
+        }
+        if (ringsState.activeBoosterMode === 'HAMMER') {
+            ringsState.activeBoosterMode = null;
+            updateBoosterUI();
+            return;
+        }
+        ringsState.activeBoosterMode = 'HAMMER';
+        updateBoosterUI();
+    };
+
+    function updateBoosterUI() {
+        var btnRocket = document.getElementById('btnRocketBooster');
+        var btnHammer = document.getElementById('btnHammerBooster');
+        var helpText = document.getElementById('boosterHelpText');
+        var countR = document.getElementById('rocketBoosterCount');
+        var countH = document.getElementById('hammerBoosterCount');
+
+        if (countR) countR.innerText = ringsState.rocketBoosters;
+        if (countH) countH.innerText = ringsState.hammerBoosters;
+
+        if (btnRocket) {
+            btnRocket.style.transform = (ringsState.activeBoosterMode === 'ROCKET') ? 'scale(1.12)' : 'scale(1)';
+            btnRocket.style.background = (ringsState.activeBoosterMode === 'ROCKET') ? '#60a5fa' : '#93c5fd';
+        }
+        if (btnHammer) {
+            btnHammer.style.transform = (ringsState.activeBoosterMode === 'HAMMER') ? 'scale(1.12)' : 'scale(1)';
+            btnHammer.style.background = (ringsState.activeBoosterMode === 'HAMMER') ? '#60a5fa' : '#93c5fd';
+        }
+
+        if (helpText) {
+            if (ringsState.activeBoosterMode === 'ROCKET') {
+                helpText.innerText = 'Tap any piece to blast it away! 🚀';
+                helpText.style.color = '#0284c7';
+            } else if (ringsState.activeBoosterMode === 'HAMMER') {
+                helpText.innerText = 'Tap any clasp collar or ice block to smash it! 🔨';
+                helpText.style.color = '#7c3aed';
+            } else {
+                helpText.innerText = '';
+            }
+        }
+
+        if (ringsCanvas) {
+            ringsCanvas.style.cursor = ringsState.activeBoosterMode ? 'crosshair' : 'grab';
+        }
+    }
+
+    // --- REVERSE-PEEL SMART HINT ENGINE ---
+    window.triggerRingsHint = function() {
+        var solvablePiece = null;
+
+        for (var i = 0; i < ringsState.pieces.length; i++) {
+            var p = ringsState.pieces[i];
+            if (p.isEscaped || p.isEscaping || p.isFrozen) continue;
+            if (pieceHasActiveOutgoingClasp(p.id)) continue;
+
+            if (canPieceEscape(p)) {
+                solvablePiece = p;
+                break;
+            }
+            if (p.type === 'C_RING') {
+                var origAngle = p.angle;
+                for (var step = 0; step < 24; step++) {
+                    p.angle = (step * 15 * Math.PI) / 180;
+                    if (canPieceEscape(p)) {
+                        solvablePiece = p;
+                        p.angle = origAngle;
+                        break;
+                    }
+                }
+                p.angle = origAngle;
+                if (solvablePiece) break;
+            }
+        }
+
+        if (solvablePiece) {
+            ringsState.hintPieceId = solvablePiece.id;
+            ringsState.hintPulseTime = 4.0;
+            playRingsSound('click');
+
+            ringsState.floatingTexts.push({
+                x: solvablePiece.cx, y: solvablePiece.cy - 30,
+                text: "✨ Rotate or Slide Me!",
+                alpha: 1.0,
+                vy: -35
+            });
+        }
+    };
+
+    // --- LEVEL MANAGEMENT & WIN/LOSS ---
+    function loadRingsLevel(idx) {
+        if (!ringsState.levels.length) {
+            ringsState.levels = generateClaspLevels(420, 490);
+        }
+        idx = clamp(idx, 0, ringsState.levels.length - 1);
+        ringsState.levelIdx = idx;
+
+        var blueprint = ringsState.levels[idx];
+        ringsState.pieces = JSON.parse(JSON.stringify(blueprint.pieces));
+        ringsState.clasps = JSON.parse(JSON.stringify(blueprint.clasps));
+        ringsState.movesLeft = blueprint.moveLimit || 20;
+        ringsState.timeLeft = blueprint.timeLimit || 100;
+        ringsState.isPaused = false;
+        ringsState.isWon = false;
+        ringsState.isLost = false;
+        ringsState.activeBoosterMode = null;
+        ringsState.hintPieceId = null;
+        ringsState.particles = [];
+        ringsState.comboCount = 0;
+        ringsState.flyingCoins = [];
+        ringsState.floatingTexts = [];
+
+        updateHUD();
+        updateBoosterUI();
+        syncLevelDropdown();
+
+        var selectElem = document.getElementById('ringsLevelSelect');
+        if (selectElem) selectElem.value = idx;
+    }
+
+    function syncLevelDropdown() {
+        var selectElem = document.getElementById('ringsLevelSelect');
+        if (!selectElem) return;
+        if (selectElem.options.length !== ringsState.levels.length) {
+            selectElem.innerHTML = '';
+            for (var i = 0; i < ringsState.levels.length; i++) {
+                var lvl = ringsState.levels[i];
+                var opt = document.createElement('option');
+                opt.value = i;
+                opt.innerText = (i + 1) + ': ' + lvl.title + ' (' + lvl.pieces.length + ' Pieces)';
+                selectElem.appendChild(opt);
+            }
+        }
+    }
+
+    window.selectRingsLevel = function(idx) {
+        loadRingsLevel(idx);
+    };
+
+    window.resetCurrentRingsLevel = function() {
+        playRingsSound('click');
+        loadRingsLevel(ringsState.levelIdx);
+    };
+
+    function handleLevelWin() {
+        ringsState.isWon = true;
+        playRingsSound('win');
+
+        for (var i = 0; i < 65; i++) {
+            var angle = Math.random() * Math.PI * 2;
+            var speed = 120 + Math.random() * 280;
+            ringsState.particles.push({
+                x: 420 / 2,
+                y: 490 / 2,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                color: ['#0284c7', '#ea580c', '#7c3aed', '#16a34a', '#e11d48', '#f59e0b'][Math.floor(Math.random() * 6)],
+                alpha: 1.0,
+                size: 5 + Math.random() * 5,
+                life: 1.2 + Math.random() * 0.5
+            });
+        }
+
+        ringsState.floatingTexts.push({
+            x: 420 / 2, y: 490 / 2 - 20,
+            text: "🎉 LEVEL COMPLETED!",
+            alpha: 1.0,
+            vy: -40
+        });
+
+        checkRestroDiscountMilestone();
+
+        setTimeout(function() {
+            if (ringsState.levelIdx < ringsState.levels.length - 1) {
+                loadRingsLevel(ringsState.levelIdx + 1);
+            }
+        }, 1600);
+    }
+
+    function checkRestroDiscountMilestone() {
+        var completed = ringsState.levelIdx + 1;
+        var star1 = document.getElementById('starMilestone1');
+        var star2 = document.getElementById('starMilestone2');
+        var star3 = document.getElementById('starMilestone3');
+
+        if (star1 && completed >= 3) {
+            star1.style.opacity = '1.0';
+            star1.style.transform = 'scale(1.18)';
+        }
+        if (star2 && completed >= 8) {
+            star2.style.opacity = '1.0';
+            star2.style.transform = 'scale(1.18)';
+        }
+        if (star3 && completed >= 15) {
+            star3.style.opacity = '1.0';
+            star3.style.transform = 'scale(1.18)';
+        }
+
+        var targetLevels = (window.rules && window.rules.ringsTar) ? window.rules.ringsTar : 3;
+        var discountPct = (window.rules && window.rules.ringsDisc) ? window.rules.ringsDisc : 10;
+        if (completed >= targetLevels) {
+            if (typeof triggerDiscountAward === 'function') {
+                triggerDiscountAward('RINGS', discountPct);
+            }
+        }
+    }
+
+    function updateHUD() {
+        var leftDisplay = document.getElementById('ringsRemainingDisplay');
+        var movesDisplay = document.getElementById('ringsMovesDisplay');
+        var badgeDisplay = document.getElementById('ringsLevelBadge');
+        var coinDisplay = document.getElementById('ringsCoinCountDisplay');
+
+        var remaining = ringsState.pieces.filter(function(p) { return !p.isEscaped && !p.isEscaping; }).length;
+        if (leftDisplay) leftDisplay.innerText = remaining;
+        if (movesDisplay) movesDisplay.innerText = ringsState.movesLeft;
+        if (badgeDisplay) badgeDisplay.innerText = 'Level ' + (ringsState.levelIdx + 1);
+        if (coinDisplay) coinDisplay.innerText = ringsState.coins;
+    }
+
+    window.pauseOrExitRingsGame = function() {
+        ringsState.isPaused = !ringsState.isPaused;
+        playRingsSound('click');
+        if (ringsState.isPaused) {
+            ringsState.floatingTexts.push({
+                x: 420 / 2, y: 490 / 2,
+                text: "PAUSED",
+                alpha: 1.0,
+                vy: 0
+            });
+        }
+    };
+
+    window.cycleRingsTheme = function() {
+        var themes = ['LIGHT_STUDIO', 'CREAM_SOFT', 'DARK_NEON'];
+        var curIdx = themes.indexOf(ringsState.theme);
+        ringsState.theme = themes[(curIdx + 1) % themes.length];
+        playRingsSound('click');
+    };
+
+    window.toggleRingsMute = function() {
+        isRingsMuted = !isRingsMuted;
+        var btn = document.getElementById('btnRingsSoundToggle');
+        if (btn) btn.innerText = isRingsMuted ? '🔇' : '🔊';
+    };
+
+    // --- TOUCH & POINTER INPUT HANDLING (INCREMENTAL SMOOTH ROTATION) ---
+    function getPointerPos(e) {
+        var rect = ringsCanvas.getBoundingClientRect();
+        var clientX = e.clientX;
+        var clientY = e.clientY;
+        if (e.touches && e.touches.length > 0) {
+            clientX = e.touches[0].clientX;
+            clientY = e.touches[0].clientY;
+        }
+        var scaleX = 420 / rect.width;
+        var scaleY = 490 / rect.height;
+        return {
+            x: (clientX - rect.left) * scaleX,
+            y: (clientY - rect.top) * scaleY
+        };
+    }
+
+    function onPointerDown(e) {
+        e.preventDefault();
+        var pos = getPointerPos(e);
+
+        // 1. BOOSTER: ROCKET MODE
+        if (ringsState.activeBoosterMode === 'ROCKET') {
+            var piece = findPieceAtPos(pos.x, pos.y);
+            if (piece && !piece.isEscaped) {
+                ringsState.rocketBoosters--;
+                saveArcadeProgress();
+                spawnExplosion(pos.x, pos.y);
+                triggerEscape(piece);
+                ringsState.activeBoosterMode = null;
+                updateBoosterUI();
+                updateHUD();
+                return;
+            }
+        }
+
+        // 2. BOOSTER: HAMMER MODE
+        if (ringsState.activeBoosterMode === 'HAMMER') {
+            var clasp = findClaspAtPos(pos.x, pos.y);
+            if (clasp && !clasp.isBroken) {
+                clasp.isBroken = true;
+                ringsState.hammerBoosters--;
+                saveArcadeProgress();
+                var collarPos = getCollarWorldPos(ringsState.pieces.find(function(p) { return p.id === clasp.targetId; }), clasp);
+                spawnHammerImpact(collarPos.x, collarPos.y);
+                ringsState.activeBoosterMode = null;
+                updateBoosterUI();
+                evaluateAllEscapes();
+                updateHUD();
+                return;
+            }
+
+            var fPiece = findPieceAtPos(pos.x, pos.y);
+            if (fPiece && fPiece.isFrozen) {
+                fPiece.isFrozen = false;
+                ringsState.hammerBoosters--;
+                saveArcadeProgress();
+                spawnIceShatter(pos.x, pos.y);
+                ringsState.activeBoosterMode = null;
+                updateBoosterUI();
+                evaluateAllEscapes();
+                updateHUD();
+                return;
+            }
+        }
+
+        // 3. NORMAL PLAY: SELECT PIECE TO DRAG
+        var hitPiece = findPieceAtPos(pos.x, pos.y);
+        if (!hitPiece || hitPiece.isEscaped || hitPiece.isEscaping) return;
+
+        if (hitPiece.isFrozen) {
+            hitPiece.shakeTimer = 0.35;
+            playRingsSound('locked');
+            ringsState.floatingTexts.push({
+                x: hitPiece.cx, y: hitPiece.cy - 25,
+                text: "❄️ Frozen Solid! Free it or use Hammer!",
+                color: "#38bdf8",
+                alpha: 1.0,
+                vy: -35
+            });
+            return;
+        }
+
+        if (pieceHasActiveOutgoingClasp(hitPiece.id)) {
+            hitPiece.shakeTimer = 0.35;
+            playRingsSound('locked');
+            ringsState.floatingTexts.push({
+                x: hitPiece.cx, y: hitPiece.cy - 25,
+                text: "🔒 Holding another piece!",
+                color: "#f59e0b",
+                alpha: 1.0,
+                vy: -35
+            });
+            return;
+        }
+
+        ringsState.draggedPieceId = hitPiece.id;
+        ringsState.dragStartTouchPos = { x: pos.x, y: pos.y };
+        ringsState.hasMovedMeaningfully = false;
+
+        if (hitPiece.type === 'C_RING' || hitPiece.type === 'O_RING') {
+            ringsState.dragStartAngle = hitPiece.angle;
+            ringsState.lastTouchAngle = Math.atan2(pos.y - hitPiece.cy, pos.x - hitPiece.cx);
+        } else if (hitPiece.type === 'STRAIGHT_BAR' || hitPiece.type === 'L_BAR' || hitPiece.type === 'U_BAR') {
+            ringsState.dragStartSlide = hitPiece.slideOffset || 0;
+        }
+
+        hitPiece.state = 'DRAGGING';
+        if (ringsCanvas) ringsCanvas.style.cursor = 'grabbing';
+        playRingsSound('click');
+    }
+
+    function onPointerMove(e) {
+        var pos = getPointerPos(e);
+
+        if (!ringsState.draggedPieceId) {
+            var hover = findPieceAtPos(pos.x, pos.y);
+            ringsState.hoveredPieceId = hover ? hover.id : null;
+            return;
+        }
+
+        e.preventDefault();
+        var piece = ringsState.pieces.find(function(p) { return p.id === ringsState.draggedPieceId; });
+        if (!piece || piece.isEscaped || piece.isEscaping) return;
+
+        var distFromStart = Math.hypot(pos.x - ringsState.dragStartTouchPos.x, pos.y - ringsState.dragStartTouchPos.y);
+        if (distFromStart > 6) {
+            ringsState.hasMovedMeaningfully = true;
+        }
+
+        if (piece.type === 'C_RING' || piece.type === 'O_RING') {
+            var curTouchAngle = Math.atan2(pos.y - piece.cy, pos.x - piece.cx);
+            var dTheta = shortestAngleDiff(curTouchAngle, ringsState.lastTouchAngle);
+            piece.angle = normalizeAngle(piece.angle + dTheta);
+            piece.targetAngle = piece.angle;
+            ringsState.lastTouchAngle = curTouchAngle;
+        } else if (piece.type === 'STRAIGHT_BAR' || piece.type === 'L_BAR' || piece.type === 'U_BAR') {
+            var dx = pos.x - ringsState.dragStartTouchPos.x;
+            var dy = pos.y - ringsState.dragStartTouchPos.y;
+            var cosA = Math.cos(piece.angle);
+            var sinA = Math.sin(piece.angle);
+            var proj = dx * cosA + dy * sinA;
+            var newOffset = ringsState.dragStartSlide + proj;
+
+            if (piece.type === 'L_BAR') {
+                if (piece.hookSide > 0) {
+                    newOffset = Math.max(-piece.len * 0.45, Math.min(piece.len * 0.8, newOffset));
+                } else {
+                    newOffset = Math.max(-piece.len * 0.8, Math.min(piece.len * 0.45, newOffset));
+                }
+            } else {
+                newOffset = Math.max(-piece.len * 0.75, Math.min(piece.len * 0.75, newOffset));
+            }
+
+            piece.slideOffset = newOffset;
+            piece.targetSlideOffset = newOffset;
+        }
+
+        if (canPieceEscape(piece)) {
+            triggerEscape(piece);
+            ringsState.draggedPieceId = null;
+            if (ringsCanvas) ringsCanvas.style.cursor = 'grab';
+        }
+    }
+
+    function onPointerUp(e) {
+        if (!ringsState.draggedPieceId) return;
+        var piece = ringsState.pieces.find(function(p) { return p.id === ringsState.draggedPieceId; });
+        if (piece && !piece.isEscaped && !piece.isEscaping) {
+            if (!ringsState.hasMovedMeaningfully) {
+                if (piece.type === 'C_RING' || piece.type === 'O_RING') {
+                    piece.targetAngle = normalizeAngle(piece.angle + Math.PI / 4);
+                    piece.state = 'SNAPPING';
+                    ringsState.movesLeft = Math.max(0, ringsState.movesLeft - 1);
+                    playRingsSound('click');
+                } else {
+                    piece.targetSlideOffset = (piece.slideOffset || 0) + (piece.len * 0.25);
+                    piece.state = 'SNAPPING';
+                    ringsState.movesLeft = Math.max(0, ringsState.movesLeft - 1);
+                    playRingsSound('click');
+                }
+            } else {
+                var escaped = false;
+                if (piece.type === 'C_RING') {
+                    var escapeInfo = findNearestEscapeAngle(piece);
+                    if (escapeInfo && escapeInfo.diff <= 0.35) {
+                        piece.angle = escapeInfo.targetAngle;
+                        piece.targetAngle = escapeInfo.targetAngle;
+                        playRingsSound('snap');
+                        if (canPieceEscape(piece)) {
+                            triggerEscape(piece);
+                            escaped = true;
+                        }
+                    }
+                    if (!escaped) {
+                        var snapRad = (15 * Math.PI) / 180;
+                        piece.targetAngle = Math.round(piece.angle / snapRad) * snapRad;
+                        piece.state = 'SNAPPING';
+                        ringsState.movesLeft = Math.max(0, ringsState.movesLeft - 1);
+                    }
+                } else {
+                    if (canPieceEscape(piece)) {
+                        triggerEscape(piece);
+                        escaped = true;
+                    } else {
+                        piece.state = 'IDLE';
+                        ringsState.movesLeft = Math.max(0, ringsState.movesLeft - 1);
+                    }
+                }
+            }
+
+            updateHUD();
+        }
+
+        ringsState.draggedPieceId = null;
+        if (ringsCanvas) ringsCanvas.style.cursor = ringsState.activeBoosterMode ? 'crosshair' : 'grab';
+    }
+
+    function findPieceAtPos(px, py) {
+        for (var i = ringsState.pieces.length - 1; i >= 0; i--) {
+            var p = ringsState.pieces[i];
+            if (p.isEscaped) continue;
+
+            if (p.type === 'C_RING' || p.type === 'O_RING') {
+                var d = Math.hypot(px - p.cx, py - p.cy);
+                if (Math.abs(d - p.r) <= (p.thick * 1.45)) {
+                    return p;
+                }
+            } else if (p.type === 'STRAIGHT_BAR' || p.type === 'L_BAR' || p.type === 'U_BAR') {
+                var dx = px - (p.cx + (p.slideOffset || 0) * Math.cos(p.angle));
+                var dy = py - (p.cy + (p.slideOffset || 0) * Math.sin(p.angle));
+                var cosA = Math.cos(pieceAngleSafe(p));
+                var sinA = Math.sin(pieceAngleSafe(p));
+                var proj = dx * cosA + dy * sinA;
+                var perp = -dx * sinA + dy * cosA;
+
+                if (p.type === 'U_BAR') {
+                    if (Math.abs(proj) <= (p.len * 0.6) && Math.abs(perp) <= ((p.width || 45) * 1.2)) {
+                        return p;
+                    }
+                } else {
+                    if (Math.abs(proj) <= (p.len * 0.55) && Math.abs(perp) <= (p.thick * 1.4)) {
+                        return p;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    function pieceAngleSafe(p) {
+        return p ? p.angle : 0;
+    }
+
+    function findClaspAtPos(px, py) {
+        for (var i = 0; i < ringsState.clasps.length; i++) {
+            var cl = ringsState.clasps[i];
+            if (cl.isBroken) continue;
+            var target = ringsState.pieces.find(function(p) { return p.id === cl.targetId; });
+            if (!target || target.isEscaped) continue;
+            var pos = getCollarWorldPos(target, cl);
+            if (Math.hypot(px - pos.x, py - pos.y) <= 25) {
+                return cl;
+            }
+        }
+        return null;
+    }
+
+    // --- 3D TUBULAR SHADERS & RENDERING PIPELINE (WITH RETINA SCALING) ---
+    function renderClaspArcade(dt) {
+        if (!ringsCtx || !ringsCanvas) return;
+        var ctx = ringsCtx;
+        var W = 420;
+        var H = 490;
+
+        ctx.save();
+        ctx.scale(ringsDpr, ringsDpr);
+
+        if (ringsState.theme === 'LIGHT_STUDIO') {
+            ctx.fillStyle = '#faf8f5';
+            ctx.fillRect(0, 0, W, H);
+            var grad = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, W * 0.75);
+            grad.addColorStop(0, 'rgba(255,255,255,0.96)');
+            grad.addColorStop(1, 'rgba(244,240,234,0.95)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, H);
+
+            drawStarWallpaper(ctx, W, H, 'rgba(168, 140, 110, 0.08)');
+        } else if (ringsState.theme === 'CREAM_SOFT') {
+            ctx.fillStyle = '#fbf6ee';
+            ctx.fillRect(0, 0, W, H);
+            drawStarWallpaper(ctx, W, H, 'rgba(180, 140, 90, 0.07)');
+        } else {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(0, 0, W, H);
+        }
+
+        for (var i = 0; i < ringsState.clasps.length; i++) {
+            var cl = ringsState.clasps[i];
+            if (cl.isBroken) continue;
+            var parent = ringsState.pieces.find(function(p) { return p.id === cl.ownerId; });
+            var target = ringsState.pieces.find(function(p) { return p.id === cl.targetId; });
+            if (!parent || parent.isEscaped || parent.isEscaping || !target || target.isEscaped || target.isEscaping) continue;
+
+            drawClaspStem(ctx, parent, target, cl);
+        }
+
+        for (var j = 0; j < ringsState.pieces.length; j++) {
+            var p = ringsState.pieces[j];
+            if (p.isEscaped) continue;
+            drawTubularPiece(ctx, p);
+        }
+
+        for (var k = 0; k < ringsState.clasps.length; k++) {
+            var cl = ringsState.clasps[k];
+            if (cl.isBroken) continue;
+            var parent = ringsState.pieces.find(function(p) { return p.id === cl.ownerId; });
+            var target = ringsState.pieces.find(function(p) { return p.id === cl.targetId; });
+            if (!target || target.isEscaped || target.isEscaping || !parent || parent.isEscaped || parent.isEscaping) continue;
+
+            drawClaspCollarCap(ctx, parent, target, cl);
+        }
+
+        if (ringsState.draggedPieceId) {
+            var dragPiece = ringsState.pieces.find(function(p) { return p.id === ringsState.draggedPieceId; });
+            if (dragPiece && dragPiece.type === 'C_RING') {
+                drawEscapeGuidesForPiece(ctx, dragPiece);
+            }
+        }
+
+        for (var c = 0; c < ringsState.pieces.length; c++) {
+            var cp = ringsState.pieces[c];
+            if (cp.hasCoin && !cp.coinCollected && !cp.isEscaped) {
+                var coinX = cp.cx;
+                var coinY = cp.cy;
+                if (cp.type === 'STRAIGHT_BAR' || cp.type === 'L_BAR' || cp.type === 'U_BAR') {
+                    coinX += (cp.slideOffset || 0) * Math.cos(cp.angle);
+                    coinY += (cp.slideOffset || 0) * Math.sin(cp.angle);
+                }
+                drawCoinAt(ctx, coinX, coinY);
+            }
+        }
+
+        for (var f = 0; f < ringsState.pieces.length; f++) {
+            var fp = ringsState.pieces[f];
+            if (fp.isFrozen && !fp.isEscaped) {
+                drawIceOverlay(ctx, fp);
+            }
+        }
+
+        renderParticles(ctx, dt);
+        renderFlyingCoins(ctx, dt);
+        renderFloatingTexts(ctx, dt);
+
+        if (ringsState.hintPulseTime > 0) {
+            ringsState.hintPulseTime -= dt;
+            if (ringsState.hintPieceId) {
+                var hp = ringsState.pieces.find(function(p) { return p.id === ringsState.hintPieceId; });
+                if (hp && !hp.isEscaped) {
+                    drawHintHalo(ctx, hp);
+                }
+            }
+        }
+
+        ctx.restore();
+    }
+
+    function drawStarWallpaper(ctx, W, H, starColor) {
+        ctx.save();
+        ctx.fillStyle = starColor;
+        var step = 38;
+        for (var x = 19; x < W; x += step) {
+            for (var y = 19; y < H; y += step) {
+                ctx.beginPath();
+                ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        ctx.restore();
+    }
+
+    function drawTubularPiece(ctx, p) {
+        ctx.save();
+        ctx.globalAlpha = p.escapeAlpha;
+
+        var curX = p.cx;
+        var curY = p.cy;
+        var curAngle = p.angle;
+
+        if (p.shakeTimer > 0) {
+            curX += (Math.random() - 0.5) * 6;
+            curY += (Math.random() - 0.5) * 6;
+        }
+
+        if (p.type === 'STRAIGHT_BAR' || p.type === 'L_BAR' || p.type === 'U_BAR') {
+            curX += (p.slideOffset || 0) * Math.cos(p.angle);
+            curY += (p.slideOffset || 0) * Math.sin(p.angle);
+        }
+
+        ctx.translate(curX, curY);
+
+        var isMovable = (!p.isFrozen && !pieceHasActiveOutgoingClasp(p.id) && !p.isEscaped);
+        var isDragged = (ringsState.draggedPieceId === p.id);
+
+        if (isDragged) {
+            ctx.shadowColor = 'rgba(34, 197, 94, 0.45)';
+            ctx.shadowBlur = 18;
+            ctx.shadowOffsetY = 6;
+        } else {
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.16)';
+            ctx.shadowBlur = 8;
+            ctx.shadowOffsetY = 4;
+        }
+
+        if (p.type === 'C_RING' || p.type === 'O_RING') {
+            var startA = curAngle + (p.gapAngle || 0) + (p.gapSpan || 0) / 2;
+            var endA = curAngle + (p.gapAngle || 0) + Math.PI * 2 - (p.gapSpan || 0) / 2;
+            if (p.type === 'O_RING') {
+                startA = 0;
+                endA = Math.PI * 2;
+            }
+
+            ctx.beginPath();
+            ctx.arc(2, 4, p.r, startA, endA);
+            ctx.lineWidth = p.thick;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(0, 0, p.r, startA, endA);
+            ctx.lineWidth = p.thick;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = p.color;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(0, 1, p.r, startA, endA);
+            ctx.lineWidth = p.thick * 0.45;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(-1, -1.5, p.r, startA + 0.08, endA - 0.08);
+            ctx.lineWidth = p.thick * 0.28;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.stroke();
+
+            if (p.type === 'C_RING') {
+                drawSphericalCap(ctx, p.r * Math.cos(startA), p.r * Math.sin(startA), p.thick / 2, p.color);
+                drawSphericalCap(ctx, p.r * Math.cos(endA), p.r * Math.sin(endA), p.thick / 2, p.color);
+            }
+
+            if (isMovable && !isDragged && ringsState.theme !== 'DARK_NEON') {
+                var pulse = (Math.sin(Date.now() * 0.005) + 1) * 0.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, p.r, startA, endA);
+                ctx.lineWidth = p.thick + 4;
+                ctx.lineCap = 'round';
+                ctx.strokeStyle = 'rgba(34, 197, 94, ' + (0.12 + pulse * 0.18) + ')';
+                ctx.stroke();
+            }
+        }
+        else if (p.type === 'STRAIGHT_BAR') {
+            ctx.rotate(curAngle);
+            var halfLen = p.len / 2;
+
+            ctx.beginPath();
+            ctx.moveTo(-halfLen, 0);
+            ctx.lineTo(halfLen, 0);
+            ctx.lineWidth = p.thick;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = p.color;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-halfLen + 4, -1.8);
+            ctx.lineTo(halfLen - 4, -1.8);
+            ctx.lineWidth = p.thick * 0.26;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.stroke();
+
+            drawSphericalCap(ctx, -halfLen, 0, p.thick / 2, p.color);
+            drawSphericalCap(ctx, halfLen, 0, p.thick / 2, p.color);
+        }
+        else if (p.type === 'L_BAR') {
+            ctx.rotate(curAngle);
+            var halfLen = p.len / 2;
+            var hookLen = p.hookLen || 38;
+            var hookY = (p.hookSide > 0 ? 1 : -1) * hookLen;
+
+            ctx.beginPath();
+            ctx.moveTo(-halfLen, hookY);
+            ctx.lineTo(-halfLen, 0);
+            ctx.lineTo(halfLen, 0);
+            ctx.lineWidth = p.thick;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = p.color;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-halfLen + 2, -1.8);
+            ctx.lineTo(halfLen - 4, -1.8);
+            ctx.lineWidth = p.thick * 0.26;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.stroke();
+
+            drawSphericalCap(ctx, halfLen, 0, p.thick / 2, p.color);
+            drawSphericalCap(ctx, -halfLen, hookY, p.thick / 2, p.color);
+        }
+        else if (p.type === 'U_BAR') {
+            ctx.rotate(curAngle);
+            var halfLen = p.len / 2;
+            var uWidth = (p.width || 45) / 2;
+
+            ctx.beginPath();
+            ctx.moveTo(-halfLen, -uWidth);
+            ctx.lineTo(halfLen, -uWidth);
+            ctx.lineTo(halfLen, uWidth);
+            ctx.lineWidth = p.thick;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = p.color;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-halfLen + 4, -uWidth - 1.8);
+            ctx.lineTo(halfLen - 2, -uWidth - 1.8);
+            ctx.lineTo(halfLen - 2, uWidth - 4);
+            ctx.lineWidth = p.thick * 0.26;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.stroke();
+
+            drawSphericalCap(ctx, -halfLen, -uWidth, p.thick / 2, p.color);
+            drawSphericalCap(ctx, halfLen, uWidth, p.thick / 2, p.color);
+        }
+
+        ctx.restore();
+    }
+
+    function drawSphericalCap(ctx, x, y, radius, color) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+
+        var capGrad = ctx.createRadialGradient(x - radius * 0.35, y - radius * 0.35, radius * 0.1, x, y, radius);
+        capGrad.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
+        capGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.1)');
+        capGrad.addColorStop(1, 'rgba(0, 0, 0, 0.2)');
+        ctx.fillStyle = capGrad;
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawClaspStem(ctx, parent, target, clasp) {
+        var collarPos = getCollarWorldPos(target, clasp);
+
+        var startX = parent.cx;
+        var startY = parent.cy;
+
+        if (parent.type === 'C_RING' || parent.type === 'O_RING') {
+            var dx = collarPos.x - parent.cx;
+            var dy = collarPos.y - parent.cy;
+            var d = Math.hypot(dx, dy) || 1;
+            startX = parent.cx + (dx / d) * parent.r;
+            startY = parent.cy + (dy / d) * parent.r;
+        } else if (parent.type === 'STRAIGHT_BAR' || parent.type === 'L_BAR' || parent.type === 'U_BAR') {
+            var pCos = Math.cos(parent.angle);
+            var pSin = Math.sin(parent.angle);
+            var parCenterX = parent.cx + (parent.slideOffset || 0) * pCos;
+            var parCenterY = parent.cy + (parent.slideOffset || 0) * pSin;
+            var dx = collarPos.x - parCenterX;
+            var dy = collarPos.y - parCenterY;
+            var proj = clamp(dx * pCos + dy * pSin, -parent.len * 0.45, parent.len * 0.45);
+            startX = parCenterX + pCos * proj;
+            startY = parCenterY + pSin * proj;
+        }
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(startX + 1, startY + 3);
+        ctx.lineTo(collarPos.x + 1, collarPos.y + 3);
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.15)';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(collarPos.x, collarPos.y);
+        ctx.lineWidth = 9;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = parent.color;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(startX - 1, startY - 1);
+        ctx.lineTo(collarPos.x - 1, collarPos.y - 1);
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function drawClaspCollarCap(ctx, parent, target, clasp) {
+        var collarPos = getCollarWorldPos(target, clasp);
+
+        ctx.save();
+        ctx.translate(collarPos.x, collarPos.y);
+
+        if (target.type === 'STRAIGHT_BAR' || target.type === 'L_BAR' || target.type === 'U_BAR') {
+            ctx.rotate(target.angle);
+        } else {
+            ctx.rotate((clasp.targetAngle || 0) + Math.PI / 2);
+        }
+
+        var isMetallic = (clasp.type === 'METALLIC_COLLAR');
+
+        var isProximityAligned = false;
+        if (ringsState.draggedPieceId === target.id && target.type === 'C_RING') {
+            var gapCenter = normalizeAngle(target.angle + target.gapAngle);
+            var collarAngle = normalizeAngle(clasp.targetAngle || 0);
+            var diff = Math.abs(shortestAngleDiff(collarAngle, gapCenter));
+            if (diff <= (target.gapSpan / 2) + 0.35) {
+                isProximityAligned = true;
+            }
+        }
+
+        if (isProximityAligned) {
+            ctx.shadowColor = '#22c55e';
+            ctx.shadowBlur = 16;
+        } else {
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.18)';
+            ctx.shadowBlur = 6;
+            ctx.shadowOffsetY = 3;
+        }
+
+        if (isMetallic) {
+            var grad = ctx.createLinearGradient(-12, -9, 12, 9);
+            grad.addColorStop(0, '#f8fafc');
+            grad.addColorStop(0.3, '#e2e8f0');
+            grad.addColorStop(0.7, '#cbd5e1');
+            grad.addColorStop(1, '#94a3b8');
+            ctx.fillStyle = grad;
+        } else {
+            ctx.fillStyle = parent.color;
+        }
+
+        ctx.beginPath();
+        ctx.roundRect(-12, -9, 24, 18, 5);
+        ctx.fill();
+
+        ctx.strokeStyle = isProximityAligned ? '#4ade80' : 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = isProximityAligned ? 2.5 : 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = isProximityAligned ? '#22c55e' : 'rgba(0, 0, 0, 0.22)';
+        ctx.beginPath();
+        ctx.roundRect(-4, -9, 8, 4, 2);
+        ctx.fill();
+
+        if (isMetallic) {
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.arc(-7, 0, 2.2, 0, Math.PI * 2);
+            ctx.arc(7, 0, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(-7.6, -0.6, 0.8, 0, Math.PI * 2);
+            ctx.arc(6.4, -0.6, 0.8, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.restore();
+    }
+
+    function drawEscapeGuidesForPiece(ctx, piece) {
+        if (!piece || piece.type !== 'C_RING') return;
+
+        var holdingClasps = ringsState.clasps.filter(function(cl) {
+            if (cl.isBroken || cl.targetId !== piece.id) return false;
+            var owner = ringsState.pieces.find(function(p) { return p.id === cl.ownerId; });
+            return owner && !owner.isEscaped && !owner.isEscaping;
+        });
+
+        if (holdingClasps.length === 0) return;
+
+        ctx.save();
+        ctx.translate(piece.cx, piece.cy);
+
+        ctx.beginPath();
+        ctx.arc(0, 0, piece.r, 0, Math.PI * 2);
+        ctx.setLineDash([4, 6]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(34, 197, 94, 0.45)';
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        for (var i = 0; i < holdingClasps.length; i++) {
+            var cl = holdingClasps[i];
+            var collarAngle = cl.targetAngle || 0;
+            var beaconX = Math.cos(collarAngle) * (piece.r + 22);
+            var beaconY = Math.sin(collarAngle) * (piece.r + 22);
+
+            var pulse = (Math.sin(Date.now() * 0.008) + 1) * 0.5;
+            ctx.fillStyle = 'rgba(34, 197, 94, ' + (0.4 + pulse * 0.5) + ')';
+            ctx.beginPath();
+            ctx.arc(beaconX, beaconY, 6 + pulse * 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.save();
+            ctx.translate(beaconX, beaconY);
+            ctx.rotate(collarAngle + Math.PI);
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.moveTo(0, -4);
+            ctx.lineTo(8, 0);
+            ctx.lineTo(0, 4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        ctx.restore();
+    }
+
+    function drawCoinAt(ctx, x, y) {
+        ctx.save();
+        ctx.translate(x, y);
+
+        ctx.fillStyle = 'rgba(0,0,0,0.14)';
+        ctx.beginPath();
+        ctx.arc(1, 2.5, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        var rimGrad = ctx.createLinearGradient(-13, -13, 13, 13);
+        rimGrad.addColorStop(0, '#fef08a');
+        rimGrad.addColorStop(0.4, '#eab308');
+        rimGrad.addColorStop(1, '#ca8a04');
+        ctx.fillStyle = rimGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 13, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#a16207';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('$', 0, 0.5);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.beginPath();
+        ctx.arc(-4, -4, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    function drawIceOverlay(ctx, p) {
+        ctx.save();
+        var iceX = p.cx;
+        var iceY = p.cy;
+        if (p.type === 'STRAIGHT_BAR' || p.type === 'L_BAR' || p.type === 'U_BAR') {
+            iceX += (p.slideOffset || 0) * Math.cos(p.angle);
+            iceY += (p.slideOffset || 0) * Math.sin(p.angle);
+        }
+        ctx.translate(iceX, iceY);
+
+        var radius = (p.r || p.len * 0.35) + 12;
+
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.45)';
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (var i = 0; i < 6; i++) {
+            var ang = (i * Math.PI) / 3;
+            var fx = Math.cos(ang) * radius * 0.8;
+            var fy = Math.sin(ang) * radius * 0.8;
+            if (i === 0) ctx.moveTo(fx, fy);
+            else ctx.lineTo(fx, fy);
+        }
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+        ctx.beginPath();
+        ctx.moveTo(-10, -10);
+        ctx.lineTo(-4, -18);
+        ctx.lineTo(8, -12);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    function drawHintHalo(ctx, p) {
+        ctx.save();
+        ctx.translate(p.cx, p.cy);
+        var r = (p.r || p.len * 0.45) + 18;
+        var pulse = (Math.sin(Date.now() * 0.01) + 1) * 0.5;
+
+        ctx.beginPath();
+        ctx.arc(0, 0, r + pulse * 6, 0, Math.PI * 2);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(234, 179, 8, ' + (0.4 + pulse * 0.6) + ')';
+        ctx.setLineDash([6, 6]);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    function renderParticles(ctx, dt) {
+        for (var i = ringsState.particles.length - 1; i >= 0; i--) {
+            var pt = ringsState.particles[i];
+            pt.x += pt.vx * dt;
+            pt.y += pt.vy * dt;
+            pt.life -= dt;
+            pt.alpha = Math.max(0, pt.life);
+
+            if (pt.isShard) {
+                pt.rot = (pt.rot || 0) + (pt.vRot || 4) * dt;
+                pt.vy += 220 * dt;
+                ctx.save();
+                ctx.translate(pt.x, pt.y);
+                ctx.rotate(pt.rot);
+                ctx.fillStyle = pt.color;
+                ctx.globalAlpha = pt.alpha;
+                ctx.beginPath();
+                ctx.moveTo(-pt.size, -pt.size * 0.6);
+                ctx.lineTo(pt.size, 0);
+                ctx.lineTo(-pt.size * 0.4, pt.size);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            } else {
+                ctx.save();
+                ctx.globalAlpha = pt.alpha;
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            if (pt.life <= 0) {
+                ringsState.particles.splice(i, 1);
+            }
+        }
+    }
+
+    function renderFlyingCoins(ctx, dt) {
+        for (var i = ringsState.flyingCoins.length - 1; i >= 0; i--) {
+            var fc = ringsState.flyingCoins[i];
+            fc.t += dt * 2.2;
+            var t = Math.min(1.0, fc.t);
+
+            var curX = fc.startX + (fc.targetX - fc.startX) * t;
+            var curY = fc.startY + (fc.targetY - fc.startY) * t - Math.sin(t * Math.PI) * 55;
+
+            drawCoinAt(ctx, curX, curY);
+
+            if (t >= 1.0) {
+                ringsState.flyingCoins.splice(i, 1);
+            }
+        }
+    }
+
+    function renderFloatingTexts(ctx, dt) {
+        for (var i = ringsState.floatingTexts.length - 1; i >= 0; i--) {
+            var ft = ringsState.floatingTexts[i];
+            ft.y += (ft.vy || -35) * dt;
+            ft.alpha -= (ft.fadeSpeed || 0.65) * dt;
+
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, ft.alpha);
+            ctx.font = 'bold ' + (ft.size || 16) + 'px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = ft.color || '#1e293b';
+
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.25)';
+            ctx.shadowBlur = 4;
+            ctx.shadowOffsetY = 2;
+
+            ctx.fillText(ft.text, ft.x, ft.y);
+            ctx.restore();
+
+            if (ft.alpha <= 0) {
+                ringsState.floatingTexts.splice(i, 1);
+            }
+        }
+    }
+
+    function frameUpdateRings(timestamp) {
+        if (!ringsLastTimestamp) ringsLastTimestamp = timestamp;
+        var dt = Math.min(0.05, (timestamp - ringsLastTimestamp) / 1000);
+        ringsLastTimestamp = timestamp;
+
+        if (!ringsState.isPaused) {
+            for (var i = 0; i < ringsState.pieces.length; i++) {
+                var p = ringsState.pieces[i];
+
+                if (p.shakeTimer > 0) {
+                    p.shakeTimer = Math.max(0, p.shakeTimer - dt);
+                }
+
+                if (p.state === 'SNAPPING') {
+                    if (p.type === 'C_RING' || p.type === 'O_RING') {
+                        var diff = shortestAngleDiff(p.targetAngle, p.angle);
+                        p.angle = normalizeAngle(p.angle + diff * Math.min(1.0, dt * 14));
+                        if (Math.abs(diff) < 0.01) {
+                            p.angle = p.targetAngle;
+                            p.state = 'IDLE';
+                            evaluateAllEscapes();
+                        }
+                    } else if (p.type === 'STRAIGHT_BAR' || p.type === 'L_BAR' || p.type === 'U_BAR') {
+                        var slideDiff = (p.targetSlideOffset - p.slideOffset);
+                        p.slideOffset += slideDiff * Math.min(1.0, dt * 14);
+                        if (Math.abs(slideDiff) < 1) {
+                            p.slideOffset = p.targetSlideOffset;
+                            p.state = 'IDLE';
+                            evaluateAllEscapes();
+                        }
+                    }
+                } else if (p.state === 'ESCAPING') {
+                    p.cx += p.escapeVx * dt;
+                    p.cy += p.escapeVy * dt;
+                    p.escapeAlpha = Math.max(0, p.escapeAlpha - dt * 2.5);
+
+                    if (p.escapeAlpha <= 0.02) {
+                        p.isEscaped = true;
+                        p.state = 'CLEARED';
+                    }
+                }
+            }
+        }
+
+        renderClaspArcade(dt);
+        ringsAnimFrameId = requestAnimationFrame(frameUpdateRings);
+    }
+
+    function initRingsGame() {
+        ringsCanvas = document.getElementById('ringsCanvas');
+        if (!ringsCanvas) return;
+
+        ringsDpr = window.devicePixelRatio || 1;
+        var logicalW = 420;
+        var logicalH = 490;
+        ringsCanvas.width = logicalW * ringsDpr;
+        ringsCanvas.height = logicalH * ringsDpr;
+        ringsCanvas.style.width = '100%';
+        ringsCanvas.style.maxWidth = logicalW + 'px';
+        ringsCanvas.style.height = 'auto';
+
+        ringsCtx = ringsCanvas.getContext('2d');
+
+        loadSavedArcadeProgress();
+        loadRingsLevel(ringsState.levelIdx || 0);
+
+        ringsCanvas.removeEventListener('pointerdown', onPointerDown);
+        ringsCanvas.removeEventListener('pointermove', onPointerMove);
+        ringsCanvas.removeEventListener('pointerup', onPointerUp);
+        ringsCanvas.removeEventListener('pointercancel', onPointerUp);
+
+        ringsCanvas.addEventListener('pointerdown', onPointerDown, { passive: false });
+        ringsCanvas.addEventListener('pointermove', onPointerMove, { passive: false });
+        ringsCanvas.addEventListener('pointerup', onPointerUp, { passive: false });
+        ringsCanvas.addEventListener('pointercancel', onPointerUp, { passive: false });
+
+        if (ringsAnimFrameId) cancelAnimationFrame(ringsAnimFrameId);
+        ringsLastTimestamp = 0;
+        ringsAnimFrameId = requestAnimationFrame(frameUpdateRings);
+
+        console.log('💍 RestroFlow 3D Master Clasp, Rod & C-Ring Arcade Engine Initialized!');
+    }
+
+    function stopRingsGame() {
+        if (ringsAnimFrameId) {
+            cancelAnimationFrame(ringsAnimFrameId);
+            ringsAnimFrameId = null;
+        }
+        if (ringsCanvas) {
+            ringsCanvas.removeEventListener('pointerdown', onPointerDown);
+            ringsCanvas.removeEventListener('pointermove', onPointerMove);
+            ringsCanvas.removeEventListener('pointerup', onPointerUp);
+            ringsCanvas.removeEventListener('pointercancel', onPointerUp);
+        }
+        console.log('💍 RestroFlow 3D Master Rings Arcade Engine Stopped.');
+    }
+
+    window.initRingsGame = initRingsGame;
+    window.stopRingsGame = stopRingsGame;
+    window.ringsGameState = ringsState;
+    window.loadRingsLevel = loadRingsLevel;
+})();
 
 
         window.returnToCustomerMenu = returnToCustomerMenu;
