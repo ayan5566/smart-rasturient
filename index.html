@@ -3003,57 +3003,16 @@
             let targetDisc = 0;
             let realBrandName = localStorage.getItem('restroflow_actual_brand_name_' + hotelGlobalScopeID) || "RestroFlow";
 
-            const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(hotelGlobalScopeID);
-
-            // ✅ FIXED: Email verification scope added to route data fetch straight from Supabase Cloud
-            if (isUUID || hotelGlobalScopeID.includes("@")) {
-                try {
-                    showOnScreenNotification("⏳ Fetching live bill ledger from cloud...", false);
-                    const { data: sessionData, error } = await supabaseClient
-                        .from('table_sessions')
-                        .select('*')
-                        .eq('table_id', `${hotelGlobalScopeID}_${selectedTable}`)
-                        .maybeSingle();
-
-                    if (!error && sessionData) {
-                        targetBill = sessionData.live_bill || [];
-                        targetDisc = parseInt(sessionData.discount_claimed) || 0;
-                    }
-
-                    // ðŸ§  FALLBACK BACKUP: Agar ledger empty hai par kitchen mein orders hain, toh unhe print ke liye le aao
-                    if (targetBill.length === 0) {
-                        const { data: kOrders } = await supabaseClient
-                            .from('active_orders')
-                            .select(`id, status, created_at`)
-                            .eq('hotel_id', hotelGlobalScopeID)
-                            .eq('table_id', selectedTable);
-
-                        if (kOrders && kOrders.length > 0) {
-                            const orderIds = kOrders.map(o => o.id);
-                            const { data: items } = await supabaseClient
-                                .from('order_items')
-                                .select('dish_name, size, qty')
-                                .in('order_id', orderIds);
-
-                            if (items) {
-                                items.forEach(item => {
-                                    let calculatedPrice = 200; // Standard default price framework fallback
-                                    let sizeKey = item.size ? item.size.toLowerCase() : 'm';
-                                    menuCategories.forEach(cat => {
-                                        let matched = cat.items.find(d => d.name.trim().toLowerCase() === item.dish_name.trim().toLowerCase());
-                                        if (matched) calculatedPrice = matched[sizeKey] || matched.m || 100;
-                                    });
-                                    targetBill.push({ name: item.dish_name, size: item.size, price: calculatedPrice, qty: item.qty });
-                                });
-                            }
-                        }
-                    }
-                } catch (err) {
-                    console.error("🚨 Cloud Fetch Print Exception:", err);
-                }
-            } else {
-                targetBill = JSON.parse(localStorage.getItem('bill_map_' + selectedTable)) || [];
-                targetDisc = parseInt(localStorage.getItem('discount_map_' + selectedTable)) || 0;
+            try {
+                showOnScreenNotification("⏳ Fetching live bill ledger from cloud...", false);
+                const cloudData = await fetchTableCloudInvoiceData(selectedTable);
+                targetBill = cloudData.targetBill || [];
+                targetDisc = parseInt(cloudData.targetDisc) || 0;
+            } catch (err) {
+                console.error("🚨 Cloud Fetch Print Exception:", err);
+                const normFallback = normalizeTableKeyParts(selectedTable);
+                targetBill = JSON.parse(localStorage.getItem('bill_map_' + selectedTable) || localStorage.getItem('bill_map_' + normFallback.key)) || [];
+                targetDisc = parseInt(localStorage.getItem('discount_map_' + selectedTable) || localStorage.getItem('discount_map_' + normFallback.key)) || 0;
             }
 
             if (targetBill.length === 0) {
@@ -3138,90 +3097,133 @@
 
 
         async function initializeAdminRealtimeBillingTracker() {
-            // ðŸ›¡ï¸ SAFE WEBSOCKET TEARDOWN: Wait or safely remove existing channels
-            const safeRemove = async (channel) => {
-                if (!channel) return;
-                try {
-                    // Channel unsubscribe hone se pehle state safely remove karega
-                    await supabaseClient.removeChannel(channel);
-                } catch (e) {
-                    console.log("⏳ Clean socket transition handled.");
-                }
-            };
-
-            if (window.billingOrdersChannel) {
-                await safeRemove(window.billingOrdersChannel);
-                window.billingOrdersChannel = null;
-            }
-            if (window.billingSessionsChannel) {
-                await safeRemove(window.billingSessionsChannel);
-                window.billingSessionsChannel = null;
-            }
-
-            console.log("📡 RestroFlow Engine: Booting Isolated KDS-Cloned Channels...");
+            if (window.__adminRealtimeInitInProgress) return;
+            window.__adminRealtimeInitInProgress = true;
 
             try {
+                const safeRemove = async (channel) => {
+                    if (!channel) return;
+                    try {
+                        await supabaseClient.removeChannel(channel);
+                    } catch (e) {
+                        console.log("⏳ Clean socket transition handled.");
+                    }
+                };
+
+                if (window.billingOrdersChannel) {
+                    const ch = window.billingOrdersChannel;
+                    window.billingOrdersChannel = null;
+                    await safeRemove(ch);
+                }
+                if (window.billingSessionsChannel) {
+                    const ch = window.billingSessionsChannel;
+                    window.billingSessionsChannel = null;
+                    await safeRemove(ch);
+                }
+
+                console.log("📡 RestroFlow Engine: Booting Isolated KDS-Cloned Channels...");
+
+                const currentScopeLower = String(hotelGlobalScopeID || '').trim().toLowerCase();
+                const uniqueSuffix = Date.now().toString(36);
+
                 window.billingOrdersChannel = supabaseClient
-                    .channel('billing-orders-stream')
+                    .channel('billing-orders-stream-' + uniqueSuffix)
                     .on('postgres_changes', {
                         event: '*',
                         schema: 'public',
-                        table: 'active_orders',
-                        filter: 'hotel_id=eq.' + hotelGlobalScopeID
+                        table: 'active_orders'
                     }, (payload) => {
+                        const row = (payload && (payload.new || payload.old)) || null;
+                        if (row && row.hotel_id && String(row.hotel_id).trim().toLowerCase() !== currentScopeLower) {
+                            return;
+                        }
                         console.log("🔔 Tracker Trigger: Active order state mutation captured!", payload);
                         if (payload && (payload.eventType === 'INSERT' || payload.event === 'INSERT') && payload.new) {
                             handleInboundOrderCrossSectionNotification(payload.new);
                         }
-                        fetchActiveKitchenOrdersQueue();
+                        if (typeof fetchActiveKitchenOrdersQueue === "function") fetchActiveKitchenOrdersQueue();
                         if (typeof queueDebouncedBillRender === "function") queueDebouncedBillRender();
                     })
-                    .subscribe((status) => {
-                        if (status === 'SUBSCRIBED') console.log("✅ Orders Realtime Channel Sync Successful!");
+                    .subscribe((status, err) => {
+                        if (status === 'SUBSCRIBED') {
+                            console.log("✅ Orders Realtime Channel Sync Successful!");
+                        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                            console.warn("⚠️ Orders Realtime status:", status, err || '');
+                        }
                     });
 
                 window.billingSessionsChannel = supabaseClient
-                    .channel('billing-sessions-stream')
+                    .channel('billing-sessions-stream-' + uniqueSuffix)
                     .on('postgres_changes', {
                         event: '*',
                         schema: 'public',
                         table: 'table_sessions'
                     }, (payload) => {
-                        console.log("ðŸ”” GRID ENGINE: Financial ledger modification captured real-time!", payload);
-                        // ðŸ›¡ï¸ FIX: generateAdminTableGrid() yahan seedha nahi call karo â€” yeh stale
-                        // in-memory state se table colors galat draw karta tha.
-                        // queueDebouncedBillRender() khud cloud se fresh state fetch karke grid redraw karta hai.
+                        const row = (payload && (payload.new || payload.old)) || null;
+                        if (row && row.table_id) {
+                            const tidLower = String(row.table_id).trim().toLowerCase();
+                            if (!tidLower.startsWith(currentScopeLower + '_')) return;
+                        }
+                        console.log("🔔 GRID ENGINE: Financial ledger modification captured real-time!", payload);
                         if (typeof queueDebouncedBillRender === "function") queueDebouncedBillRender();
                     })
-                    .subscribe((status) => {
-                        if (status === 'SUBSCRIBED') console.log("✅ Sessions Realtime Channel Sync Successful!");
+                    .subscribe((status, err) => {
+                        if (status === 'SUBSCRIBED') {
+                            console.log("✅ Sessions Realtime Channel Sync Successful!");
+                        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                            console.warn("⚠️ Sessions Realtime status:", status, err || '');
+                        }
                     });
+
+                // Live Fallback Sync Polling + Visibility Refresh while Admin Dashboard is open
+                if (window.adminBillingLiveRefreshTimer) {
+                    clearInterval(window.adminBillingLiveRefreshTimer);
+                }
+                window.adminBillingLiveRefreshTimer = setInterval(() => {
+                    const adminDash = document.getElementById('adminDashboard');
+                    if (adminDash && adminDash.style.display === 'block' && !document.hidden) {
+                        if (typeof queueDebouncedBillRender === "function") queueDebouncedBillRender();
+                    }
+                }, 5000);
+
+                if (!window.hasAdminBillingVisibilityBound) {
+                    window.hasAdminBillingVisibilityBound = true;
+                    document.addEventListener('visibilitychange', () => {
+                        const adminDash = document.getElementById('adminDashboard');
+                        if (!document.hidden && adminDash && adminDash.style.display === 'block') {
+                            if (typeof queueDebouncedBillRender === "function") queueDebouncedBillRender();
+                        }
+                    });
+                }
 
             } catch (realtimeErr) {
                 console.error("🚨 Cloud Core Realtime Pipeline Exception:", realtimeErr.message);
+            } finally {
+                window.__adminRealtimeInitInProgress = false;
             }
         }
 
         function refreshActiveBillingUI(liveSessionData) {
             if (!liveSessionData) return;
 
-            const rawTableId = liveSessionData.table_id;
-            const cleanTableId = rawTableId.includes('_') ? rawTableId.split('_')[1] : rawTableId;
+            const rem = parseSessionRemainderAfterHotel(liveSessionData.table_id, hotelGlobalScopeID) || liveSessionData.table_id;
+            const parts = normalizeTableKeyParts(rem);
+            const cleanTableId = parts.key || liveSessionData.table_id;
 
-            localStorage.setItem('bill_map_' + cleanTableId, JSON.stringify(liveSessionData.live_bill || []));
+            localStorage.setItem('bill_map_' + cleanTableId, JSON.stringify(parseSafeBillArray(liveSessionData.live_bill)));
             localStorage.setItem('discount_map_' + cleanTableId, liveSessionData.discount_claimed || 0);
             localStorage.setItem('payment_status_map_' + cleanTableId, liveSessionData.payment_status || 'PENDING');
 
             generateAdminTableGrid();
 
             const currentActiveViewerSelect = document.getElementById('adminBillingViewerTableSelect');
-            if (currentActiveViewerSelect && currentActiveViewerSelect.value === cleanTableId) {
-                queueDebouncedBillRender(); // Redirect into safe timer window
+            if (currentActiveViewerSelect && normalizeTableKeyParts(currentActiveViewerSelect.value).normKey === parts.normKey) {
+                queueDebouncedBillRender();
             }
         }
 
         // ===================================================================
-        // ðŸ”„ CLOUD REALTIME SYNC ENGINE (MATCHES SPECIFIC FLOOR + TABLE TO DB)
+        // 🔄 CLOUD REALTIME SYNC ENGINE (MATCHES SPECIFIC FLOOR + TABLE TO DB)
         // ===================================================================
         function queueDebouncedBillRender() {
             clearTimeout(realtimeRenderTimeout);
@@ -3232,39 +3234,32 @@
                 }
 
                 try {
-                    const { data: globalCloudSessions } = await supabaseClient
-                        .from('table_sessions')
-                        .select('*');
+                    const globalCloudSessions = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
 
-                    const { data: globalActiveOrders } = await supabaseClient
+                    const { data: rawActiveOrders } = await supabaseClient
                         .from('active_orders')
-                        .select('table_id, status')
-                        .eq('hotel_id', hotelGlobalScopeID)
-                        .neq('status', 'COMPLETED');
+                        .select('hotel_id, table_id, status')
+                        .neq('status', 'COMPLETED')
+                        .neq('status', 'CANCELLED');
 
-                    if (globalCloudSessions && Array.isArray(globalCloudSessions)) {
+                    const normScope = String(hotelGlobalScopeID || '').trim().toLowerCase();
+                    const globalActiveOrders = Array.isArray(rawActiveOrders)
+                        ? rawActiveOrders.filter(o => String(o.hotel_id || '').trim().toLowerCase() === normScope)
+                        : [];
+
+                    if (Array.isArray(globalCloudSessions)) {
                         floorData.forEach(floor => {
                             if (floor && floor.tables) {
                                 floor.tables.forEach(t => {
-                                    let fNameClean = floor.floorName.trim().toLowerCase();
-                                    let tIdClean = t.id.trim().toLowerCase();
-                                    let compoundKey = `${fNameClean}_${tIdClean}`;
-                                    let currentCompoundKeyExact = `${floor.floorName.trim()}_${t.id.trim()}`;
+                                    let fNameClean = String(floor.floorName || '').trim();
+                                    let tIdClean = String(t.id || '').trim();
+                                    let currentCompoundKeyExact = `${fNameClean}_${tIdClean}`;
 
-                                    // Exact Database Row Match
-                                    let targetCloudRow = globalCloudSessions.find(s => {
-                                        let sId = (s.table_id || '').trim().toLowerCase();
-                                        return sId === `${hotelGlobalScopeID.toLowerCase()}_${compoundKey}` ||
-                                            sId.endsWith(`_${compoundKey}`);
-                                    });
+                                    let targetCloudRow = findMatchingCloudSessionRow(globalCloudSessions, hotelGlobalScopeID, currentCompoundKeyExact);
 
-                                    // Active Kitchen Order Check
-                                    let hasActiveOrder = globalActiveOrders && globalActiveOrders.some(k => {
-                                        let kId = (k.table_id || '').trim().toLowerCase();
-                                        return kId === compoundKey ||
-                                            kId === `${fNameClean}-${tIdClean}` ||
-                                            kId === `${hotelGlobalScopeID.toLowerCase()}_${compoundKey}`;
-                                    });
+                                    let hasActiveOrder = globalActiveOrders.some(k =>
+                                        isMatchingActiveOrderTable(k.table_id, hotelGlobalScopeID, currentCompoundKeyExact)
+                                    );
 
                                     if (targetCloudRow) {
                                         t.waiterBell = targetCloudRow.waiter_bell || false;
@@ -3273,16 +3268,14 @@
                                             localStorage.setItem('payment_status_map_' + hotelGlobalScopeID + '_' + currentCompoundKeyExact, 'SUCCESS_PAID');
                                         } else {
                                             localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + currentCompoundKeyExact);
-                                            let serverBill = targetCloudRow.live_bill || [];
-                                            // 🟢 Items hain ya KDS order hai -> Green (1), warna Orange (0)
+                                            let serverBill = parseSafeBillArray(targetCloudRow.live_bill);
                                             t.state = (serverBill.length > 0 || hasActiveOrder) ? 1 : (t.state === 2 || t.state === 3 ? t.state : 0);
                                         }
                                     } else if (hasActiveOrder) {
-                                        t.state = 1; // 🟢 Kitchen Order running = Green
+                                        t.state = 1;
                                     } else {
-                                        // Agar state manually Booked (2) ya Cleaning (3) nahi hai, toh Empty (0) karo
                                         if (t.state !== 2 && t.state !== 3) {
-                                            t.state = 0; // 🍊 Empty = Orange
+                                            t.state = 0;
                                         }
                                         t.waiterBell = false;
                                         localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + currentCompoundKeyExact);
@@ -3302,7 +3295,7 @@
                 if (typeof generateAdminTableGrid === "function") {
                     generateAdminTableGrid();
                 }
-            }, 300);
+            }, 250);
         }
 
         // =================================================================
@@ -3692,8 +3685,11 @@
             }
 
             if (typeof generateAdminTableGrid === 'function') generateAdminTableGrid();
-            if (typeof populateWaiterPanelDropdownList === 'function') populateWaiterPanelDropdownList();
-            if (typeof auditSelectedTableBillInvoiceLive === 'function') auditSelectedTableBillInvoiceLive();
+            if (typeof populateWaiterPanelDropdownList === 'function') {
+                populateWaiterPanelDropdownList();
+            } else if (typeof auditSelectedTableBillInvoiceLive === 'function') {
+                auditSelectedTableBillInvoiceLive();
+            }
         }
         window.switchAdminServiceSection = switchAdminServiceSection;
 
@@ -3741,25 +3737,286 @@
         // ===================================================================
         // ðŸ”’ ANTI-409 SHIELD: ATOMIC SESSIONS UPSERT ENGINE (CONFLICT PROOF)
         // ===================================================================
-        async function syncLiveSessionToSupabase(tableId, bill, discount, bellStatus, payStatus) {
-            try {
-                const compositeTableKey = `${hotelGlobalScopeID}_${tableId}`;
+        // ===================================================================
+        // 🔒 UNIFIED TABLE KEY NORMALIZER & CLOUD SESSION / ORDER RESOLVERS
+        // ===================================================================
+        function normalizeTableKeyParts(tableKey) {
+            const rawKey = String(tableKey || '').trim();
+            const lastUnderscore = rawKey.lastIndexOf('_');
+            const floorPart = lastUnderscore !== -1 ? rawKey.slice(0, lastUnderscore).trim() : '';
+            const unitPart = (lastUnderscore !== -1 ? rawKey.slice(lastUnderscore + 1) : rawKey).trim();
+            const cleanKey = floorPart ? `${floorPart}_${unitPart}` : unitPart;
+            return {
+                floor: floorPart,
+                unit: unitPart,
+                key: cleanKey,
+                normFloor: floorPart.toLowerCase(),
+                normUnit: unitPart.toLowerCase(),
+                normKey: cleanKey.toLowerCase()
+            };
+        }
 
-                // Safety Fallback: Ensure empty arrays are forced encoded as clean parameters
+        function isUnitUniqueAcrossFloors(unitId) {
+            const targetNormUnit = String(unitId || '').trim().toLowerCase();
+            if (!targetNormUnit || !Array.isArray(floorData)) return true;
+            let count = 0;
+            floorData.forEach(f => {
+                if (!f || !Array.isArray(f.tables)) return;
+                if (f.tables.some(t => t && String(t.id || '').trim().toLowerCase() === targetNormUnit)) {
+                    count++;
+                }
+            });
+            return count <= 1;
+        }
+
+        function parseSessionRemainderAfterHotel(storedFullId, hotelId) {
+            const s = String(storedFullId || '');
+            const h = String(hotelId || '').trim();
+            if (!s || !h) return null;
+            const prefix = h.toLowerCase() + '_';
+            if (!s.toLowerCase().startsWith(prefix)) return null;
+            return s.slice(h.length + 1);
+        }
+
+        function parseSafeBillArray(rawBill) {
+            if (Array.isArray(rawBill)) return rawBill;
+            if (typeof rawBill === 'string' && rawBill.trim()) {
+                try {
+                    const parsed = JSON.parse(rawBill);
+                    return Array.isArray(parsed) ? parsed : [];
+                } catch (e) {
+                    return [];
+                }
+            }
+            return [];
+        }
+
+        function findMatchingCloudSessionRowsAll(allSessions, hotelId, tableKey) {
+            if (!Array.isArray(allSessions) || allSessions.length === 0) return [];
+            const target = normalizeTableKeyParts(tableKey);
+            if (!target.normKey) return [];
+
+            // Pass 1: Strict hotel-scoped normalized (floor + table) match
+            const exactMatches = allSessions.filter(s => {
+                const rem = parseSessionRemainderAfterHotel(s && s.table_id, hotelId);
+                if (rem === null) return false;
+                return normalizeTableKeyParts(rem).normKey === target.normKey;
+            });
+            if (exactMatches.length > 0) return exactMatches;
+
+            // Pass 2: Unambiguous fallback when customer opened without ?floor= (e.g. hotel_T4)
+            if (target.normFloor && isUnitUniqueAcrossFloors(target.normUnit)) {
+                return allSessions.filter(s => {
+                    const rem = parseSessionRemainderAfterHotel(s && s.table_id, hotelId);
+                    if (rem === null) return false;
+                    const remParts = normalizeTableKeyParts(rem);
+                    return !remParts.normFloor && remParts.normUnit === target.normUnit;
+                });
+            }
+            return [];
+        }
+
+        function findMatchingCloudSessionRow(allSessions, hotelId, tableKey) {
+            const matches = findMatchingCloudSessionRowsAll(allSessions, hotelId, tableKey);
+            if (matches.length === 0) return null;
+            if (matches.length === 1) return matches[0];
+            const target = normalizeTableKeyParts(tableKey);
+            return matches.find(s => {
+                const rem = parseSessionRemainderAfterHotel(s.table_id, hotelId) || '';
+                return rem.trim().toLowerCase() === target.normKey && parseSafeBillArray(s.live_bill).length > 0;
+            }) || matches.find(s => parseSafeBillArray(s.live_bill).length > 0) || matches[0];
+        }
+
+        function isMatchingActiveOrderTable(orderTableId, hotelId, tableKey) {
+            let rawOrderTable = String(orderTableId || '').trim();
+            if (!rawOrderTable) return false;
+
+            const hotelPrefix = String(hotelId || '').trim().toLowerCase() + '_';
+            if (rawOrderTable.toLowerCase().startsWith(hotelPrefix)) {
+                rawOrderTable = rawOrderTable.slice(hotelPrefix.length);
+            }
+
+            const target = normalizeTableKeyParts(tableKey);
+            const normOrder = rawOrderTable.toLowerCase();
+
+            if (normalizeTableKeyParts(rawOrderTable).normKey === target.normKey) {
+                return true;
+            }
+            if (target.normFloor) {
+                const hyphenExpected = `${target.normFloor}-${target.normUnit}`;
+                const lastDash = normOrder.lastIndexOf('-');
+                if (lastDash !== -1) {
+                    const fPart = normOrder.slice(0, lastDash).trim();
+                    const uPart = normOrder.slice(lastDash + 1).trim();
+                    if (`${fPart}-${uPart}` === hyphenExpected) return true;
+                }
+            }
+            if (target.normFloor && isUnitUniqueAcrossFloors(target.normUnit)) {
+                if (normOrder === target.normUnit) return true;
+            }
+            return false;
+        }
+
+        async function fetchCloudSessionsForHotel(hotelId) {
+            const cleanHotel = String(hotelId || '').trim();
+            if (!cleanHotel || !supabaseClient || (window.supabase && window.supabase._isOfflineMock)) {
+                return null;
+            }
+            const { data, error } = await supabaseClient
+                .from('table_sessions')
+                .select('*')
+                .ilike('table_id', `${cleanHotel}_%`);
+            if (error) {
+                console.warn("⚠️ Table sessions fetch warning:", error.message);
+                return null;
+            }
+            return Array.isArray(data) ? data : [];
+        }
+
+        async function fetchTableCloudInvoiceData(tableKey) {
+            const normTarget = normalizeTableKeyParts(tableKey);
+            let sessionData = null;
+            let kitchenOrders = [];
+            let targetBill = [];
+            let targetDisc = 0;
+            let paymentStatusToken = 'PENDING';
+            let isFallbackFromKds = false;
+
+            const isMockOffline = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
+            if (!isMockOffline) {
+                // 1. Fetch hotel table sessions with case- & whitespace-insensitive resolution
+                const hotelSessions = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
+                if (hotelSessions !== null) {
+                    sessionData = findMatchingCloudSessionRow(hotelSessions, hotelGlobalScopeID, normTarget.key);
+                } else {
+                    const { data: sData, error: sErr } = await supabaseClient
+                        .from('table_sessions')
+                        .select('*')
+                        .eq('table_id', `${hotelGlobalScopeID}_${normTarget.key}`)
+                        .maybeSingle();
+                    if (sErr) console.warn("⚠️ Session single fetch warning:", sErr.message);
+                    sessionData = sData || null;
+                }
+
+                // 2. Fetch active kitchen orders (excluding CANCELLED) & normalize table_id match
+                const normScope = String(hotelGlobalScopeID || '').trim().toLowerCase();
+                const { data: rawOrders, error: kOrdersErr } = await supabaseClient
+                    .from('active_orders')
+                    .select('id, status, created_at, table_id, hotel_id')
+                    .neq('status', 'CANCELLED');
+
+                if (kOrdersErr) {
+                    console.warn("⚠️ Kitchen orders fetch warning:", kOrdersErr.message);
+                } else if (Array.isArray(rawOrders) && rawOrders.length > 0) {
+                    const matchedOrders = rawOrders.filter(o =>
+                        String(o.hotel_id || '').trim().toLowerCase() === normScope &&
+                        isMatchingActiveOrderTable(o.table_id, hotelGlobalScopeID, normTarget.key)
+                    );
+
+                    if (matchedOrders.length > 0) {
+                        const orderIds = matchedOrders.map(o => o.id);
+                        const { data: items, error: itemsErr } = await supabaseClient
+                            .from('order_items')
+                            .select('id, order_id, dish_name, size, qty')
+                            .in('order_id', orderIds);
+
+                        if (!itemsErr && Array.isArray(items)) {
+                            matchedOrders.forEach(order => {
+                                order.order_items = items.filter(item => item.order_id === order.id);
+                            });
+                        }
+                        kitchenOrders = matchedOrders;
+                    }
+                }
+
+                if (sessionData) {
+                    targetBill = parseSafeBillArray(sessionData.live_bill);
+                    targetDisc = parseInt(sessionData.discount_claimed) || 0;
+                    paymentStatusToken = sessionData.payment_status || 'PENDING';
+                }
+
+                // 3. Kitchen fallback if session ledger has no items yet
+                if (targetBill.length === 0 && kitchenOrders.length > 0) {
+                    isFallbackFromKds = true;
+                    kitchenOrders.forEach(order => {
+                        if (Array.isArray(order.order_items)) {
+                            order.order_items.forEach(item => {
+                                let calculatedLivePrice = 200;
+                                let safeSize = (item.size || 'M').toUpperCase();
+                                let sizeKey = safeSize.toLowerCase();
+
+                                (menuCategories || []).forEach(cat => {
+                                    let matched = (cat && Array.isArray(cat.items))
+                                        ? cat.items.find(d => d && d.name && item.dish_name && d.name.trim().toLowerCase() === item.dish_name.trim().toLowerCase())
+                                        : null;
+                                    if (matched) {
+                                        calculatedLivePrice = parseFloat(matched[sizeKey]) || parseFloat(matched.m) || 200;
+                                    }
+                                });
+
+                                let existing = targetBill.find(b =>
+                                    b.name && item.dish_name &&
+                                    b.name.trim().toLowerCase() === item.dish_name.trim().toLowerCase() &&
+                                    String(b.size || 'M').toUpperCase() === safeSize
+                                );
+                                if (existing) {
+                                    existing.qty += (parseInt(item.qty) || 1);
+                                } else {
+                                    targetBill.push({
+                                        name: item.dish_name,
+                                        size: safeSize,
+                                        price: calculatedLivePrice,
+                                        qty: parseInt(item.qty) || 1
+                                    });
+                                }
+                            });
+                        }
+                    });
+                }
+            } else {
+                const rawKey = String(tableKey || '').trim();
+                targetBill = JSON.parse(localStorage.getItem('bill_map_' + rawKey) || localStorage.getItem('bill_map_' + normTarget.key)) || [];
+                targetDisc = parseInt(localStorage.getItem('discount_map_' + rawKey) || localStorage.getItem('discount_map_' + normTarget.key)) || 0;
+                paymentStatusToken = localStorage.getItem('payment_status_map_' + rawKey) || localStorage.getItem('payment_status_map_' + normTarget.key) || 'PENDING';
+            }
+
+            return {
+                sessionData,
+                kitchenOrders,
+                targetBill,
+                targetDisc,
+                paymentStatusToken,
+                isFallbackFromKds,
+                resolvedTableId: sessionData ? sessionData.table_id : `${hotelGlobalScopeID}_${normTarget.key}`
+            };
+        }
+
+        async function syncLiveSessionToSupabase(tableId, bill, discount, bellStatus, payStatus, explicitCompositeKey = null) {
+            try {
+                const normParts = normalizeTableKeyParts(tableId);
+                let compositeTableKey = explicitCompositeKey || `${hotelGlobalScopeID}_${normParts.key}`;
+
+                if (!explicitCompositeKey) {
+                    const existingRows = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
+                    const existingMatch = existingRows ? findMatchingCloudSessionRow(existingRows, hotelGlobalScopeID, normParts.key) : null;
+                    if (existingMatch && existingMatch.table_id) {
+                        compositeTableKey = existingMatch.table_id;
+                    }
+                }
+
                 const cleanBillPayload = Array.isArray(bill) ? bill : [];
 
                 const sessionPayload = {
                     table_id: compositeTableKey,
-                    live_bill: cleanBillPayload, // Overwrites old data seamlessly
+                    live_bill: cleanBillPayload,
                     discount_claimed: parseInt(discount) || 0,
                     waiter_bell: bellStatus || false,
                     payment_status: payStatus || 'PENDING'
                 };
 
-                // 🔥 ATOMIC HANDSHAKE: Automatic update if exists, else insert in 1 single statement
                 const { error: upsertError } = await supabaseClient
                     .from('table_sessions')
-                    .upsert(sessionPayload, { onConflict: 'table_id' }); // Binds tightly to your primary key
+                    .upsert(sessionPayload, { onConflict: 'table_id' });
 
                 if (upsertError) {
                     console.error("🚨 Supabase Sync 409 Shield Interrupted:", upsertError.message);
@@ -3769,6 +4026,33 @@
                 }
             } catch (err) {
                 console.error("System Error during table session sync:", err);
+            }
+        }
+
+        // Safe Waiter Bell updater: NEVER wipes live_bill, discount_claimed, or payment_status
+        async function syncWaiterBellToSupabase(tableId, bellStatus) {
+            try {
+                const normParts = normalizeTableKeyParts(tableId);
+                const existingRows = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
+                const existingMatch = existingRows ? findMatchingCloudSessionRow(existingRows, hotelGlobalScopeID, normParts.key) : null;
+
+                if (existingMatch && existingMatch.table_id) {
+                    const { error } = await supabaseClient
+                        .from('table_sessions')
+                        .update({ waiter_bell: !!bellStatus })
+                        .eq('table_id', existingMatch.table_id);
+                    if (error) console.warn("⚠️ Waiter bell update warning:", error.message);
+                } else if (bellStatus) {
+                    const fallbackBill = (normParts.normKey === normalizeTableKeyParts(clientCurrentActiveTable).normKey)
+                        ? (Array.isArray(localLiveRunningBill) ? localLiveRunningBill : [])
+                        : [];
+                    const fallbackDisc = (normParts.normKey === normalizeTableKeyParts(clientCurrentActiveTable).normKey)
+                        ? (parseInt(maximumClaimedDisc) || 0)
+                        : 0;
+                    await syncLiveSessionToSupabase(normParts.key, fallbackBill, fallbackDisc, true, 'PENDING');
+                }
+            } catch (err) {
+                console.error("Waiter bell cloud sync warning:", err);
             }
         }
         // =================================================================
@@ -4207,18 +4491,14 @@
                 price = bluePrint[size];
             }
             // 🕒 Standard Table Identity (ayah_T1 format - matches Admin Panel & KDS 1:1)
-            let standardTableKey = (window.clientCurrentActiveTable || clientCurrentActiveTable || "T1").trim();
+            let standardTableKey = normalizeTableKeyParts(window.clientCurrentActiveTable || clientCurrentActiveTable || "T1").key;
+            const resolvedDishName = (orderedBlueprint && orderedBlueprint.name) ? orderedBlueprint.name : dishName;
 
-            // Core billing matrix me direct push
-            await appendDishToBillInvoice(dishName, size, price, standardTableKey, selectedQuantityToken);
+            await appendDishToBillInvoice(resolvedDishName, size, price, standardTableKey, selectedQuantityToken);
+            await dispatchKdsTicketDirectly(standardTableKey, resolvedDishName, size, selectedQuantityToken);
 
-            // 🔥 KDS Ticket par bhi exact same table ID jayegi taaki admin panel par turant live dikhe
-            await dispatchKdsTicketDirectly(standardTableKey, dishName, size, selectedQuantityToken);
+            showOnScreenNotification(`🛒 Added: ${resolvedDishName} [${size.toUpperCase()}] × ${selectedQuantityToken} directly to your bill!`);
 
-
-            showOnScreenNotification(`ðŸ›’ Added: ${dishName} [${size.toUpperCase()}] Ã— ${selectedQuantityToken} directly to your bill!`);
-
-            // UI Reset Rule: Resets the selector display back onto standard baseline node layer 1 after commit link triggers
             if (qtySelectorElement) qtySelectorElement.value = "1";
         }
 
@@ -4285,13 +4565,13 @@
 
         function executeTableManualResetSequence(tableKey) {
             let targetTable = tableKey || clientCurrentActiveTable;
-            // ðŸŸ  AUTOMATIC RESET: Instantly turn target table status to 0 (Empty) via compound keys
+            const normTarget = normalizeTableKeyParts(targetTable);
             floorData.forEach(floor => {
                 if (floor && floor.tables) {
                     floor.tables.forEach(t => {
-                        let localKeyStr = `${floor.floorName}_${t.id}`;
-                        if (localKeyStr === targetTable) {
-                            t.state = 0; // Reset back to dynamic empty status maps
+                        let localKeyStr = `${String(floor.floorName || '').trim()}_${String(t.id || '').trim()}`;
+                        if (localKeyStr.toLowerCase() === normTarget.normKey || (!normTarget.normFloor && String(t.id || '').trim().toLowerCase() === normTarget.normUnit && isUnitUniqueAcrossFloors(normTarget.normUnit))) {
+                            t.state = 0;
                             t.waiterBell = false;
                             delete t.custom_color;
                         }
@@ -4354,41 +4634,53 @@
 
                 try {
                     // 🔥 DECLARE THE MISSING KEYS AT THE TOP OF TRY BLOCK
-                    let cleanTableId = activeOwnerAuditTable.includes('_') ? activeOwnerAuditTable.split('_')[1] : activeOwnerAuditTable;
-                    let floorName = activeOwnerAuditTable.includes('_') ? activeOwnerAuditTable.split('_')[0] : "";
-                    const compositeTableKey = `${hotelGlobalScopeID}_${activeOwnerAuditTable.trim()}`;
-                    const plainCompositeKey = `${hotelGlobalScopeID}_${cleanTableId.trim()}`;
+                    const normAudit = normalizeTableKeyParts(activeOwnerAuditTable);
+                    let cleanTableId = normAudit.unit;
+                    const compositeTableKey = `${hotelGlobalScopeID}_${normAudit.key}`;
 
                     // STEP 1: FORCE-PURGE FRONTEND MEMORY POINTERS IMMEDIATELY
-                    localStorage.removeItem('bill_map_' + activeOwnerAuditTable);
-                    localStorage.removeItem('discount_map_' + activeOwnerAuditTable);
-                    localStorage.removeItem('payment_status_map_' + activeOwnerAuditTable);
+                    [activeOwnerAuditTable, normAudit.key, cleanTableId].forEach(k => {
+                        if (!k) return;
+                        localStorage.removeItem('bill_map_' + k);
+                        localStorage.removeItem('discount_map_' + k);
+                        localStorage.removeItem('payment_status_map_' + k);
+                        localStorage.removeItem('bill_map_' + hotelGlobalScopeID + '_' + k);
+                        localStorage.removeItem('discount_map_' + hotelGlobalScopeID + '_' + k);
+                        localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + k);
+                    });
                     localStorage.removeItem('restroflow_max_discount');
 
-                    localStorage.removeItem('bill_map_' + hotelGlobalScopeID + '_' + activeOwnerAuditTable);
-                    localStorage.removeItem('discount_map_' + hotelGlobalScopeID + '_' + activeOwnerAuditTable);
-                    localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + activeOwnerAuditTable);
+                    // STEP 2: HARD DELETE ALL MATCHING TABLE SESSION VARIANTS FROM CLOUD
+                    const hotelSessions = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
+                    const matchedSessions = hotelSessions ? findMatchingCloudSessionRowsAll(hotelSessions, hotelGlobalScopeID, normAudit.key) : [];
+                    const sessionIdsToDelete = Array.from(new Set([
+                        compositeTableKey,
+                        `${hotelGlobalScopeID}_${activeOwnerAuditTable.trim()}`,
+                        ...matchedSessions.map(s => s.table_id)
+                    ].filter(Boolean)));
 
-                    // STEP 2: HARD DELETE FROM TABLE SESSIONS IN CLOUD
-                    await supabaseClient
-                        .from('table_sessions')
-                        .delete()
-                        .or(`table_id.eq.${compositeTableKey},table_id.eq.${plainCompositeKey}`);
+                    if (sessionIdsToDelete.length > 0) {
+                        const { error: delSessErr } = await supabaseClient
+                            .from('table_sessions')
+                            .delete()
+                            .in('table_id', sessionIdsToDelete);
+                        if (delSessErr) console.warn("⚠️ Table session delete warning:", delSessErr.message);
+                    }
 
-                    // STEP 3: DELETE ALL ACTIVE ORDERS FROM KITCHEN (KDS)
-                    const possibleTableIds = [
-                        activeOwnerAuditTable,
-                        cleanTableId,
-                        floorName ? `${floorName}-${cleanTableId}` : cleanTableId
-                    ];
-
-                    const { data: ordersToClear } = await supabaseClient
+                    // STEP 3: DELETE ALL MATCHING ACTIVE ORDERS FROM KITCHEN (KDS)
+                    const normScope = String(hotelGlobalScopeID || '').trim().toLowerCase();
+                    const { data: allHotelOrders } = await supabaseClient
                         .from('active_orders')
-                        .select('id')
-                        .eq('hotel_id', hotelGlobalScopeID)
-                        .in('table_id', possibleTableIds);
+                        .select('id, hotel_id, table_id');
 
-                    if (ordersToClear && ordersToClear.length > 0) {
+                    const ordersToClear = Array.isArray(allHotelOrders)
+                        ? allHotelOrders.filter(o =>
+                            String(o.hotel_id || '').trim().toLowerCase() === normScope &&
+                            isMatchingActiveOrderTable(o.table_id, hotelGlobalScopeID, normAudit.key)
+                        )
+                        : [];
+
+                    if (ordersToClear.length > 0) {
                         const orderIds = ordersToClear.map(o => o.id);
                         await supabaseClient.from('order_items').delete().in('order_id', orderIds);
                         await supabaseClient.from('active_orders').delete().in('id', orderIds);
@@ -4398,14 +4690,12 @@
                     floorData.forEach(floor => {
                         if (floor && floor.tables) {
                             floor.tables.forEach(t => {
-                                let currentCompoundKey = `${floor.floorName.trim()}_${t.id.trim()}`;
-                                let targetAuditClean = activeOwnerAuditTable.trim();
+                                let currentCompoundKey = `${String(floor.floorName || '').trim()}_${String(t.id || '').trim()}`;
+                                let isMatchedUnit = currentCompoundKey.toLowerCase() === normAudit.normKey ||
+                                    (!normAudit.normFloor && String(t.id || '').trim().toLowerCase() === normAudit.normUnit && isUnitUniqueAcrossFloors(normAudit.normUnit));
 
-                                if (t.id.trim() === targetAuditClean ||
-                                    currentCompoundKey === targetAuditClean ||
-                                    targetAuditClean.endsWith('_' + t.id.trim())) {
-
-                                    t.state = 0; // 🍊 Set back to Orange (Empty)
+                                if (isMatchedUnit) {
+                                    t.state = 0;
                                     t.waiterBell = false;
                                     delete t.custom_color;
 
@@ -4447,10 +4737,11 @@
 
         function executeTriggerNativeQRGenCardWindow(floorName, tableUnitID) {
             let qrCanvasFrame = document.getElementById('qrcodeCanvasOutputFrame'); if (!qrCanvasFrame) return; qrCanvasFrame.innerHTML = '';
+            floorName = String(floorName || '').trim();
+            tableUnitID = String(tableUnitID || '').trim();
 
             let realBrandName = localStorage.getItem('restroflow_actual_brand_name_' + hotelGlobalScopeID) || "RestroFlow";
 
-            // 🔥 UNIQUE LINK TOKEN BINDING: URL parameters mein floor identity aur table sector code dono inject kar diye hain
             let routingRawLinkURL = window.location.origin + window.location.pathname + `?hotel=${encodeURIComponent(hotelGlobalScopeID)}&floor=${encodeURIComponent(floorName)}&table=${encodeURIComponent(tableUnitID)}`;
 
             let isRoomQR = isRoomUnit(tableUnitID) || (floorName && (floorName.toLowerCase().includes('room') || floorName.toLowerCase().includes('wing')));
@@ -4484,17 +4775,16 @@
         function callWaiterBellSignal() {
             try {
                 let isTableFound = false;
+                const normActive = normalizeTableKeyParts(clientCurrentActiveTable);
 
-                // 1. Target table ko match karke uska waiterBell flag true karo (Glow start karne ke liye)
                 floorData.forEach(floor => {
                     if (floor && floor.tables) {
                         floor.tables.forEach(t => {
-                            let currentLocalKey = `${floor.floorName.trim()}_${t.id.trim()}`;
-                            let activeTableClean = clientCurrentActiveTable.trim();
+                            let currentLocalKey = `${String(floor.floorName || '').trim()}_${String(t.id || '').trim()}`.toLowerCase();
+                            let tIdLower = String(t.id || '').trim().toLowerCase();
 
-                            if (t.id === activeTableClean ||
-                                currentLocalKey === activeTableClean ||
-                                activeTableClean.endsWith('_' + t.id.trim())) {
+                            if (currentLocalKey === normActive.normKey ||
+                                (!normActive.normFloor && tIdLower === normActive.normUnit && isUnitUniqueAcrossFloors(normActive.normUnit))) {
                                 t.waiterBell = true;
                                 isTableFound = true;
                             }
@@ -4502,36 +4792,29 @@
                     }
                 });
 
-                // Fallback: Agar exact match na mile par table active hai
-                if (!isTableFound && floorData[0] && floorData[0].tables && floorData[0].tables[0]) {
-                    floorData[0].tables[0].waiterBell = true;
+                if (!isTableFound && normActive.normKey) {
                     isTableFound = true;
                 }
 
                 if (isTableFound) {
-                    // 2. Local State Save & Admin Grid Redraw (Table Card par 'waiter-alert' Glowing animation start ho jayegi)
                     localStorage.setItem('restaurantFloors', JSON.stringify(floorData));
                     if (typeof generateAdminTableGrid === "function") generateAdminTableGrid();
 
-                    // 3. Supabase Cloud Sync (Admin/Cashier Dashboard par Realtime Glow Broadcast)
-                    syncLiveSessionToSupabase(clientCurrentActiveTable, localLiveRunningBill, maximumClaimedDisc, true, 'PENDING');
+                    syncWaiterBellToSupabase(clientCurrentActiveTable, true);
 
-                    showOnScreenNotification(`ðŸ”” Waiter alert sent for Table ${clientCurrentActiveTable}!`);
+                    showOnScreenNotification(`🔔 Waiter alert sent for ${normActive.key}!`);
 
-                    // 4. Multi-click safety (Purana pending reset timer clear karein)
                     if (waiterBellTimer) clearTimeout(waiterBellTimer);
 
-                    // 5. Exact 10 Seconds Auto-Reset (10s baad Glowing Status Automatic band ho jayega)
                     waiterBellTimer = setTimeout(() => {
                         floorData.forEach(floor => {
                             if (floor && floor.tables) {
                                 floor.tables.forEach(t => {
-                                    let currentLocalKey = `${floor.floorName.trim()}_${t.id.trim()}`;
-                                    let activeTableClean = clientCurrentActiveTable.trim();
+                                    let currentLocalKey = `${String(floor.floorName || '').trim()}_${String(t.id || '').trim()}`.toLowerCase();
+                                    let tIdLower = String(t.id || '').trim().toLowerCase();
 
-                                    if (t.id === activeTableClean ||
-                                        currentLocalKey === activeTableClean ||
-                                        activeTableClean.endsWith('_' + t.id.trim())) {
+                                    if (currentLocalKey === normActive.normKey ||
+                                        (!normActive.normFloor && tIdLower === normActive.normUnit && isUnitUniqueAcrossFloors(normActive.normUnit))) {
                                         t.waiterBell = false;
                                     }
                                 });
@@ -4541,11 +4824,9 @@
                         localStorage.setItem('restaurantFloors', JSON.stringify(floorData));
                         if (typeof generateAdminTableGrid === "function") generateAdminTableGrid();
 
-                        // Cloud DB reset (Admin panel par glow clear kar do)
-                        syncLiveSessionToSupabase(clientCurrentActiveTable, localLiveRunningBill, maximumClaimedDisc, false, 'PENDING');
-                        console.log(`⏰ Waiter Bell Auto-Reset: Flashing glow cleared for Table [${clientCurrentActiveTable}] after 10s.`);
-                    }, 10000); // Exact 10 Seconds
-
+                        syncWaiterBellToSupabase(clientCurrentActiveTable, false);
+                        console.log(`⏰ Waiter Bell Auto-Reset: Flashing glow cleared for Table [${normActive.key}] after 10s.`);
+                    }, 10000);
                 } else {
                     showOnScreenNotification("❌ Active table scope unverified!", true);
                 }
@@ -4566,119 +4847,60 @@
             let taxBox = document.getElementById('adminLiveBillTaxBreakdownBox');
             if (!selectedAdminTable || !outputBox) return;
 
+            window.__auditInvoiceRequestSeq = (window.__auditInvoiceRequestSeq || 0) + 1;
+            const reqSeq = window.__auditInvoiceRequestSeq;
+
             try {
-                let sessionData = null;
-                let kitchenOrders = [];
-                let targetBill = [];
-                let targetDisc = 0;
-                let paymentStatusToken = 'PENDING';
+                const cloudData = await fetchTableCloudInvoiceData(selectedAdminTable);
 
-                const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\$/i.test(hotelGlobalScopeID);
+                if (reqSeq !== window.__auditInvoiceRequestSeq || selectElement.value !== selectedAdminTable) {
+                    return;
+                }
 
-                // Clean table identifiers
-                let cleanTableId = selectedAdminTable.includes('_') ? selectedAdminTable.split('_')[1] : selectedAdminTable;
-                let floorName = selectedAdminTable.includes('_') ? selectedAdminTable.split('_')[0] : "";
-                let kdsHyphenKey = floorName ? `${floorName}-${cleanTableId}` : cleanTableId;
+                const kitchenOrders = cloudData.kitchenOrders || [];
+                const targetBill = cloudData.targetBill || [];
+                const targetDisc = parseInt(cloudData.targetDisc) || 0;
+                const paymentStatusToken = cloudData.paymentStatusToken || 'PENDING';
+                const safeEscapedTable = String(selectedAdminTable).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
-                if (isUUID || hotelGlobalScopeID.includes("@")) {
-                    // 1. Cloud table session fetch
-                    const { data: sData } = await supabaseClient
-                        .from('table_sessions')
-                        .select('*')
-                        .eq('table_id', `${hotelGlobalScopeID}_${selectedAdminTable}`)
-                        .maybeSingle();
-                    sessionData = sData;
+                if (targetBill.length === 0) {
+                    outputBox.innerHTML = `<span style="color:#999; font-style:italic;">Table invoice is empty.</span>`;
+                    if (paymentBanner) paymentBanner.style.display = "none";
+                    if (taxBox) taxBox.style.display = "none";
+                    if (grandTotalBox) grandTotalBox.innerText = "₹0";
+                    return;
+                }
 
-                    // 2. Kitchen orders status fetch (All possible matches for this table)
-                    const { data: kOrders, error: kOrdersErr } = await supabaseClient
-                        .from('active_orders')
-                        .select(`id, status, created_at, table_id`)
-                        .eq('hotel_id', hotelGlobalScopeID)
-                        .in('table_id', [selectedAdminTable, cleanTableId, kdsHyphenKey, `${hotelGlobalScopeID}_${selectedAdminTable}`]);
-
-                    if (!kOrdersErr && kOrders && kOrders.length > 0) {
-                        const orderIds = kOrders.map(o => o.id);
-                        const { data: items, error: itemsErr } = await supabaseClient
-                            .from('order_items')
-                            .select('order_id, dish_name, size, qty')
-                            .in('order_id', orderIds);
-
-                        if (!itemsErr && items) {
-                            kOrders.forEach(order => {
-                                order.order_items = items.filter(item => item.order_id === order.id);
-                            });
-                        }
-                        kitchenOrders = kOrders;
+                if (paymentBanner) {
+                    if (paymentStatusToken === 'SUCCESS_PAID') {
+                        paymentBanner.innerText = "💰 STATUS: PAID ONLINE SUCCESS via Mobile UPI";
+                        paymentBanner.style.background = "#eef9f5";
+                        paymentBanner.style.color = "#27ae60";
+                        paymentBanner.style.display = "block";
+                    } else {
+                        paymentBanner.innerText = "⏳ STATUS: UNPAID / BILL PENDING CASHIER SETTLEMENT";
+                        paymentBanner.style.background = "#fff3cd";
+                        paymentBanner.style.color = "#856404";
+                        paymentBanner.style.display = "block";
                     }
-
-                    if (sessionData) {
-                        targetBill = sessionData.live_bill || [];
-                        targetDisc = parseInt(sessionData.discount_claimed) || 0;
-                        paymentStatusToken = sessionData.payment_status || 'PENDING';
-                    }
-                } else {
-                    targetBill = JSON.parse(localStorage.getItem('bill_map_' + selectedAdminTable)) || [];
-                    targetDisc = parseInt(localStorage.getItem('discount_map_' + selectedAdminTable)) || 0;
-                    paymentStatusToken = localStorage.getItem('payment_status_map_' + selectedAdminTable) || 'PENDING';
                 }
 
-                // ðŸ§  Fallback agar ledger khali ho par kitchen me orders hon
-                if (targetBill.length === 0 && kitchenOrders && kitchenOrders.length > 0) {
-                    kitchenOrders.forEach(order => {
-                        if (order.order_items) {
-                            order.order_items.forEach(item => {
-                                let calculatedLivePrice = 200;
-                                let sizeKey = item.size ? item.size.toLowerCase() : 'm';
+                let ledgerHtml = `<div style="font-weight:bold; color:#2c3e50; border-bottom:1px solid #ddd; margin-bottom:8px; padding-bottom:4px; font-size:13px;">📋 Mapped Financial Account Ledger:</div>`;
 
-                                (menuCategories || []).forEach(cat => {
-                                    let matched = (cat.items || []).find(d => d.name.trim().toLowerCase() === item.dish_name.trim().toLowerCase());
-                                    if (matched) {
-                                        calculatedLivePrice = parseFloat(matched[sizeKey]) || parseFloat(matched.m) || 200;
-                                    }
-                                });
-
-                                let existing = targetBill.find(b => b.name === item.dish_name && b.size === item.size.toUpperCase());
-                                if (existing) {
-                                    existing.qty += item.qty;
-                                } else {
-                                    targetBill.push({ name: item.dish_name, size: item.size.toUpperCase(), price: calculatedLivePrice, qty: item.qty });
-                                }
-                            });
-                        }
-                    });
-                }
-
-                // Payment Banner Update
-                if (paymentStatusToken === 'SUCCESS_PAID') {
-                    paymentBanner.innerText = "💰 STATUS: PAID ONLINE SUCCESS via Mobile UPI";
-                    paymentBanner.style.background = "#eef9f5";
-                    paymentBanner.style.color = "#27ae60";
-                    paymentBanner.style.display = "block";
-                } else {
-                    paymentBanner.innerText = "⏳ STATUS: UNPAID / BILL PENDING CASHIER SETTLEMENT";
-                    paymentBanner.style.background = "#fff3cd";
-                    paymentBanner.style.color = "#856404";
-                    paymentBanner.style.display = "block";
-                }
-
-                outputBox.innerHTML = '';
-                let subtotal = 0;
-
-                outputBox.innerHTML += `<div style="font-weight:bold; color:#2c3e50; border-bottom:1px solid #ddd; margin-bottom:8px; padding-bottom:4px; font-size:13px;">📋 Mapped Financial Account Ledger:</div>`;
-
-                // 🎯 DISH RENDERING WITH LIVE KDS STATUS BADGES
                 targetBill.forEach((row, rIdx) => {
-                    let rowCost = (parseFloat(row.price) || 0) * (parseInt(row.qty) || 0);
-                    subtotal += rowCost;
+                    let rowSize = String(row.size || 'M').toUpperCase();
+                    let rowPrice = parseFloat(row.price) || 0;
+                    let rowQty = parseInt(row.qty) || 0;
+                    let rowCost = rowPrice * rowQty;
 
-                    // 🔍 Lookup live KDS status for this exact dish & size
                     let kdsStatus = null;
-                    if (kitchenOrders && kitchenOrders.length > 0) {
+                    if (kitchenOrders.length > 0) {
                         for (let ko of kitchenOrders) {
                             if (ko.order_items && Array.isArray(ko.order_items)) {
                                 let matchedKdsItem = ko.order_items.find(ki =>
+                                    ki.dish_name && row.name &&
                                     ki.dish_name.trim().toLowerCase() === row.name.trim().toLowerCase() &&
-                                    ki.size.toUpperCase() === row.size.toUpperCase()
+                                    String(ki.size || 'M').toUpperCase() === rowSize
                                 );
                                 if (matchedKdsItem) {
                                     kdsStatus = ko.status;
@@ -4688,7 +4910,6 @@
                         }
                     }
 
-                    // Status Badge HTML & Colors
                     let statusBadgeHtml = '';
                     if (kdsStatus === 'PENDING') {
                         statusBadgeHtml = `<span style="background: #fff3cd; color: #d35400; border: 1px solid #f39c12; padding: 2px 6px; border-radius: 6px; font-size: 10px; font-weight: bold; margin-left: 6px;">⏳ Pending</span>`;
@@ -4700,26 +4921,20 @@
                         statusBadgeHtml = `<span style="background: #f1f2f6; color: #7f8c8d; border: 1px solid #ccc; padding: 2px 6px; border-radius: 6px; font-size: 10px; font-weight: bold; margin-left: 6px;">📋 Bill Only</span>`;
                     }
 
-                    outputBox.innerHTML += `
+                    ledgerHtml += `
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:13px; padding: 4px 0; border-bottom: 1px dashed #eee;">
                 <div style="display: flex; align-items: center; flex-wrap: wrap;">
-                    <span>• <b>${row.name}</b> [${row.size.toUpperCase()}] x${row.qty} <span style="color:#7f8c8d;">(@₹${row.price})</span></span>
+                    <span>• <b>${row.name}</b> [${rowSize}] x${rowQty} <span style="color:#7f8c8d;">(@₹${rowPrice})</span></span>
                     ${statusBadgeHtml}
                 </div>
                 <div style="display:flex; align-items:center; gap:8px;">
                     <b>₹${rowCost}</b>
-                    <button onclick="adminRemoveSpecificItem('LEDGER', '${selectedAdminTable}', ${rIdx})" id="delBtn_LEDGER_${rIdx}" style="background:var(--danger-red); color:white; border:none; border-radius:4px; padding:2px 6px; font-size:10px; cursor:pointer;" title="Delete this item">❌</button>
+                    <button onclick="adminRemoveSpecificItem('LEDGER', '${safeEscapedTable}', ${rIdx})" id="delBtn_LEDGER_${rIdx}" style="background:var(--danger-red); color:white; border:none; border-radius:4px; padding:2px 6px; font-size:10px; cursor:pointer;" title="Delete this item">❌</button>
                 </div>
             </div>`;
                 });
 
-                if (targetBill.length === 0 && (!kitchenOrders || kitchenOrders.length === 0)) {
-                    outputBox.innerHTML = `<span style="color:#999; font-style:italic;">Table invoice is empty.</span>`;
-                    paymentBanner.style.display = "none";
-                    if (taxBox) taxBox.style.display = "none";
-                    grandTotalBox.innerText = "₹0";
-                    return;
-                }
+                outputBox.innerHTML = ledgerHtml;
 
                 let invoiceMath = calculateUnifiedMasterInvoice(targetBill, targetDisc, taxConfig);
 
@@ -4728,12 +4943,12 @@
                     taxBox.innerHTML = `
             <div style="display:flex; justify-content:space-between; color:#7f8c8d; font-size:11px;"><span>Gross Amount:</span><span>₹${invoiceMath.subtotal.toFixed(2)}</span></div>
             <div style="display:flex; justify-content:space-between; color:var(--danger-red); font-size:11px;"><span>Game Discount (${invoiceMath.discountRate}%):</span><span>-₹${invoiceMath.discountValue.toFixed(2)}</span></div>
-            ${taxConfig.cgstActive ? `<div style="display:flex; justify-content:space-between; font-size:11px;"><span>CGST (${taxConfig.cgstRate}\%):</span><span>₹${invoiceMath.cgst.toFixed(2)}</span></div>` : ''}
-            ${taxConfig.sgstActive ? `<div style="display:flex; justify-content:space-between; font-size:11px;"><span>SGST (${taxConfig.sgstRate}\%):</span><span>₹${invoiceMath.sgst.toFixed(2)}</span></div>` : ''}
-            ${taxConfig.serviceActive ? `<div style="display:flex; justify-content:space-between; font-size:11px;"><span>Service Charge (${taxConfig.serviceRate}\%):</span><span>₹${invoiceMath.service.toFixed(2)}</span></div>` : ''}
+            ${taxConfig.cgstActive ? `<div style="display:flex; justify-content:space-between; font-size:11px;"><span>CGST (${taxConfig.cgstRate}%):</span><span>₹${invoiceMath.cgst.toFixed(2)}</span></div>` : ''}
+            ${taxConfig.sgstActive ? `<div style="display:flex; justify-content:space-between; font-size:11px;"><span>SGST (${taxConfig.sgstRate}%):</span><span>₹${invoiceMath.sgst.toFixed(2)}</span></div>` : ''}
+            ${taxConfig.serviceActive ? `<div style="display:flex; justify-content:space-between; font-size:11px;"><span>Service Charge (${taxConfig.serviceRate}%):</span><span>₹${invoiceMath.service.toFixed(2)}</span></div>` : ''}
             `;
                 }
-                grandTotalBox.innerText = "₹" + invoiceMath.grandTotal;
+                if (grandTotalBox) grandTotalBox.innerText = "₹" + invoiceMath.grandTotal;
 
             } catch (err) {
                 console.error("🚨 Admin Invoice Tracker Exception:", err);
@@ -4744,7 +4959,6 @@
         //  ADVANCED: SINGLE DISH DELETION ENGINE (LEDGER & KDS SYNCHRONIZED)
         // ===================================================================
         async function adminRemoveSpecificItem(removalType, tableId, ledgerIndex = null, orderId = null, itemId = null) {
-            // 1. Disable button instantly to prevent duplicate clicks/transactions
             let btnId = removalType === 'LEDGER' ? `delBtn_LEDGER_${ledgerIndex}` : `delBtn_KDS_${itemId}`;
             let targetBtn = document.getElementById(btnId);
             if (targetBtn) {
@@ -4759,44 +4973,52 @@
 
             try {
                 showOnScreenNotification("⏳ Processing secure deletion...", false);
-                const compositeKey = `${hotelGlobalScopeID}_${tableId}`;
+                const normParts = normalizeTableKeyParts(tableId);
 
                 if (removalType === 'LEDGER') {
-                    // A. Fetch current cloud state to ensure we are editing the most accurate bill
-                    const { data: session } = await supabaseClient
-                        .from('table_sessions')
-                        .select('live_bill, discount_claimed, payment_status, waiter_bell')
-                        .eq('table_id', compositeKey)
-                        .maybeSingle();
-
-                    let currentBill = session ? session.live_bill || [] : [];
+                    const cloudData = await fetchTableCloudInvoiceData(normParts.key);
+                    const session = cloudData.sessionData;
+                    let currentBill = session ? parseSafeBillArray(session.live_bill) : [];
                     let currentDiscount = session ? parseInt(session.discount_claimed) || 0 : 0;
-                    let payStatus = session ? session.payment_status : 'PENDING';
-                    let bellStatus = session ? session.waiter_bell : false;
+                    let payStatus = session ? (session.payment_status || 'PENDING') : 'PENDING';
+                    let bellStatus = session ? !!session.waiter_bell : false;
 
-                    // Fallback for offline cache parity
-                    if (currentBill.length === 0) {
-                        currentBill = JSON.parse(localStorage.getItem('bill_map_' + tableId)) || [];
-                        currentDiscount = parseInt(localStorage.getItem('discount_map_' + tableId)) || 0;
-                    }
-
-                    if (ledgerIndex !== null && currentBill[ledgerIndex]) {
-                        // B. Splice out ONLY the target index accurately
+                    if (currentBill.length === 0 && cloudData.isFallbackFromKds && ledgerIndex !== null && cloudData.targetBill[ledgerIndex]) {
+                        const targetKdsRow = cloudData.targetBill[ledgerIndex];
+                        const kdsItemIdsToDelete = [];
+                        const affectedOrderIds = [];
+                        (cloudData.kitchenOrders || []).forEach(ko => {
+                            (ko.order_items || []).forEach(ki => {
+                                if (ki.dish_name && targetKdsRow.name &&
+                                    ki.dish_name.trim().toLowerCase() === targetKdsRow.name.trim().toLowerCase() &&
+                                    String(ki.size || 'M').toUpperCase() === String(targetKdsRow.size || 'M').toUpperCase()) {
+                                    kdsItemIdsToDelete.push(ki.id);
+                                    if (!affectedOrderIds.includes(ko.id)) affectedOrderIds.push(ko.id);
+                                }
+                            });
+                        });
+                        if (kdsItemIdsToDelete.length > 0) {
+                            await supabaseClient.from('order_items').delete().in('id', kdsItemIdsToDelete);
+                            for (const oid of affectedOrderIds) {
+                                const { data: rem } = await supabaseClient.from('order_items').select('id').eq('order_id', oid);
+                                if (!rem || rem.length === 0) {
+                                    await supabaseClient.from('active_orders').delete().eq('id', oid);
+                                }
+                            }
+                        }
+                    } else if (ledgerIndex !== null && currentBill[ledgerIndex]) {
                         currentBill.splice(ledgerIndex, 1);
 
-                        // C. If the bill becomes empty after deletion, normalize values to ₹0
                         if (currentBill.length === 0) {
                             currentDiscount = 0;
-                            if (tableId === clientCurrentActiveTable) maximumClaimedDisc = 0;
+                            if (normParts.normKey === normalizeTableKeyParts(clientCurrentActiveTable).normKey) maximumClaimedDisc = 0;
                         }
 
-                        // D. Rely on the existing Atomic Sync Function to commit and distribute websocket updates
-                        await syncLiveSessionToSupabase(tableId, currentBill, currentDiscount, bellStatus, payStatus);
+                        await syncLiveSessionToSupabase(normParts.key, currentBill, currentDiscount, bellStatus, payStatus, cloudData.resolvedTableId);
 
-                        // E. Update local UI pointers immediately
-                        localStorage.setItem('bill_map_' + tableId, JSON.stringify(currentBill));
-                        localStorage.setItem('discount_map_' + tableId, currentDiscount);
-                        if (tableId === clientCurrentActiveTable) {
+                        localStorage.setItem('bill_map_' + normParts.key, JSON.stringify(currentBill));
+                        localStorage.setItem('discount_map_' + normParts.key, currentDiscount);
+                        if (normParts.normKey === normalizeTableKeyParts(clientCurrentActiveTable).normKey) {
                             localLiveRunningBill = currentBill;
                         }
                     }
@@ -4900,79 +5122,38 @@
         // ===================================================================
         // ðŸ§¾ 100% PURE SUPABASE CLOUD-DRIVEN LIVE INVOICE ENGINE (NO LOCALSTORAGE)
         // ===================================================================
-        async function renderLiveCalculatedBill() {
+        async function renderLiveCalculatedBill(silent = false) {
             let targetBill = [];
             let targetDisc = 0;
             let paymentStatusToken = 'UNPAID';
 
-            // 🕒 1. Current Active Floor + Table exact scope pakdo
-            let activeTableId = (window.clientCurrentActiveTable || clientCurrentActiveTable || "T1").trim();
-            const compositeTargetKey = `${hotelGlobalScopeID}_${activeTableId}`;
+            const normActive = normalizeTableKeyParts(window.clientCurrentActiveTable || clientCurrentActiveTable || "T1");
+            let activeTableId = normActive.key;
 
-            // Scope Header Title formatting
-            let cleanUnitPart = activeTableId.includes('_') ? activeTableId.split('_')[1] : activeTableId;
+            let cleanUnitPart = normActive.unit;
             let isRoomActive = isRoomUnit(cleanUnitPart) || activeTableId.includes('_R') || activeTableId.toLowerCase().includes('room');
-            let displayScope = activeTableId.includes('_')
-                ? `${activeTableId.split('_')[0]} - ${isRoomActive ? 'Room' : 'Table'} ${cleanUnitPart}`
+            let displayScope = normActive.floor
+                ? `${normActive.floor} - ${isRoomActive ? 'Room' : 'Table'} ${cleanUnitPart}`
                 : `${isRoomActive ? 'Room' : 'Table'} ${cleanUnitPart}`;
             document.getElementById('billTableScopeText').innerText = `Invoice Scope: Active ${displayScope}`;
 
-            showOnScreenNotification("⏳ Fetching live invoice directly from cloud...", false);
+            if (!silent) {
+                showOnScreenNotification("⏳ Fetching live invoice directly from cloud...", false);
+            }
 
             try {
-                // 🕒 2. DIRECT SUPABASE CLOUD LOOKUP
-                const { data: matchedSession, error: sErr } = await supabaseClient
-                    .from('table_sessions')
-                    .select('live_bill, discount_claimed, payment_status')
-                    .eq('table_id', compositeTargetKey)
-                    .maybeSingle();
+                const cloudData = await fetchTableCloudInvoiceData(activeTableId);
+                targetBill = cloudData.targetBill || [];
+                targetDisc = parseInt(cloudData.targetDisc) || 0;
+                paymentStatusToken = cloudData.paymentStatusToken || 'PENDING';
 
-                if (matchedSession) {
-                    targetBill = Array.isArray(matchedSession.live_bill) ? matchedSession.live_bill : [];
-                    targetDisc = parseInt(matchedSession.discount_claimed) || 0;
-                    paymentStatusToken = matchedSession.payment_status || 'UNPAID';
-                }
-
-                //  3. STRICT KITCHEN FALLBACK
-                if (targetBill.length === 0) {
-                    let kdsFormattedKey = activeTableId.includes('_') ? activeTableId.replace('_', '-') : activeTableId;
-
-                    const { data: kOrders } = await supabaseClient
-                        .from('active_orders')
-                        .select('id')
-                        .eq('hotel_id', hotelGlobalScopeID)
-                        .in('table_id', [activeTableId, kdsFormattedKey]);
-
-                    if (kOrders && kOrders.length > 0) {
-                        const orderIds = kOrders.map(o => o.id);
-                        const { data: items } = await supabaseClient
-                            .from('order_items')
-                            .select('dish_name, size, qty')
-                            .in('order_id', orderIds);
-
-                        if (items && items.length > 0) {
-                            items.forEach(item => {
-                                let calculatedPrice = 100;
-                                let sizeKey = item.size ? item.size.toLowerCase() : 'm';
-                                (menuCategories || []).forEach(cat => {
-                                    let matched = (cat.items || []).find(d => d.name.trim().toLowerCase() === item.dish_name.trim().toLowerCase());
-                                    if (matched) calculatedPrice = parseFloat(matched[sizeKey]) || parseFloat(matched.m) || 100;
-                                });
-
-                                let existing = targetBill.find(b => b.name === item.dish_name && b.size === item.size.toUpperCase());
-                                if (existing) {
-                                    existing.qty += item.qty;
-                                } else {
-                                    targetBill.push({ name: item.dish_name, size: item.size.toUpperCase(), price: calculatedPrice, qty: item.qty });
-                                }
-                            });
-                        }
-                    }
-                }
-
-                // In-memory runtime sync
                 localLiveRunningBill = targetBill;
-                maximumClaimedDisc = Math.max(maximumClaimedDisc || 0, targetDisc);
+                if (cloudData.sessionData) {
+                    maximumClaimedDisc = Math.max(targetDisc, 0);
+                } else if (targetBill.length === 0) {
+                    const urlDisc = parseInt(new URLSearchParams(window.location.search).get('discount')) || 0;
+                    maximumClaimedDisc = urlDisc;
+                }
                 window.maximumClaimedDisc = maximumClaimedDisc;
 
                 let badge = document.getElementById('liveCoinBadge');
@@ -5046,108 +5227,112 @@
         // ===================================================================
         // 🧾 CLOUD-FIRST DISH APPEND PIPELINE (STRICT FLOOR + TABLE ISOLATION)
         // ===================================================================
-        async function appendDishToBillInvoice(dishName, selectedSize, fixedUnitPrice, targetTableOverride, customQty) {
-            let activeTableId = (targetTableOverride || clientCurrentActiveTable || "T1").trim();
-            let parsedItemQty = parseInt(customQty) || 1;
-            const compositeTableKey = `${hotelGlobalScopeID}_${activeTableId}`;
+        function appendDishToBillInvoice(dishName, selectedSize, fixedUnitPrice, targetTableOverride, customQty) {
+            const runTask = async () => {
+                const normTarget = normalizeTableKeyParts(targetTableOverride || clientCurrentActiveTable || "T1");
+                let activeTableId = normTarget.key;
+                let parsedItemQty = parseInt(customQty) || 1;
+                let resolvedCompositeKey = `${hotelGlobalScopeID}_${activeTableId}`;
 
-            try {
-                // 1. Direct Supabase Cloud se table ka current data uthao
-                const { data: cloudSession, error: fetchErr } = await supabaseClient
-                    .from('table_sessions')
-                    .select('live_bill, discount_claimed, waiter_bell, payment_status')
-                    .eq('table_id', compositeTableKey)
-                    .maybeSingle();
+                try {
+                    const hotelSessions = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
+                    let cloudSession = hotelSessions ? findMatchingCloudSessionRow(hotelSessions, hotelGlobalScopeID, activeTableId) : null;
+                    if (!cloudSession && hotelSessions === null) {
+                        const { data: singleRow, error: fetchErr } = await supabaseClient
+                            .from('table_sessions')
+                            .select('table_id, live_bill, discount_claimed, waiter_bell, payment_status')
+                            .eq('table_id', resolvedCompositeKey)
+                            .maybeSingle();
+                        if (fetchErr) console.error("🚨 Cloud Fetch Error in appendDish:", fetchErr.message);
+                        cloudSession = singleRow;
+                    }
 
-                if (fetchErr) {
-                    console.error("🚨 Cloud Fetch Error in appendDish:", fetchErr.message);
+                    if (cloudSession && cloudSession.table_id) {
+                        resolvedCompositeKey = cloudSession.table_id;
+                    }
+
+                    let targetTableBill = cloudSession ? parseSafeBillArray(cloudSession.live_bill) : [];
+                    let existingCloudDiscount = (cloudSession && cloudSession.discount_claimed) ? parseInt(cloudSession.discount_claimed) : 0;
+                    let existingBellStatus = cloudSession ? (cloudSession.waiter_bell || false) : false;
+                    let existingPayStatus = cloudSession ? (cloudSession.payment_status || 'PENDING') : 'PENDING';
+
+                    let normDishName = String(dishName || '').trim().toLowerCase();
+                    let upperSize = String(selectedSize || 'M').toUpperCase();
+                    let matchingRecord = targetTableBill.find(row =>
+                        row && row.name &&
+                        row.name.trim().toLowerCase() === normDishName &&
+                        String(row.size || 'M').toUpperCase() === upperSize
+                    );
+
+                    if (matchingRecord) {
+                        matchingRecord.qty = (parseInt(matchingRecord.qty) || 0) + parsedItemQty;
+                    } else {
+                        targetTableBill.push({
+                            name: dishName,
+                            size: upperSize,
+                            price: fixedUnitPrice,
+                            qty: parsedItemQty
+                        });
+                    }
+
+                    let effectiveDiscount = Math.max(existingCloudDiscount, maximumClaimedDisc || 0);
+                    await syncLiveSessionToSupabase(
+                        activeTableId,
+                        targetTableBill,
+                        effectiveDiscount,
+                        existingBellStatus,
+                        existingPayStatus,
+                        resolvedCompositeKey
+                    );
+
+                    if (normTarget.normKey === normalizeTableKeyParts(clientCurrentActiveTable).normKey) {
+                        localLiveRunningBill = targetTableBill;
+                        maximumClaimedDisc = effectiveDiscount;
+                        window.maximumClaimedDisc = effectiveDiscount;
+                        let badge = document.getElementById('liveCoinBadge');
+                        if (badge) badge.innerText = maximumClaimedDisc + "%";
+                    }
+
+                    if (typeof floorData !== 'undefined' && Array.isArray(floorData)) {
+                        floorData.forEach(floor => {
+                            if (floor && Array.isArray(floor.tables)) {
+                                floor.tables.forEach(t => {
+                                    let currentCompoundKey = `${String(floor.floorName || '').trim()}_${String(t.id || '').trim()}`.toLowerCase();
+                                    let isExactMatch = normTarget.normFloor
+                                        ? (currentCompoundKey === normTarget.normKey)
+                                        : (String(t.id || '').trim().toLowerCase() === normTarget.normUnit && isUnitUniqueAcrossFloors(normTarget.normUnit));
+
+                                    if (isExactMatch) {
+                                        t.state = 1;
+                                        delete t.custom_color;
+                                    }
+                                });
+                            }
+                        });
+
+                        window.floorData = [...floorData];
+                        localStorage.setItem('restaurantFloors_' + hotelGlobalScopeID, JSON.stringify(floorData));
+                        localStorage.setItem('restaurantFloors', JSON.stringify(floorData));
+                    }
+
+                    if (typeof generateAdminTableGrid === "function") {
+                        generateAdminTableGrid();
+                    }
+
+                    if (document.getElementById('adminDashboard') && document.getElementById('adminDashboard').style.display === 'block') {
+                        auditSelectedTableBillInvoiceLive();
+                    }
+
+                    console.log(`✅ Cloud Append Success: [${dishName} x${parsedItemQty}] saved for ${resolvedCompositeKey}`);
+
+                } catch (err) {
+                    console.error("🚨 CRITICAL TRANSACTION SYNC CORRUPTION:", err);
+                    showOnScreenNotification("❌ Cloud transmission broken!", true);
                 }
+            };
 
-                let targetTableBill = (cloudSession && Array.isArray(cloudSession.live_bill)) ? cloudSession.live_bill : [];
-                let existingCloudDiscount = (cloudSession && cloudSession.discount_claimed) ? parseInt(cloudSession.discount_claimed) : 0;
-                let existingBellStatus = cloudSession ? (cloudSession.waiter_bell || false) : false;
-                let existingPayStatus = cloudSession ? (cloudSession.payment_status || 'PENDING') : 'PENDING';
-
-                // 2. Dish match karke quantity update ya naya item append karo
-                let matchingRecord = targetTableBill.find(row =>
-                    row.name.trim().toLowerCase() === dishName.trim().toLowerCase() &&
-                    row.size.toUpperCase() === selectedSize.toUpperCase()
-                );
-
-                if (matchingRecord) {
-                    matchingRecord.qty += parsedItemQty;
-                } else {
-                    targetTableBill.push({
-                        name: dishName,
-                        size: selectedSize.toUpperCase(),
-                        price: fixedUnitPrice,
-                        qty: parsedItemQty
-                    });
-                }
-
-                // 3. Supabase Cloud Sync
-                let effectiveDiscount = Math.max(existingCloudDiscount, maximumClaimedDisc || 0);
-                await syncLiveSessionToSupabase(
-                    activeTableId,
-                    targetTableBill,
-                    effectiveDiscount,
-                    existingBellStatus,
-                    existingPayStatus
-                );
-
-                // 4. In-Memory runtime variable sync
-                if (activeTableId === clientCurrentActiveTable) {
-                    localLiveRunningBill = targetTableBill;
-                    maximumClaimedDisc = effectiveDiscount;
-                    window.maximumClaimedDisc = effectiveDiscount;
-                    let badge = document.getElementById('liveCoinBadge');
-                    if (badge) badge.innerText = maximumClaimedDisc + "%";
-                }
-
-                // 5. ✅ FIXED: STRICT FLOOR-SPECIFIC TABLE ISOLATION (No Cross-Floor Green Leaks)
-                if (typeof floorData !== 'undefined' && Array.isArray(floorData)) {
-                    floorData.forEach(floor => {
-                        if (floor && Array.isArray(floor.tables)) {
-                            floor.tables.forEach(t => {
-                                let currentCompoundKey = `${floor.floorName.trim()}_${t.id.trim()}`.toLowerCase();
-                                let targetCleanKey = activeTableId.trim().toLowerCase();
-
-                                // Exact single table match: floor name aur table ID dono strictly match hone chahiye
-                                let isExactMatch = false;
-                                if (targetCleanKey.includes('_')) {
-                                    isExactMatch = (currentCompoundKey === targetCleanKey);
-                                } else {
-                                    // Agar bina floor prefix ke aaya ho, tabhi simple table id check karein
-                                    isExactMatch = (t.id.trim().toLowerCase() === targetCleanKey);
-                                }
-
-                                if (isExactMatch) {
-                                    t.state = 1; // 🟢 Sirf aur sirf target section waali table Green hogi
-                                    delete t.custom_color;
-                                }
-                            });
-                        }
-                    });
-
-                    window.floorData = [...floorData];
-                    localStorage.setItem('restaurantFloors_' + hotelGlobalScopeID, JSON.stringify(floorData));
-                    localStorage.setItem('restaurantFloors', JSON.stringify(floorData));
-                }
-
-                if (typeof generateAdminTableGrid === "function") {
-                    generateAdminTableGrid();
-                }
-
-                if (document.getElementById('adminDashboard') && document.getElementById('adminDashboard').style.display === 'block') {
-                    auditSelectedTableBillInvoiceLive();
-                }
-
-                console.log(`✅ Cloud Append Success: [${dishName} x${parsedItemQty}] saved for ${compositeTableKey}`);
-
-            } catch (err) {
-                console.error("🚨 CRITICAL TRANSACTION SYNC CORRUPTION:", err);
-                showOnScreenNotification("❌ Cloud transmission broken!", true);
-            }
+            window.__billAppendQueue = (window.__billAppendQueue || Promise.resolve()).then(runTask, runTask);
+            return window.__billAppendQueue;
         }
         // ===================================================================
         // 🗑️ UPGRADED: ITEM REMOVAL ENGINE (WITH KDS SYNC & AUTO-RECALCULATE)
@@ -5249,30 +5434,20 @@
             let activeTableId = (window.clientCurrentActiveTable || "T1").trim();
 
             try {
-                // 1. Supabase Cloud se saari sessions fetch karke case-insensitive match karein
-                const { data: allSessions } = await supabaseClient
-                    .from('table_sessions')
-                    .select('*');
+                const normParts = normalizeTableKeyParts(activeTableId);
+                const hotelSessions = await fetchCloudSessionsForHotel(hotelId);
 
-                let targetCompositeKey = `${hotelId}_${activeTableId}`;
+                let targetCompositeKey = `${hotelId}_${normParts.key}`;
                 let existingBill = Array.isArray(localLiveRunningBill) ? localLiveRunningBill : [];
                 let existingBell = false;
                 let existingPayStatus = 'PENDING';
 
-                if (allSessions && allSessions.length > 0) {
-                    let activeTargetClean = activeTableId.toLowerCase();
-                    let cleanTblOnly = activeTargetClean.includes('_') ? activeTargetClean.split('_')[1] : activeTargetClean;
-
-                    let matchedSession = allSessions.find(s => {
-                        let sid = (s.table_id || '').trim().toLowerCase();
-                        return sid === `${hotelId}_${activeTargetClean}`.toLowerCase() ||
-                            sid.endsWith(`_${activeTargetClean}`) ||
-                            sid.endsWith(`_${cleanTblOnly}`);
-                    });
+                if (hotelSessions && hotelSessions.length > 0) {
+                    let matchedSession = findMatchingCloudSessionRow(hotelSessions, hotelId, normParts.key);
 
                     if (matchedSession) {
-                        targetCompositeKey = matchedSession.table_id; // Database ki exact key use karein
-                        existingBill = Array.isArray(matchedSession.live_bill) ? matchedSession.live_bill : existingBill;
+                        targetCompositeKey = matchedSession.table_id;
+                        existingBill = parseSafeBillArray(matchedSession.live_bill);
                         existingBell = matchedSession.waiter_bell || false;
                         existingPayStatus = matchedSession.payment_status || 'PENDING';
                     }
@@ -5357,23 +5532,36 @@
 
                     floor.tables.forEach(t => {
                         if (!t) return;
-                        let compoundValue = `${floor.floorName}_${t.id}`;
-                        let isRoom = isRoomUnit(t.id, floor);
+                        let cleanFloorName = String(floor.floorName || '').trim();
+                        let cleanUnitId = String(t.id || '').trim();
+                        let compoundValue = `${cleanFloorName}_${cleanUnitId}`;
+                        let isRoom = isRoomUnit(cleanUnitId, floor);
                         let displayPrefix = isRoom ? 'Room' : 'Table';
-                        let displayLabel = `${floor.floorName} - ${displayPrefix} ${t.id}`;
+                        let displayLabel = `${cleanFloorName} - ${displayPrefix} ${cleanUnitId}`;
                         let markupOption = `<option value="${compoundValue}">${displayLabel}</option>`;
                         tableSelector.innerHTML += markupOption; adminViewerSelector.innerHTML += markupOption;
                     });
                 });
 
-                if (savedWaiterTableSelection && Array.from(tableSelector.options).some(o => o.value === savedWaiterTableSelection)) {
-                    tableSelector.value = savedWaiterTableSelection;
+                const matchOptionValue = (selectEl, rawSaved) => {
+                    if (!rawSaved) return null;
+                    const normSaved = normalizeTableKeyParts(rawSaved).normKey;
+                    const opt = Array.from(selectEl.options).find(o =>
+                        o.value === rawSaved || normalizeTableKeyParts(o.value).normKey === normSaved
+                    );
+                    return opt ? opt.value : null;
+                };
+
+                const matchedWaiterVal = matchOptionValue(tableSelector, savedWaiterTableSelection);
+                if (matchedWaiterVal) {
+                    tableSelector.value = matchedWaiterVal;
                 } else if (tableSelector.options.length > 0) {
                     tableSelector.selectedIndex = 0;
                 }
 
-                if (savedAdminTableSelection && Array.from(adminViewerSelector.options).some(o => o.value === savedAdminTableSelection)) {
-                    adminViewerSelector.value = savedAdminTableSelection;
+                const matchedAdminVal = matchOptionValue(adminViewerSelector, savedAdminTableSelection);
+                if (matchedAdminVal) {
+                    adminViewerSelector.value = matchedAdminVal;
                 } else if (adminViewerSelector.options.length > 0) {
                     adminViewerSelector.selectedIndex = 0;
                 }
@@ -5926,7 +6114,7 @@
                             <input type="number" id="${qtyInputId}" value="1" min="1" max="20" readonly style="width: 45px; text-align: center; font-weight: bold; border: none; background: transparent; margin: 0; padding: 0; font-size: 16px; color: var(--dark-charcoal);">
                             <button onclick="modifyInputQtyCounter('${qtyInputId}', 1)" style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #ccc; background: white; font-weight: bold; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; user-select: none;">+</button>
                         </div>
-                        <button class="order-btn" onclick="executeCustomerOrderCommitLink('${domUniqueId}', '${item.name || 'Dish'}', '${qtyInputId}')" style="margin-top: 4px;">🛒 Order now</button>
+                        <button class="order-btn" onclick="executeCustomerOrderCommitLink('${domUniqueId}', '${String(item.name || 'Dish').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;')}', '${qtyInputId}')" style="margin-top: 4px;">🛒 Order now</button>
                     </div>
                 </div>`;
                 } catch (itemRenderError) {
@@ -6036,76 +6224,101 @@
         // 📡 CUSTOMER REALTIME TRACKER (PURE SUPABASE SYNC, NO LOCALSTORAGE)
         // ===================================================================
         async function initializeCustomerRealtimeTracker() {
-            // 🛡️ SAFE WEBSOCKET TEARDOWN
-            if (window.customerSessionsChannel) {
-                await supabaseClient.removeChannel(window.customerSessionsChannel);
-                window.customerSessionsChannel = null;
-            }
-            if (window.customerConfigChannel) {
-                await supabaseClient.removeChannel(window.customerConfigChannel);
-                window.customerConfigChannel = null;
-            }
+            if (window.__customerRealtimeInitInProgress) return;
+            window.__customerRealtimeInitInProgress = true;
 
-            let activeTableId = (window.clientCurrentActiveTable || clientCurrentActiveTable || "T1").trim();
-            const compositeTableKey = `${hotelGlobalScopeID}_${activeTableId}`;
-            console.log("📡 Customer WebSocket: Listening live on Cloud Session:", compositeTableKey);
+            try {
+                if (window.customerSessionsChannel) {
+                    const ch = window.customerSessionsChannel;
+                    window.customerSessionsChannel = null;
+                    try { await supabaseClient.removeChannel(ch); } catch (e) {}
+                }
+                if (window.customerConfigChannel) {
+                    const ch = window.customerConfigChannel;
+                    window.customerConfigChannel = null;
+                    try { await supabaseClient.removeChannel(ch); } catch (e) {}
+                }
 
-            // 1. Table Session Stream (Bill & Discount changes)
-            window.customerSessionsChannel = supabaseClient
-                .channel('customer-session-stream-node')
-                .on('postgres_changes', {
-                    event: '*',
-                    schema: 'public',
-                    table: 'table_sessions',
-                    filter: `table_id=eq.${compositeTableKey}`
-                }, (payload) => {
-                    if (payload.new) {
-                        // 🔥 ZERO LOCALSTORAGE: Seedha memory aur UI update
-                        localLiveRunningBill = Array.isArray(payload.new.live_bill) ? payload.new.live_bill : [];
-                        maximumClaimedDisc = parseInt(payload.new.discount_claimed) || 0;
+                const normActive = normalizeTableKeyParts(window.clientCurrentActiveTable || clientCurrentActiveTable || "T1");
+                const compositeTableKey = `${hotelGlobalScopeID}_${normActive.key}`;
+                const uniqueSuffix = Date.now().toString(36);
+                console.log("📡 Customer WebSocket: Listening live on Cloud Session:", compositeTableKey);
+
+                window.customerSessionsChannel = supabaseClient
+                    .channel('customer-session-stream-node-' + uniqueSuffix)
+                    .on('postgres_changes', {
+                        event: '*',
+                        schema: 'public',
+                        table: 'table_sessions'
+                    }, (payload) => {
+                        const row = (payload && (payload.new && Object.keys(payload.new).length > 0 ? payload.new : payload.old)) || null;
+                        if (!row || !row.table_id) return;
+                        if (findMatchingCloudSessionRowsAll([row], hotelGlobalScopeID, normActive.key).length === 0) return;
+
+                        if (payload.eventType === 'DELETE') {
+                            localLiveRunningBill = [];
+                            maximumClaimedDisc = 0;
+                        } else if (payload.new) {
+                            localLiveRunningBill = parseSafeBillArray(payload.new.live_bill);
+                            maximumClaimedDisc = parseInt(payload.new.discount_claimed) || 0;
+                        }
+                        window.maximumClaimedDisc = maximumClaimedDisc;
 
                         let badge = document.getElementById('liveCoinBadge');
                         if (badge) badge.innerText = maximumClaimedDisc + "%";
 
-                        if (document.getElementById('invoiceBillModal') && document.getElementById('invoiceBillModal').style.display === 'flex') {
-                            renderLiveCalculatedBill();
+                        const billModal = document.getElementById('invoiceBillModal');
+                        if (billModal && billModal.style.display === 'flex') {
+                            renderLiveCalculatedBill(true);
                         }
                         updateFrontEndClassificationLabels();
-                    }
-                })
-                .subscribe();
+                    })
+                    .subscribe();
 
-            // 2. Hotel Config Stream (Taxes/GST updates from Admin)
-            window.customerConfigChannel = supabaseClient
-                .channel('customer-config-stream-node')
-                .on('postgres_changes', {
-                    event: 'UPDATE',
-                    schema: 'public',
-                    table: 'hotel_config',
-                    filter: `id=eq.${hotelGlobalScopeID}`
-                }, (payload) => {
-                    if (payload.new && payload.new.tax_data) {
-                        taxConfig = typeof payload.new.tax_data === 'string' ? JSON.parse(payload.new.tax_data) : payload.new.tax_data;
-                        localStorage.setItem('restaurantTaxSettings', JSON.stringify(taxConfig));
+                window.customerConfigChannel = supabaseClient
+                    .channel('customer-config-stream-node-' + uniqueSuffix)
+                    .on('postgres_changes', {
+                        event: 'UPDATE',
+                        schema: 'public',
+                        table: 'hotel_config',
+                        filter: `id=eq.${hotelGlobalScopeID}`
+                    }, (payload) => {
+                        if (payload.new && payload.new.tax_data) {
+                            taxConfig = typeof payload.new.tax_data === 'string' ? JSON.parse(payload.new.tax_data) : payload.new.tax_data;
+                            localStorage.setItem('restaurantTaxSettings', JSON.stringify(taxConfig));
 
-                        if (document.getElementById('invoiceBillModal') && document.getElementById('invoiceBillModal').style.display === 'flex') {
-                            renderLiveCalculatedBill();
+                            const billModal = document.getElementById('invoiceBillModal');
+                            if (billModal && billModal.style.display === 'flex') {
+                                renderLiveCalculatedBill(true);
+                            }
                         }
-                    }
-                    if (payload.new && payload.new.rules_data) {
-                        rules = typeof payload.new.rules_data === 'string' ? JSON.parse(payload.new.rules_data) : payload.new.rules_data;
-                        localStorage.setItem('gameRulesConfig', JSON.stringify(rules));
-                    }
-                    if (payload.new && payload.new.menu_data) {
-                        let mData = typeof payload.new.menu_data === 'string' ? JSON.parse(payload.new.menu_data) : payload.new.menu_data;
-                        if (Array.isArray(mData)) {
-                            menuCategories = mData;
-                            localStorage.setItem('restaurantMenuCat_' + hotelGlobalScopeID, JSON.stringify(menuCategories));
-                            if (typeof renderCustomerMenu === 'function') renderCustomerMenu();
+                        if (payload.new && payload.new.rules_data) {
+                            rules = typeof payload.new.rules_data === 'string' ? JSON.parse(payload.new.rules_data) : payload.new.rules_data;
+                            localStorage.setItem('gameRulesConfig', JSON.stringify(rules));
                         }
+                        if (payload.new && payload.new.menu_data) {
+                            let mData = typeof payload.new.menu_data === 'string' ? JSON.parse(payload.new.menu_data) : payload.new.menu_data;
+                            if (Array.isArray(mData)) {
+                                menuCategories = mData;
+                                localStorage.setItem('restaurantMenuCat_' + hotelGlobalScopeID, JSON.stringify(menuCategories));
+                                if (typeof renderCustomerMenu === 'function') renderCustomerMenu();
+                            }
+                        }
+                    })
+                    .subscribe();
+
+                if (window.customerBillModalRefreshTimer) {
+                    clearInterval(window.customerBillModalRefreshTimer);
+                }
+                window.customerBillModalRefreshTimer = setInterval(() => {
+                    const billModal = document.getElementById('invoiceBillModal');
+                    if (billModal && billModal.style.display === 'flex' && !document.hidden) {
+                        renderLiveCalculatedBill(true);
                     }
-                })
-                .subscribe();
+                }, 5000);
+            } finally {
+                window.__customerRealtimeInitInProgress = false;
+            }
         }
 
 
@@ -6186,7 +6399,7 @@
                 window.hotelGlobalScopeID = hotelGlobalScopeID;
             }
 
-            // 🕒 3. AUTH / ADMIN ROLE CHECK
+            // 3. AUTH / ADMIN ROLE CHECK
             try {
                 const { data: { session } } = await supabaseClient.auth.getSession();
                 const currentSession = session || (await supabaseClient.auth.getSession()).data?.session;
@@ -6195,6 +6408,7 @@
                     let ownerEmail = currentSession.user.email;
                     hotelGlobalScopeID = ownerEmail;
                     localStorage.setItem('restaurantHotelClassificationID', hotelGlobalScopeID);
+                    window.hotelGlobalScopeID = hotelGlobalScopeID;
                     initializeAdminRealtimeBillingTracker();
 
                     const isPlanValid = await verifySubscriptionGatekeeper(ownerEmail);
@@ -6208,14 +6422,16 @@
                 } else if (!urlHotel) {
                     hotelGlobalScopeID = "Default_HQ_Arena";
                     localStorage.setItem('restaurantHotelClassificationID', "Default_HQ_Arena");
+                    window.hotelGlobalScopeID = hotelGlobalScopeID;
                     document.getElementById('adminDashboard').style.display = 'none';
                     document.getElementById('customerView').style.display = 'block';
+                    initializeCustomerRealtimeTracker();
                 }
             } catch (sessionErr) {
                 console.log("No session pipeline active:", sessionErr);
             }
 
-            // 🕒 4. CLOUD CONFIG FETCH (Menu, Brand Name, Taxes, Floors)
+            // 4. CLOUD CONFIG FETCH (Menu, Brand Name, Taxes, Floors)
             try {
                 const { data, error } = await supabaseClient
                     .from('hotel_config')
@@ -6225,7 +6441,6 @@
 
                 const activeConfigRow = data?.[0];
                 if (!error && activeConfigRow) {
-                    // Menu
                     let cloudMenu = activeConfigRow.menu_data;
                     if (typeof cloudMenu === 'string') {
                         try { cloudMenu = JSON.parse(cloudMenu); } catch (e) { }
@@ -6235,7 +6450,6 @@
                         localStorage.setItem('restaurantMenuCat_' + hotelGlobalScopeID, JSON.stringify(menuCategories));
                     }
 
-                    // Floors & Tables
                     if (activeConfigRow.floors_data) {
                         let cloudFloors = activeConfigRow.floors_data;
                         if (typeof cloudFloors === 'string') {
@@ -6244,17 +6458,19 @@
                         if (Array.isArray(cloudFloors) && cloudFloors.length > 0) {
                             floorData = cloudFloors.map(f => ({
                                 ...f,
-                                sectionType: getFloorSectionType(f)
+                                floorName: String(f.floorName || '').trim(),
+                                sectionType: getFloorSectionType(f),
+                                tables: Array.isArray(f.tables)
+                                    ? f.tables.map(tbl => tbl ? ({ ...tbl, id: String(tbl.id || '').trim() }) : tbl)
+                                    : []
                             }));
                         }
                     }
 
-                    // Brand Name
                     if (activeConfigRow.hotel_name) {
                         localStorage.setItem('restroflow_actual_brand_name_' + hotelGlobalScopeID, activeConfigRow.hotel_name);
                     }
 
-                    // Tax & Rules
                     if (activeConfigRow.tax_data) {
                         taxConfig = typeof activeConfigRow.tax_data === 'string' ? JSON.parse(activeConfigRow.tax_data) : activeConfigRow.tax_data;
                         localStorage.setItem('restaurantTaxSettings', JSON.stringify(taxConfig));
@@ -6268,39 +6484,32 @@
                 console.error("Config fetch error:", err);
             }
 
-            // 🕒 5. 🔥 PURE CLOUD STATE SYNC FOR ALL TABLES & CUSTOMER BILL RESTORATION
+            // 5. PURE CLOUD STATE SYNC FOR ALL TABLES & CUSTOMER BILL RESTORATION
             try {
-                const { data: globalCloudSessions, error: sessionFetchErr } = await supabaseClient
-                    .from('table_sessions')
-                    .select('*');
+                const globalCloudSessions = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
 
-                const { data: globalActiveOrders } = await supabaseClient
+                const { data: rawActiveOrders } = await supabaseClient
                     .from('active_orders')
-                    .select('table_id, status')
-                    .eq('hotel_id', hotelGlobalScopeID)
-                    .neq('status', 'COMPLETED');
+                    .select('hotel_id, table_id, status')
+                    .neq('status', 'COMPLETED')
+                    .neq('status', 'CANCELLED');
 
-                if (!sessionFetchErr && globalCloudSessions && Array.isArray(globalCloudSessions)) {
+                const normScope = String(hotelGlobalScopeID || '').trim().toLowerCase();
+                const globalActiveOrders = Array.isArray(rawActiveOrders)
+                    ? rawActiveOrders.filter(o => String(o.hotel_id || '').trim().toLowerCase() === normScope)
+                    : [];
+
+                if (Array.isArray(globalCloudSessions)) {
                     floorData.forEach(floor => {
                         if (floor && floor.tables) {
                             floor.tables.forEach(t => {
-                                let fNameClean = floor.floorName.trim();
-                                let tIdClean = t.id.trim();
+                                let fNameClean = String(floor.floorName || '').trim();
+                                let tIdClean = String(t.id || '').trim();
                                 let compoundKey = `${fNameClean}_${tIdClean}`;
-                                let dashKey = `${fNameClean}-${tIdClean}`;
 
-                                // Match exact session row with Floor + Table
-                                let targetCloudRow = globalCloudSessions.find(s => {
-                                    let sId = (s.table_id || '').trim();
-                                    return sId === `${hotelGlobalScopeID}_${compoundKey}` ||
-                                        sId.toLowerCase() === `${hotelGlobalScopeID}_${compoundKey}`.toLowerCase();
-                                });
-
-                                // Check active kitchen orders
-                                let hasKitchenOrders = globalActiveOrders && globalActiveOrders.some(k =>
-                                    k.table_id === compoundKey ||
-                                    k.table_id === dashKey ||
-                                    k.table_id === `${hotelGlobalScopeID}_${compoundKey}`
+                                let targetCloudRow = findMatchingCloudSessionRow(globalCloudSessions, hotelGlobalScopeID, compoundKey);
+                                let hasKitchenOrders = globalActiveOrders.some(k =>
+                                    isMatchingActiveOrderTable(k.table_id, hotelGlobalScopeID, compoundKey)
                                 );
 
                                 if (targetCloudRow) {
@@ -6310,31 +6519,28 @@
                                         localStorage.setItem('payment_status_map_' + hotelGlobalScopeID + '_' + compoundKey, 'SUCCESS_PAID');
                                     } else {
                                         localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + compoundKey);
-
-                                        let serverBillPayload = targetCloudRow.live_bill || [];
-                                        // 🟢 Active order = Green (1), Empty = Orange (0)
+                                        let serverBillPayload = parseSafeBillArray(targetCloudRow.live_bill);
                                         t.state = (serverBillPayload.length > 0 || hasKitchenOrders) ? 1 : 0;
                                     }
-
-                                    // 🔥 RESTORE BILL DIRECTLY FROM SUPABASE FOR THIS CUSTOMER (NO LOCALSTORAGE)
-                                    let activeClean = clientCurrentActiveTable.trim().toLowerCase();
-                                    if (activeClean === compoundKey.toLowerCase() || activeClean === tIdClean.toLowerCase()) {
-                                        localLiveRunningBill = Array.isArray(targetCloudRow.live_bill) ? targetCloudRow.live_bill : [];
-                                        maximumClaimedDisc = Math.max(maximumClaimedDisc || 0, parseInt(targetCloudRow.discount_claimed) || 0);
-                                        window.maximumClaimedDisc = maximumClaimedDisc;
-
-                                        let badge = document.getElementById('liveCoinBadge');
-                                        if (badge) badge.innerText = maximumClaimedDisc + "%";
-                                    }
                                 } else if (hasKitchenOrders) {
-                                    t.state = 1; // 🟢 Kitchen order present = Green
+                                    t.state = 1;
                                 } else {
-                                    t.state = 0; // 🍊 Empty = Orange
+                                    t.state = 0;
                                     t.waiterBell = false;
                                 }
                             });
                         }
                     });
+
+                    const customerCloudRow = findMatchingCloudSessionRow(globalCloudSessions, hotelGlobalScopeID, clientCurrentActiveTable);
+                    if (customerCloudRow) {
+                        localLiveRunningBill = parseSafeBillArray(customerCloudRow.live_bill);
+                        maximumClaimedDisc = Math.max(maximumClaimedDisc || 0, parseInt(customerCloudRow.discount_claimed) || 0);
+                        window.maximumClaimedDisc = maximumClaimedDisc;
+
+                        let badge = document.getElementById('liveCoinBadge');
+                        if (badge) badge.innerText = maximumClaimedDisc + "%";
+                    }
 
                     window.floorData = [...floorData];
                     localStorage.setItem('restaurantFloors', JSON.stringify(floorData));
@@ -6391,13 +6597,13 @@
         function resolveTableAlertAndCycleState(floorIdx, tableIdx) {
             let floor = floorData[floorIdx];
             let tbl = floor.tables[tableIdx];
-            let compoundKey = `${floor.floorName.trim()}_${tbl.id.trim()}`;
+            let compoundKey = `${String(floor.floorName || '').trim()}_${String(tbl.id || '').trim()}`;
 
-            // 1. Waiter Calling Bell Dismiss
+            // 1. Waiter Calling Bell Dismiss (preserves live_bill, discount_claimed, payment_status)
             if (tbl.waiterBell) {
                 tbl.waiterBell = false;
-                showOnScreenNotification(`🔔 Waiter notification cleared for ${floor.floorName} Table ${tbl.id}`);
-                syncLiveSessionToSupabase(compoundKey, [], 0, false, 'PENDING');
+                showOnScreenNotification(`🔔 Waiter notification cleared for ${String(floor.floorName || '').trim()} Table ${tbl.id}`);
+                syncWaiterBellToSupabase(compoundKey, false);
             } else {
                 // 2. Cycle States: 0 (Empty) -> 1 (Full) -> 2 (Booked) -> 3 (Cleaning) -> 0 (Empty)
                 tbl.state = ((tbl.state || 0) + 1) % 4;
@@ -6677,7 +6883,7 @@
                 let floorHTML = `
         <div class="floor-block" style="${isRoomMode ? 'border-left: 4px solid #8e44ad;' : ''}">
             <div class="floor-header">
-                <input type="text" value="${floor.floorName}" oninput="floorData[${fIdx}].floorName=this.value; saveAdminConfig(); populateWaiterPanelDropdownList();">
+                <input type="text" value="${floor.floorName}" oninput="floorData[${fIdx}].floorName=this.value; saveAdminConfig(); populateWaiterPanelDropdownList();" onblur="floorData[${fIdx}].floorName=(this.value||'').trim(); this.value=floorData[${fIdx}].floorName; saveAdminConfig(); populateWaiterPanelDropdownList();">
                 <button onclick="removeFloor(${fIdx})" style="background:var(--danger-red); color:white; border:none; padding:8px 12px; border-radius:6px; cursor:pointer; font-size:11px; font-weight:bold;">Delete Floor</button>
             </div>
             <div class="table-grid-container">`;
@@ -6868,10 +7074,12 @@
                 const floorsDataForCloud = Array.isArray(floorData)
                     ? floorData.map(floor => ({
                         ...floor,
+                        floorName: String(floor.floorName || '').trim(),
                         sectionType: getFloorSectionType(floor),
                         tables: Array.isArray(floor.tables)
                             ? floor.tables.map(tbl => ({
                                 ...tbl,
+                                id: String(tbl.id || '').trim(),
                                 state: 0,        // Always reset to Empty before cloud save
                                 waiterBell: false // Always reset bell before cloud save
                             }))
@@ -7009,6 +7217,19 @@
                 }
 
                 await supabaseClient.auth.signOut();
+
+                if (window.adminBillingLiveRefreshTimer) {
+                    clearInterval(window.adminBillingLiveRefreshTimer);
+                    window.adminBillingLiveRefreshTimer = null;
+                }
+                if (window.billingOrdersChannel) {
+                    try { await supabaseClient.removeChannel(window.billingOrdersChannel); } catch (e) {}
+                    window.billingOrdersChannel = null;
+                }
+                if (window.billingSessionsChannel) {
+                    try { await supabaseClient.removeChannel(window.billingSessionsChannel); } catch (e) {}
+                    window.billingSessionsChannel = null;
+                }
 
                 document.getElementById('adminDashboard').style.display = 'none';
                 document.getElementById('customerView').style.display = 'block';
