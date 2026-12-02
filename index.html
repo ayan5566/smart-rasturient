@@ -7632,62 +7632,71 @@
             }
         }
         // ===================================================================
-        const safeItems = Array.isArray(cat.items) ? cat.items : [];
-        safeItems.forEach(dish => {
-            if (dish && dish.name) selector.innerHTML += `<option value="${escapeHtml(dish.name)}">${escapeHtml(dish.name)}</option>`;
-        });
-        ;
+        // 🛡️ RE-BUILT WAITER PANEL DROPDOWN (ANTI-CRASH DEEP GUARD)
+        // ===================================================================
+        function populateWaiterPanelDropdownList() {
+            let selector = document.getElementById('waiterItemSelect'); if (!selector) return; selector.innerHTML = '';
 
-        let tableSelector = document.getElementById('waiterTableSelect'); let adminViewerSelector = document.getElementById('adminBillingViewerTableSelect');
-        if (tableSelector && adminViewerSelector) {
-            let savedWaiterTableSelection = tableSelector.value;
-            let savedAdminTableSelection = adminViewerSelector.value;
-
-            tableSelector.innerHTML = ''; adminViewerSelector.innerHTML = '';
-            const safeFloors = Array.isArray(floorData) ? floorData : [];
-            safeFloors.forEach(floor => {
-                if (!floor || !Array.isArray(floor.tables)) return;
-                let floorSec = getFloorSectionType(floor);
-                // Complete View Isolation: filter strictly to activeAdminServiceSection
-                if (floorSec !== activeAdminServiceSection) return;
-
-                floor.tables.forEach(t => {
-                    if (!t) return;
-                    let cleanFloorName = String(floor.floorName || '').trim();
-                    let cleanUnitId = String(t.id || '').trim();
-                    let compoundValue = `${cleanFloorName}_${cleanUnitId}`;
-                    let isRoom = isRoomUnit(cleanUnitId, floor);
-                    let displayPrefix = isRoom ? 'Room' : 'Table';
-                    let displayLabel = `${cleanFloorName} - ${displayPrefix} ${cleanUnitId}`;
-                    let markupOption = `<option value="${escapeHtml(compoundValue)}">${escapeHtml(displayLabel)}</option>`;
-                    tableSelector.innerHTML += markupOption; adminViewerSelector.innerHTML += markupOption;
+            const safeCategories = Array.isArray(menuCategories) ? menuCategories : [];
+            safeCategories.forEach(cat => {
+                if (!cat) return;
+                const safeItems = Array.isArray(cat.items) ? cat.items : [];
+                safeItems.forEach(dish => {
+                    if (dish && dish.name) selector.innerHTML += `<option value="${escapeHtml(dish.name)}">${escapeHtml(dish.name)}</option>`;
                 });
             });
 
-            const matchOptionValue = (selectEl, rawSaved) => {
-                if (!rawSaved) return null;
-                const normSaved = normalizeTableKeyParts(rawSaved).normKey;
-                const opt = Array.from(selectEl.options).find(o =>
-                    o.value === rawSaved || normalizeTableKeyParts(o.value).normKey === normSaved
-                );
-                return opt ? opt.value : null;
-            };
+            let tableSelector = document.getElementById('waiterTableSelect'); let adminViewerSelector = document.getElementById('adminBillingViewerTableSelect');
+            if (tableSelector && adminViewerSelector) {
+                let savedWaiterTableSelection = tableSelector.value;
+                let savedAdminTableSelection = adminViewerSelector.value;
 
-            const matchedWaiterVal = matchOptionValue(tableSelector, savedWaiterTableSelection);
-            if (matchedWaiterVal) {
-                tableSelector.value = matchedWaiterVal;
-            } else if (tableSelector.options.length > 0) {
-                tableSelector.selectedIndex = 0;
-            }
+                tableSelector.innerHTML = ''; adminViewerSelector.innerHTML = '';
+                const safeFloors = Array.isArray(floorData) ? floorData : [];
+                safeFloors.forEach(floor => {
+                    if (!floor || !Array.isArray(floor.tables)) return;
+                    let floorSec = getFloorSectionType(floor);
+                    // Complete View Isolation: filter strictly to activeAdminServiceSection
+                    if (floorSec !== activeAdminServiceSection) return;
 
-            const matchedAdminVal = matchOptionValue(adminViewerSelector, savedAdminTableSelection);
-            if (matchedAdminVal) {
-                adminViewerSelector.value = matchedAdminVal;
-            } else if (adminViewerSelector.options.length > 0) {
-                adminViewerSelector.selectedIndex = 0;
+                    floor.tables.forEach(t => {
+                        if (!t) return;
+                        let cleanFloorName = String(floor.floorName || '').trim();
+                        let cleanUnitId = String(t.id || '').trim();
+                        let compoundValue = `${cleanFloorName}_${cleanUnitId}`;
+                        let isRoom = isRoomUnit(cleanUnitId, floor);
+                        let displayPrefix = isRoom ? 'Room' : 'Table';
+                        let displayLabel = `${cleanFloorName} - ${displayPrefix} ${cleanUnitId}`;
+                        let markupOption = `<option value="${escapeHtml(compoundValue)}">${escapeHtml(displayLabel)}</option>`;
+                        tableSelector.innerHTML += markupOption; adminViewerSelector.innerHTML += markupOption;
+                    });
+                });
+
+                const matchOptionValue = (selectEl, rawSaved) => {
+                    if (!rawSaved) return null;
+                    const normSaved = normalizeTableKeyParts(rawSaved).normKey;
+                    const opt = Array.from(selectEl.options).find(o =>
+                        o.value === rawSaved || normalizeTableKeyParts(o.value).normKey === normSaved
+                    );
+                    return opt ? opt.value : null;
+                };
+
+                const matchedWaiterVal = matchOptionValue(tableSelector, savedWaiterTableSelection);
+                if (matchedWaiterVal) {
+                    tableSelector.value = matchedWaiterVal;
+                } else if (tableSelector.options.length > 0) {
+                    tableSelector.selectedIndex = 0;
+                }
+
+                const matchedAdminVal = matchOptionValue(adminViewerSelector, savedAdminTableSelection);
+                if (matchedAdminVal) {
+                    adminViewerSelector.value = matchedAdminVal;
+                } else if (adminViewerSelector.options.length > 0) {
+                    adminViewerSelector.selectedIndex = 0;
+                }
             }
+            syncWaiterSizeDropdownOptions(); auditSelectedTableBillInvoiceLive();
         }
-        syncWaiterSizeDropdownOptions(); auditSelectedTableBillInvoiceLive();
 
 
         // ===================================================================
