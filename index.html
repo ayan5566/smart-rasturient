@@ -130,7 +130,7 @@
                             if (prop === 'catch') {
                                 return function () { return Promise.resolve({ data: null, error: { message: "Offline" } }); };
                             }
-                            if (typeof target[prop] === 'function') {
+                            if (typeof target[prop] === 'function' || (typeof target[prop] === 'object' && target[prop] !== null)) {
                                 return target[prop];
                             }
                             return function () {
@@ -155,6 +155,15 @@
                     };
                     dummy.removeChannel = function () { return Promise.resolve(); };
                     dummy.from = function () { return new Proxy(createOfflineChain(), handler); };
+                    dummy.rpc = function () { return new Proxy(createOfflineChain(), handler); };
+                    dummy.storage = {
+                        from: function () {
+                            return {
+                                upload: async function () { return { data: null, error: { message: "Offline: Network unavailable" } }; },
+                                getPublicUrl: function () { return { data: { publicUrl: "" } }; }
+                            };
+                        }
+                    };
                     return new Proxy(dummy, handler);
                 }
 
@@ -1958,6 +1967,206 @@
         }
 
         /* ================================================================= */
+        /* 🛡️ LOCKED SECURITY MODEL UI (HOST / GUEST / ROOM PIN / APPROVALS) */
+        /* ================================================================= */
+        .rf-security-banner {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin: 10px auto 0 auto;
+            padding: 8px 14px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.2px;
+            border: 1px solid transparent;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        .rf-security-banner.host-active {
+            background: #eafaf1;
+            color: #1e8449;
+            border-color: #a9dfbf;
+        }
+
+        .rf-security-banner.guest-locked {
+            background: #f1f5f9;
+            color: #475569;
+            border-color: #cbd5e1;
+        }
+
+        .rf-security-banner.room-verified {
+            background: #f3e8ff;
+            color: #6b21a8;
+            border-color: #d8b4fe;
+        }
+
+        .rf-security-banner.room-vacant {
+            background: #fff7ed;
+            color: #c2410c;
+            border-color: #fed7aa;
+        }
+
+        .rf-security-banner.room-pin-needed {
+            background: #fefce8;
+            color: #a16207;
+            border-color: #fde047;
+        }
+
+        .rf-security-banner.waiting-approval {
+            background: #fffbeb;
+            color: #b45309;
+            border-color: #fcd34d;
+        }
+
+        .order-btn.order-btn-locked {
+            background: #cbd5e1 !important;
+            color: #475569 !important;
+            cursor: not-allowed !important;
+            box-shadow: none !important;
+            border: 1px solid #94a3b8 !important;
+            opacity: 0.92;
+        }
+
+        .order-btn.order-btn-waiting {
+            background: #f59e0b !important;
+            color: #ffffff !important;
+            cursor: pointer !important;
+        }
+
+        .order-btn.order-btn-pin {
+            background: linear-gradient(135deg, #7c3aed, #9333ea) !important;
+            color: #ffffff !important;
+        }
+
+        @keyframes rfWaitingPulse {
+
+            0%,
+            100% {
+                box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
+            }
+
+            50% {
+                box-shadow: 0 0 0 8px rgba(245, 158, 11, 0);
+            }
+        }
+
+        .table-unit.waiting-approval-pulse {
+            background: linear-gradient(135deg, #f59e0b, #d97706) !important;
+            animation: rfWaitingPulse 1.2s infinite !important;
+            border-color: #fef08a !important;
+        }
+
+        .table-unit.pin-locked-alert {
+            border: 2px solid #ef4444 !important;
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.6) !important;
+        }
+
+        .unit-card-action-btn {
+            margin-top: 5px;
+            background: rgba(15, 23, 42, 0.85);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            border-radius: 6px;
+            padding: 3px 7px;
+            font-size: 10px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-block;
+        }
+
+        .unit-card-action-btn:hover {
+            background: #0f172a;
+        }
+
+        .rf-approval-card {
+            background: linear-gradient(135deg, #fffbeb, #fef3c7);
+            border: 2px solid #f59e0b;
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 12px;
+            box-shadow: 0 6px 18px rgba(245, 158, 11, 0.22);
+            text-align: left;
+        }
+
+        .rf-pin-lock-alert-card {
+            background: #fef2f2;
+            border: 2px solid #ef4444;
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 12px;
+            color: #991b1b;
+            font-size: 12px;
+            text-align: left;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .rf-pin-keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            max-width: 240px;
+            margin: 12px auto;
+        }
+
+        .rf-pin-key-btn {
+            padding: 12px 0;
+            font-size: 18px;
+            font-weight: 800;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #1e293b;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .rf-pin-key-btn:active {
+            background: #e2e8f0;
+        }
+
+        .rf-invoice-cancel-btn {
+            background: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fca5a5;
+            border-radius: 6px;
+            padding: 3px 8px;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .rf-invoice-locked-pill {
+            background: #e0f2fe;
+            color: #0369a1;
+            border: 1px solid #bae6fd;
+            border-radius: 6px;
+            padding: 2px 7px;
+            font-size: 10px;
+            font-weight: 800;
+        }
+
+        .rf-call-reception-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: #7c3aed;
+            color: #ffffff;
+            text-decoration: none;
+            border-radius: 6px;
+            padding: 3px 8px;
+            font-size: 10px;
+            font-weight: 800;
+            border: none;
+            cursor: pointer;
+        }
     </style>
 </head>
 
@@ -2006,6 +2215,7 @@
             <button class="action-btn" id="payOnlineInvoiceMainBtn" onclick="openSmartMobilePaymentGatewayGateway()"
                 style="background:var(--neon-green); margin-bottom:8px; color:white; display:block;">💳 Pay Online from
                 Mobile (UPI)</button>
+            <div id="invoiceReceptionCallFooter" style="display:none; margin-bottom:8px;"></div>
             <button class="action-btn" onclick="document.getElementById('invoiceBillModal').style.display='none'"
                 style="background:#333; color:white;">Back to Hub</button>
         </div>
@@ -2167,6 +2377,7 @@
             <h3 id="displayTableName"
                 style="font-size: 16px; font-weight: bold; color: var(--tbl-orange); margin: 4px 0 0 0; padding: 0;">
                 Table T1</h3>
+            <div id="customerSecurityStatusBanner"></div>
         </div>
 
 
@@ -2219,7 +2430,8 @@
                 <button id="navRINGS" onclick="switchGameMode('RINGS')">
                     <div
                         style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #00f2fe, #a855f7); border-radius: 8px; box-shadow: 0 2px 6px rgba(0, 242, 254, 0.4);">
-                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#ffffff" stroke-width="2.2"
+                            stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="9" cy="12" r="6" stroke-dasharray="28 8"></circle>
                             <circle cx="15" cy="12" r="6" stroke-dasharray="28 8" stroke="#f1c40f"></circle>
                         </svg>
@@ -2242,8 +2454,8 @@
 
             <div onclick="launchSuperAdminSecretModulePrompt()"
                 style="background: var(--dark-charcoal); color: white; width: 55px; height: 55px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 24px; margin: 0 auto 15px auto; box-shadow: 0 8px 20px rgba(44,62,80,0.3); cursor: pointer;">
-                <div onclick="openFounderMasterModalDirectly()" style="cursor: pointer; opacity: 0.15; font-size: 10px;"
-                    title="Founder Secret Entry">⚡</div>
+                <div onclick="event.stopPropagation(); launchSuperAdminSecretModulePrompt();"
+                    style="cursor: pointer; opacity: 0.15; font-size: 10px;" title="Founder Secret Entry">⚡</div>
             </div>
 
             <h2 id="authPortalTitle"
@@ -2345,6 +2557,153 @@
             </div>
         </div>
     </div>
+
+    <!-- ✅ Confirm Order Modal -->
+    <div class="modal-overlay" id="confirmOrderModal" style="display:none;" onclick="closeConfirmOrderModal()">
+        <div class="modal-content" onclick="event.stopPropagation()"
+            style="max-width:380px; width:90%; text-align:center; padding: 24px; background: #ffffff; border-radius: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.18); box-sizing: border-box;">
+            <h3 style="color: #1e293b; margin: 0 0 6px 0;">🛒 Confirm Your Order</h3>
+            <p id="confirmOrderUnitLabel"
+                style="font-size: 12px; font-weight: 700; color: #64748b; margin: 0 0 14px 0;"></p>
+            <div
+                style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; margin-bottom: 16px; text-align: left;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <strong id="confirmOrderDishName" style="font-size: 16px; color: #0f172a;">Dish</strong>
+                    <span id="confirmOrderSizeBadge"
+                        style="background: #1e293b; color: #fff; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px;">M</span>
+                </div>
+                <div
+                    style="display:flex; justify-content:space-between; font-size: 13px; color: #475569; margin-bottom: 6px;">
+                    <span>Quantity:</span>
+                    <strong id="confirmOrderQtyText">x1</strong>
+                </div>
+                <div
+                    style="display:flex; justify-content:space-between; font-size: 15px; color: #16a34a; border-top: 1px dashed #cbd5e1; padding-top: 8px; margin-top: 6px;">
+                    <strong>Order Total:</strong>
+                    <strong id="confirmOrderTotalPrice">₹0</strong>
+                </div>
+            </div>
+            <button type="button" class="action-btn" id="confirmOrderSubmitBtn" onclick="confirmPendingOrderDispatch()"
+                style="background: var(--neon-green); color: #fff; margin-bottom: 8px; font-weight: 800;">
+                ✅ Confirm Order
+            </button>
+            <button type="button" class="action-btn" onclick="closeConfirmOrderModal()"
+                style="background: #64748b; color: #fff;">
+                Cancel
+            </button>
+        </div>
+    </div>
+
+    <!-- ⏳ Customer 90-Second Counter Approval Waiting Modal -->
+    <div class="modal-overlay" id="customerWaitingApprovalModal" style="display:none;">
+        <div class="modal-content" onclick="event.stopPropagation()"
+            style="max-width:380px; width:90%; text-align:center; padding: 26px 22px; background: #ffffff; border-radius: 22px; box-shadow: 0 24px 50px rgba(0,0,0,0.22); box-sizing: border-box;">
+            <div id="waitingModalIconBadge" style="font-size: 40px; margin-bottom: 8px;">⏳</div>
+            <h3 id="waitingModalTitle" style="color: #1e293b; margin: 0 0 8px 0;">Verifying Your Table</h3>
+            <p id="waitingModalMessage"
+                style="font-size: 14px; font-weight: 700; color: #b45309; margin: 0 0 12px 0; line-height: 1.45;">
+                Verifying your table with counter... 90s
+            </p>
+            <div id="waitingModalDishSummary"
+                style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 10px; font-size: 12px; font-weight: 700; color: #92400e; margin-bottom: 16px;">
+            </div>
+            <div id="waitingModalActiveActions">
+                <button type="button" class="action-btn" onclick="cancelCustomerPendingApprovalRequest()"
+                    style="background: #ef4444; color: #fff; font-weight: 700;">
+                    Cancel Request
+                </button>
+            </div>
+            <div id="waitingModalTimeoutActions" style="display:none; flex-direction:column; gap:8px;">
+                <button type="button" class="action-btn" onclick="retryTimedOutFirstOrder()"
+                    style="background: var(--neon-green); color: #fff; font-weight: 800;">
+                    🔄 Retry Verification
+                </button>
+                <button type="button" class="action-btn" onclick="callWaiterBellSignal()"
+                    style="background: #f59e0b; color: #fff; font-weight: 800;">
+                    🔔 Call Waiter
+                </button>
+                <button type="button" class="action-btn" onclick="closeCustomerWaitingModalOnly()"
+                    style="background: #475569; color: #fff;">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 🛏️ Room 4-Digit Verification Modal -->
+    <div class="modal-overlay" id="customerRoomPinModal" style="display:none;" onclick="closeCustomerRoomPinModal()">
+        <div class="modal-content" onclick="event.stopPropagation()"
+            style="max-width:360px; width:90%; text-align:center; padding: 24px 20px; background: #ffffff; border-radius: 22px; box-shadow: 0 24px 50px rgba(0,0,0,0.22); box-sizing: border-box;">
+            <h3 id="roomPinModalTitle" style="color: #5b21b6; margin: 0 0 6px 0;">🛏️ Room Verification</h3>
+            <p style="font-size: 12px; color: #475569; margin: 0 0 12px 0;">
+                Enter the last 4 digits of your registered phone number
+            </p>
+            <input type="password" id="customerRoomPinInput" inputmode="numeric" maxlength="4" pattern="[0-9]*"
+                placeholder="• • • •" autocomplete="one-time-code"
+                style="width: 180px; margin: 0 auto 8px auto; text-align: center; font-size: 26px; font-weight: 900; letter-spacing: 10px; padding: 10px; border: 2px solid #8b5cf6; border-radius: 12px; background: #faf5ff; color: #4c1d95;"
+                oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,4);"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();submitCustomerRoomPinVerification();}">
+            <div id="roomPinErrorFeedback"
+                style="min-height: 18px; font-size: 12px; font-weight: 700; color: #dc2626; margin-bottom: 6px;"></div>
+            <div class="rf-pin-keypad">
+                <button type="button" class="rf-pin-key-btn" onclick="appendRoomPinDigit('1')">1</button>
+                <button type="button" class="rf-pin-key-btn" onclick="appendRoomPinDigit('2')">2</button>
+                <button type="button" class="rf-pin-key-btn" onclick="appendRoomPinDigit('3')">3</button>
+                <button type="button" class="rf-pin-key-btn" onclick="appendRoomPinDigit('4')">4</button>
+                <button type="button" class="rf-pin-key-btn" onclick="appendRoomPinDigit('5')">5</button>
+                <button type="button" class="rf-pin-key-btn" onclick="appendRoomPinDigit('6')">6</button>
+                <button type="button" class="rf-pin-key-btn" onclick="appendRoomPinDigit('7')">7</button>
+                <button type="button" class="rf-pin-key-btn" onclick="appendRoomPinDigit('8')">8</button>
+                <button type="button" class="rf-pin-key-btn" onclick="appendRoomPinDigit('9')">9</button>
+                <button type="button" class="rf-pin-key-btn" onclick="clearRoomPinDigits()"
+                    style="font-size:13px;">Clear</button>
+                <button type="button" class="rf-pin-key-btn" onclick="appendRoomPinDigit('0')">0</button>
+                <button type="button" class="rf-pin-key-btn" onclick="backspaceRoomPinDigit()"
+                    style="font-size:15px;">⌫</button>
+            </div>
+            <button type="button" class="action-btn" id="roomPinSubmitBtn" onclick="submitCustomerRoomPinVerification()"
+                style="background: linear-gradient(135deg, #7c3aed, #9333ea); color: #fff; font-weight: 800; margin-bottom: 8px;">
+                🔓 Unlock Room Ordering
+            </button>
+            <button type="button" class="action-btn" onclick="closeCustomerRoomPinModal()"
+                style="background: #64748b; color: #fff;">
+                Cancel
+            </button>
+        </div>
+    </div>
+
+    <!-- 🔑 Admin Room Check-In / Update Check-In Digits Modal -->
+    <div class="modal-overlay" id="adminRoomCheckInModal" style="display:none;" onclick="closeAdminRoomCheckInModal()">
+        <div class="modal-content" onclick="event.stopPropagation()"
+            style="max-width:380px; width:90%; text-align:left; padding: 24px; background: #ffffff; border-radius: 20px; box-shadow: 0 24px 50px rgba(0,0,0,0.2); box-sizing: border-box;">
+            <h3 id="adminRoomCheckInTitle" style="color: #5b21b6; margin: 0 0 6px 0; text-align: center;">🔑 Room
+                Check-In</h3>
+            <p id="adminRoomCheckInSubtitle"
+                style="font-size: 12px; color: #64748b; margin: 0 0 14px 0; text-align: center;"></p>
+            <label style="font-size: 12px; font-weight: 700; color: #334155;">Guest Mobile Last 4 Digits
+                (Required):</label>
+            <input type="text" id="adminRoomCheckInPinInput" inputmode="numeric" maxlength="4" placeholder="e.g. 4829"
+                style="font-size: 20px; font-weight: 800; letter-spacing: 6px; text-align: center; border: 2px solid #8b5cf6;"
+                oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,4);">
+            <label style="font-size: 12px; font-weight: 700; color: #334155;">Guest Name (Optional):</label>
+            <input type="text" id="adminRoomCheckInGuestInput" placeholder="e.g. Rahul Sharma">
+            <label id="adminRoomResetHostOnPinRow"
+                style="display:none; align-items:center; gap:8px; font-size:12px; font-weight:700; color:#475569; margin: 6px 0 12px 0; cursor:pointer;">
+                <input type="checkbox" id="adminRoomResetHostOnPinCheckbox" style="width:auto; margin:0;">
+                Also reset current Room Host phone (requires re-entering PIN)
+            </label>
+            <div style="display:flex; gap:10px; margin-top: 8px;">
+                <button type="button" class="action-btn" id="adminRoomCheckInSaveBtn" onclick="saveAdminRoomCheckIn()"
+                    style="background: #8e44ad; color: #fff; flex: 1; font-weight: 800;">
+                    ✅ Save Check-In
+                </button>
+                <button type="button" class="action-btn" onclick="closeAdminRoomCheckInModal()"
+                    style="background: #475569; color: #fff; flex: 1;">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
     <div class="container" id="kitchenDashboard"
         style="display: none; max-width: 1000px; background: #15171e; color: #ffffff; border-radius: 16px; padding: 25px; box-sizing: border-box; margin: 20px auto;">
         <div
@@ -2428,6 +2787,10 @@
             </button>
         </div>
 
+        <!-- 🔔 ADMIN PENDING APPROVAL QUEUE & ROOM SECURITY ALERTS -->
+        <div id="adminPendingApprovalsContainer" style="margin-bottom: 12px;"></div>
+        <div id="adminRoomPinLockAlertsContainer" style="margin-bottom: 12px;"></div>
+
         <h3 id="adminStatusSectionTitle">📊 Table Current Status Section</h3>
         <div class="table-legend-bar" id="adminGridLegendBar">
             <span class="legend-dot" style="background:var(--tbl-orange)" id="legendEmpty">Orange: Empty</span>
@@ -2463,6 +2826,9 @@
                 <span>Net Payable (With Taxes & Discount):</span>
                 <span id="adminLiveBillGrandTotalOutput" style="color:#27ae60;">₹0</span>
 
+            </div>
+            <div id="adminSelectedUnitSecurityControls"
+                style="margin: 10px 0; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 12px; display: none;">
             </div>
             <button class="order-btn" onclick="executeLiveBillingThermalPrint()"
                 style="background:var(--neon-green); color:white; font-size:12px; padding:8px; margin-top:8px; display: block; width: 100%; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">
@@ -2522,6 +2888,33 @@
                 oninput="saveAdminConfig()">
         </div>
 
+        <h3>🛡️ Order Security &amp; Room Settings</h3>
+        <div
+            style="background:white; padding:14px; border-radius:12px; border:1px solid #cbd5e1; font-size:13px; margin-bottom:15px; text-align:left;">
+            <label
+                style="display:flex; align-items:center; gap:8px; font-weight:700; color:#1e293b; cursor:pointer; margin-bottom:10px;">
+                <input type="checkbox" id="cfgRequireFirstOrderApproval" onchange="saveAdminConfig()"
+                    style="width:auto; margin:0;">
+                Require Admin Approval for 1st Table Order (Anti-Fake Guard)
+            </label>
+            <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+                <label style="font-weight:600; color:#475569; flex:1; min-width:170px;">
+                    Approval Timeout (60–120 sec):
+                    <input type="number" id="cfgApprovalTimeoutSec" min="60" max="120" value="90"
+                        oninput="saveAdminConfig()" style="margin-top:4px; margin-bottom:0;">
+                </label>
+                <label style="font-weight:600; color:#475569; flex:1; min-width:170px;">
+                    Reception Phone No. (For Room Guests):
+                    <input type="text" id="cfgRoomReceptionPhone" placeholder="e.g. +919876543210"
+                        oninput="saveAdminConfig()" style="margin-top:4px; margin-bottom:0;">
+                </label>
+            </div>
+            <div style="font-size:11px; color:#64748b;">
+                💡 Turn off 1st-Order Approval during peak rush hours if waiters visually verify all tables. Hotel Rooms
+                remain 4-Digit Check-In locked regardless of this toggle.
+            </div>
+        </div>
+
 
         <h3>🎯 Target Variables & Value Ratios</h3>
         <div
@@ -2531,7 +2924,8 @@
                 <!-- Flappy Bird -->
                 <div style="display: flex; flex-direction: column; gap: 3px;">
                     <span style="font-weight: 600; color: #2c3e50;">🐦 Flappy Target Points:</span>
-                    <span style="font-size: 11px; color: #e74c3c; font-weight: 700;">⭐ Rec: 5–10 Points <span style="color:#7f8c8d; font-weight:500;">(Hard)</span></span>
+                    <span style="font-size: 11px; color: #e74c3c; font-weight: 700;">⭐ Rec: 5–10 Points <span
+                            style="color:#7f8c8d; font-weight:500;">(Hard)</span></span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 6px; justify-self: end;">
                     <span style="color: #64748b; width: 44px; text-align: right; font-weight: 600;">Pts:</span>
@@ -2547,7 +2941,8 @@
                 <!-- Space Shooter -->
                 <div style="display: flex; flex-direction: column; gap: 3px;">
                     <span style="font-weight: 600; color: #2c3e50;">🚀 Space Clear Stage:</span>
-                    <span style="font-size: 11px; color: #f39c12; font-weight: 700;">⭐ Rec: Stage 3–5 <span style="color:#7f8c8d; font-weight:500;">(Medium)</span></span>
+                    <span style="font-size: 11px; color: #f39c12; font-weight: 700;">⭐ Rec: Stage 3–5 <span
+                            style="color:#7f8c8d; font-weight:500;">(Medium)</span></span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 6px; justify-self: end;">
                     <span style="color: #64748b; width: 44px; text-align: right; font-weight: 600;">Lev:</span>
@@ -2563,7 +2958,8 @@
                 <!-- Snake Game -->
                 <div style="display: flex; flex-direction: column; gap: 3px;">
                     <span style="font-weight: 600; color: #2c3e50;">🐍 Snake Target Apples:</span>
-                    <span style="font-size: 11px; color: #2ecc71; font-weight: 700;">⭐ Rec: 25–30 Apples <span style="color:#7f8c8d; font-weight:500;">(Medium to Hard)</span></span>
+                    <span style="font-size: 11px; color: #2ecc71; font-weight: 700;">⭐ Rec: 25–30 Apples <span
+                            style="color:#7f8c8d; font-weight:500;">(Medium to Hard)</span></span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 6px; justify-self: end;">
                     <span style="color: #64748b; width: 44px; text-align: right; font-weight: 600;">Qty:</span>
@@ -2579,7 +2975,8 @@
                 <!-- Brick Breaker -->
                 <div style="display: flex; flex-direction: column; gap: 3px;">
                     <span style="font-weight: 600; color: #2c3e50;">🧱 Brick Breaker Levels:</span>
-                    <span style="font-size: 11px; color: #e67e22; font-weight: 700;">⭐ Rec: 3 Levels <span style="color:#7f8c8d; font-weight:500;">(Medium)</span></span>
+                    <span style="font-size: 11px; color: #e67e22; font-weight: 700;">⭐ Rec: 3 Levels <span
+                            style="color:#7f8c8d; font-weight:500;">(Medium)</span></span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 6px; justify-self: end;">
                     <span style="color: #64748b; width: 44px; text-align: right; font-weight: 600;">Lev:</span>
@@ -2595,7 +2992,8 @@
                 <!-- Tower Bloxx -->
                 <div style="display: flex; flex-direction: column; gap: 3px;">
                     <span style="font-weight: 600; color: #2c3e50;">🏗️ Tower Target Level:</span>
-                    <span style="font-size: 11px; color: #e74c3c; font-weight: 700;">⭐ Rec: Level 3–4 <span style="color:#7f8c8d; font-weight:500;">(Hard / 20-30 Floors)</span></span>
+                    <span style="font-size: 11px; color: #e74c3c; font-weight: 700;">⭐ Rec: Level 3–4 <span
+                            style="color:#7f8c8d; font-weight:500;">(Hard / 20-30 Floors)</span></span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 6px; justify-self: end;">
                     <span style="color: #64748b; width: 44px; text-align: right; font-weight: 600;">Lev:</span>
@@ -2611,7 +3009,8 @@
                 <!-- Cyber Air Hockey -->
                 <div style="display: flex; flex-direction: column; gap: 3px;">
                     <span style="font-weight: 600; color: #2c3e50;">🏒 Cyber Air Hockey Goals:</span>
-                    <span style="font-size: 11px; color: #00cec9; font-weight: 700;">⭐ Rec: 5 Goals <span style="color:#7f8c8d; font-weight:500;">(vs Chef AI)</span></span>
+                    <span style="font-size: 11px; color: #00cec9; font-weight: 700;">⭐ Rec: 5 Goals <span
+                            style="color:#7f8c8d; font-weight:500;">(vs Chef AI)</span></span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 6px; justify-self: end;">
                     <span style="color: #64748b; width: 44px; text-align: right; font-weight: 600;">Goals:</span>
@@ -2627,7 +3026,8 @@
                 <!-- 🏹 Arrow Flow (Untangle Grid) -->
                 <div style="display: flex; flex-direction: column; gap: 3px;">
                     <span style="font-weight: 600; color: #2c3e50;">🏹 Arrow Flow Levels:</span>
-                    <span style="font-size: 11px; color: #6c5ce7; font-weight: 700;">⭐ Rec: 3–5 Levels <span style="color:#7f8c8d; font-weight:500;">(Untangle Grid)</span></span>
+                    <span style="font-size: 11px; color: #6c5ce7; font-weight: 700;">⭐ Rec: 3–5 Levels <span
+                            style="color:#7f8c8d; font-weight:500;">(Untangle Grid)</span></span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 6px; justify-self: end;">
                     <span style="color: #64748b; width: 44px; text-align: right; font-weight: 600;">Lev:</span>
@@ -2643,7 +3043,8 @@
                 <!-- 💍 Rotate the Rings -->
                 <div style="display: flex; flex-direction: column; gap: 3px;">
                     <span style="font-weight: 600; color: #2c3e50;">💍 Rotate the Rings:</span>
-                    <span style="font-size: 11px; color: #0984e3; font-weight: 700;">⭐ Rec: 3 Levels <span style="color:#7f8c8d; font-weight:500;">(Puzzle Rings)</span></span>
+                    <span style="font-size: 11px; color: #0984e3; font-weight: 700;">⭐ Rec: 3 Levels <span
+                            style="color:#7f8c8d; font-weight:500;">(Puzzle Rings)</span></span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 6px; justify-self: end;">
                     <span style="color: #64748b; width: 44px; text-align: right; font-weight: 600;">Lev:</span>
@@ -3048,11 +3449,12 @@
                 document.body.appendChild(receiptContainer);
             }
 
-            let cleanThermalUnit = selectedTable.includes('_') ? selectedTable.split('_')[1] : selectedTable;
+            const normThermal = normalizeTableKeyParts(selectedTable);
+            let cleanThermalUnit = normThermal.unit;
             let isRoomThermal = isRoomUnit(cleanThermalUnit) || selectedTable.includes('_R') || selectedTable.toLowerCase().includes('room');
             let unitFormattedLabel = isRoomThermal
-                ? (selectedTable.includes('_') ? `${selectedTable.split('_')[0]} - Room ${cleanThermalUnit}` : `Room ${cleanThermalUnit}`)
-                : (selectedTable.includes('_') ? `${selectedTable.split('_')[0]} - Table ${cleanThermalUnit}` : `Table ${cleanThermalUnit}`);
+                ? (normThermal.floor ? `${normThermal.floor} - Room ${cleanThermalUnit}` : `Room ${cleanThermalUnit}`)
+                : (normThermal.floor ? `${normThermal.floor} - Table ${cleanThermalUnit}` : `Table ${cleanThermalUnit}`);
             let unitLabelKey = isRoomThermal ? 'Room No:' : 'Table No:';
 
             receiptContainer.innerHTML = `
@@ -3120,6 +3522,11 @@
                     window.billingSessionsChannel = null;
                     await safeRemove(ch);
                 }
+                if (window.billingRoomPinsChannel) {
+                    const ch = window.billingRoomPinsChannel;
+                    window.billingRoomPinsChannel = null;
+                    await safeRemove(ch);
+                }
 
                 console.log("📡 RestroFlow Engine: Booting Isolated KDS-Cloned Channels...");
 
@@ -3139,9 +3546,15 @@
                         }
                         console.log("🔔 Tracker Trigger: Active order state mutation captured!", payload);
                         if (payload && (payload.eventType === 'INSERT' || payload.event === 'INSERT') && payload.new) {
-                            handleInboundOrderCrossSectionNotification(payload.new);
+                            if (payload.new.status === 'WAITING_APPROVAL') {
+                                if (typeof playAdminApprovalSoftChime === "function") playAdminApprovalSoftChime();
+                                const unitHint = normalizeTableKeyParts(payload.new.table_id || '').unit || String(payload.new.table_id || '');
+                                showOnScreenNotification(`🔔 Table ${unitHint} needs 1st-order approval!`, false);
+                            } else {
+                                handleInboundOrderCrossSectionNotification(payload.new);
+                            }
                         }
-                        if (typeof fetchActiveKitchenOrdersQueue === "function") fetchActiveKitchenOrdersQueue();
+                        if (typeof fetchActiveKitchenOrdersQueue === "function" && isKDSActive) fetchActiveKitchenOrdersQueue();
                         if (typeof queueDebouncedBillRender === "function") queueDebouncedBillRender();
                     })
                     .subscribe((status, err) => {
@@ -3172,6 +3585,29 @@
                             console.log("✅ Sessions Realtime Channel Sync Successful!");
                         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
                             console.warn("⚠️ Sessions Realtime status:", status, err || '');
+                        }
+                    });
+
+                window.billingRoomPinsChannel = supabaseClient
+                    .channel('billing-room-pins-stream-' + uniqueSuffix)
+                    .on('postgres_changes', {
+                        event: '*',
+                        schema: 'public',
+                        table: 'room_access_pins'
+                    }, (payload) => {
+                        const row = (payload && (payload.new || payload.old)) || null;
+                        if (row && row.hotel_id && String(row.hotel_id).trim().toLowerCase() !== currentScopeLower) {
+                            return;
+                        }
+                        if (payload && payload.new && payload.new.locked_until && Date.parse(payload.new.locked_until) > Date.now()) {
+                            const uLabel = normalizeTableKeyParts(payload.new.table_id || '').unit;
+                            showOnScreenNotification(`🚨 Room ${uLabel} PIN locked for 5 mins (5 wrong tries)!`, true);
+                        }
+                        if (typeof queueDebouncedBillRender === "function") queueDebouncedBillRender();
+                    })
+                    .subscribe((status) => {
+                        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                            console.log("ℹ️ Room PIN Realtime channel awaiting schema setup.");
                         }
                     });
 
@@ -3235,10 +3671,11 @@
 
                 try {
                     const globalCloudSessions = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
+                    window.latestAdminCloudSessions = Array.isArray(globalCloudSessions) ? globalCloudSessions : [];
 
                     const { data: rawActiveOrders } = await supabaseClient
                         .from('active_orders')
-                        .select('hotel_id, table_id, status')
+                        .select('id, hotel_id, table_id, status, created_at')
                         .neq('status', 'COMPLETED')
                         .neq('status', 'CANCELLED');
 
@@ -3247,6 +3684,14 @@
                         ? rawActiveOrders.filter(o => String(o.hotel_id || '').trim().toLowerCase() === normScope)
                         : [];
 
+                    const waitingApprovalOrders = globalActiveOrders.filter(o => o.status === 'WAITING_APPROVAL');
+                    const kdsLiveOrders = globalActiveOrders.filter(o => o.status !== 'WAITING_APPROVAL');
+
+                    const roomPinRows = await fetchAdminRoomPinsSafely();
+                    window.latestAdminRoomPinRows = roomPinRows;
+
+                    const nowMs = Date.now();
+
                     if (Array.isArray(globalCloudSessions)) {
                         floorData.forEach(floor => {
                             if (floor && floor.tables) {
@@ -3254,12 +3699,30 @@
                                     let fNameClean = String(floor.floorName || '').trim();
                                     let tIdClean = String(t.id || '').trim();
                                     let currentCompoundKeyExact = `${fNameClean}_${tIdClean}`;
+                                    let isRoom = isRoomUnit(tIdClean, floor);
 
                                     let targetCloudRow = findMatchingCloudSessionRow(globalCloudSessions, hotelGlobalScopeID, currentCompoundKeyExact);
+                                    let pinRow = roomPinRows.find(p => {
+                                        const rem = parseSessionRemainderAfterHotel(p.table_id, hotelGlobalScopeID) || '';
+                                        return normalizeTableKeyParts(rem).normKey === normalizeTableKeyParts(currentCompoundKeyExact).normKey;
+                                    }) || null;
 
-                                    let hasActiveOrder = globalActiveOrders.some(k =>
+                                    let hasActiveOrder = kdsLiveOrders.some(k =>
                                         isMatchingActiveOrderTable(k.table_id, hotelGlobalScopeID, currentCompoundKeyExact)
                                     );
+
+                                    let pendingExpiresMs = (targetCloudRow && targetCloudRow.pending_expires_at) ? Date.parse(targetCloudRow.pending_expires_at) : 0;
+                                    let sessionWaitingActive = !!(targetCloudRow && targetCloudRow.session_mode === 'WAITING_APPROVAL' && pendingExpiresMs > nowMs);
+                                    let hasWaitingOrder = waitingApprovalOrders.some(k =>
+                                        isMatchingActiveOrderTable(k.table_id, hotelGlobalScopeID, currentCompoundKeyExact)
+                                    );
+
+                                    t.hasWaitingApproval = sessionWaitingActive && hasWaitingOrder;
+                                    t.hostDeviceId = targetCloudRow ? (targetCloudRow.host_device_id || null) : null;
+                                    t.sessionMode = targetCloudRow ? (targetCloudRow.session_mode || 'IDLE') : 'IDLE';
+                                    t.isRoomCheckedIn = !!(targetCloudRow && targetCloudRow.is_room_checked_in === true);
+                                    t.guestName = pinRow ? (pinRow.guest_name || '') : '';
+                                    t.isPinLocked = !!(pinRow && pinRow.locked_until && Date.parse(pinRow.locked_until) > nowMs);
 
                                     if (targetCloudRow) {
                                         t.waiterBell = targetCloudRow.waiter_bell || false;
@@ -3269,7 +3732,8 @@
                                         } else {
                                             localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + currentCompoundKeyExact);
                                             let serverBill = parseSafeBillArray(targetCloudRow.live_bill);
-                                            t.state = (serverBill.length > 0 || hasActiveOrder) ? 1 : (t.state === 2 || t.state === 3 ? t.state : 0);
+                                            let isOccupied = serverBill.length > 0 || hasActiveOrder || (isRoom && t.isRoomCheckedIn);
+                                            t.state = isOccupied ? 1 : (t.state === 2 || t.state === 3 ? t.state : 0);
                                         }
                                     } else if (hasActiveOrder) {
                                         t.state = 1;
@@ -3287,6 +3751,13 @@
                         window.floorData = [...floorData];
                         localStorage.setItem('restaurantFloors', JSON.stringify(floorData));
                         localStorage.setItem('restaurantFloors_' + hotelGlobalScopeID, JSON.stringify(floorData));
+                    }
+
+                    if (typeof renderAdminPendingApprovalsQueue === "function") {
+                        await renderAdminPendingApprovalsQueue(waitingApprovalOrders, globalCloudSessions || []);
+                    }
+                    if (typeof renderAdminRoomPinLockAlerts === "function") {
+                        renderAdminRoomPinLockAlerts(roomPinRows);
                     }
                 } catch (cloudErr) {
                     console.log("Error syncing table grid:", cloudErr);
@@ -3524,10 +3995,16 @@
                 arrowTar: 3,
                 arrowDisc: 12,
                 ringsTar: 3,
-                ringsDisc: 10
+                ringsDisc: 10,
+                requireFirstOrderApproval: true,
+                approvalTimeoutSec: 90,
+                roomReceptionPhone: ""
             };
         }
         rules = window.rules;
+        if (rules.requireFirstOrderApproval === undefined) rules.requireFirstOrderApproval = true;
+        if (!rules.approvalTimeoutSec) rules.approvalTimeoutSec = 90;
+        if (rules.roomReceptionPhone === undefined) rules.roomReceptionPhone = "";
 
         // Baseline SaaS packages defaults
         let dynamicGlobalSaaSDefaults = {
@@ -3591,7 +4068,7 @@
             let rawTableId = typeof orderObj === 'string' ? orderObj : (orderObj.table_id || '');
             if (!rawTableId) return;
             rawTableId = String(rawTableId).trim();
-            let cleanUnitId = rawTableId.includes('_') ? rawTableId.split('_')[1] : rawTableId;
+            let cleanUnitId = normalizeTableKeyParts(rawTableId).unit;
             let isRoom = /^R\d+/i.test(cleanUnitId) || rawTableId.includes('_R') || rawTableId.toLowerCase().includes('room');
             let orderSection = isRoom ? 'ROOM' : 'TABLE';
 
@@ -3813,6 +4290,14 @@
                     return !remParts.normFloor && remParts.normUnit === target.normUnit;
                 });
             }
+            // Pass 3: Unambiguous fallback when customer opened without ?floor= while session has floor prefix
+            if (!target.normFloor && isUnitUniqueAcrossFloors(target.normUnit)) {
+                return allSessions.filter(s => {
+                    const rem = parseSessionRemainderAfterHotel(s && s.table_id, hotelId);
+                    if (rem === null) return false;
+                    return normalizeTableKeyParts(rem).normUnit === target.normUnit;
+                });
+            }
             return [];
         }
 
@@ -3853,6 +4338,9 @@
             }
             if (target.normFloor && isUnitUniqueAcrossFloors(target.normUnit)) {
                 if (normOrder === target.normUnit) return true;
+            }
+            if (!target.normFloor && isUnitUniqueAcrossFloors(target.normUnit)) {
+                if (normalizeTableKeyParts(rawOrderTable).normUnit === target.normUnit) return true;
             }
             return false;
         }
@@ -3898,12 +4386,13 @@
                     sessionData = sData || null;
                 }
 
-                // 2. Fetch active kitchen orders (excluding CANCELLED) & normalize table_id match
+                // 2. Fetch active kitchen orders (excluding CANCELLED & WAITING_APPROVAL) & normalize table_id match
                 const normScope = String(hotelGlobalScopeID || '').trim().toLowerCase();
                 const { data: rawOrders, error: kOrdersErr } = await supabaseClient
                     .from('active_orders')
                     .select('id, status, created_at, table_id, hotel_id')
-                    .neq('status', 'CANCELLED');
+                    .neq('status', 'CANCELLED')
+                    .neq('status', 'WAITING_APPROVAL');
 
                 if (kOrdersErr) {
                     console.warn("⚠️ Kitchen orders fetch warning:", kOrdersErr.message);
@@ -3995,31 +4484,38 @@
             try {
                 const normParts = normalizeTableKeyParts(tableId);
                 let compositeTableKey = explicitCompositeKey || `${hotelGlobalScopeID}_${normParts.key}`;
+                let existingMatch = null;
 
-                if (!explicitCompositeKey) {
-                    const existingRows = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
-                    const existingMatch = existingRows ? findMatchingCloudSessionRow(existingRows, hotelGlobalScopeID, normParts.key) : null;
-                    if (existingMatch && existingMatch.table_id) {
-                        compositeTableKey = existingMatch.table_id;
-                    }
+                const existingRows = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
+                existingMatch = existingRows ? findMatchingCloudSessionRow(existingRows, hotelGlobalScopeID, normParts.key) : null;
+                if (!explicitCompositeKey && existingMatch && existingMatch.table_id) {
+                    compositeTableKey = existingMatch.table_id;
                 }
 
                 const cleanBillPayload = Array.isArray(bill) ? bill : [];
-
-                const sessionPayload = {
-                    table_id: compositeTableKey,
+                const updateFields = {
                     live_bill: cleanBillPayload,
                     discount_claimed: parseInt(discount) || 0,
                     waiter_bell: bellStatus || false,
                     payment_status: payStatus || 'PENDING'
                 };
 
-                const { error: upsertError } = await supabaseClient
-                    .from('table_sessions')
-                    .upsert(sessionPayload, { onConflict: 'table_id' });
+                let writeError = null;
+                if (existingMatch && existingMatch.table_id === compositeTableKey) {
+                    const { error } = await supabaseClient
+                        .from('table_sessions')
+                        .update(updateFields)
+                        .eq('table_id', compositeTableKey);
+                    writeError = error;
+                } else {
+                    const { error } = await supabaseClient
+                        .from('table_sessions')
+                        .upsert({ table_id: compositeTableKey, ...updateFields }, { onConflict: 'table_id' });
+                    writeError = error;
+                }
 
-                if (upsertError) {
-                    console.error("🚨 Supabase Sync 409 Shield Interrupted:", upsertError.message);
+                if (writeError) {
+                    console.error("🚨 Supabase Sync 409 Shield Interrupted:", writeError.message);
                     showOnScreenNotification("⚠️ Database conflict captured!", true);
                 } else {
                     console.log(`🚀 Cloud Sync: Composite Table ${compositeTableKey} securely synchronized.`);
@@ -4278,18 +4774,15 @@
 
             let tableNameElem = document.getElementById('displayTableName');
             if (tableNameElem) {
-                // 🔥 FRONTEND DECORATOR: Parse compound names to read clean formats natively
-                if (clientCurrentActiveTable.includes('_')) {
-                    let parts = clientCurrentActiveTable.split('_');
-                    let floorPart = parts[0];
-                    let unitPart = parts[1];
-                    let isRoom = /^R\d+/i.test(unitPart) || floorPart.toLowerCase().includes('room') || floorPart.toLowerCase().includes('wing');
+                const normDisplay = normalizeTableKeyParts(clientCurrentActiveTable);
+                if (normDisplay.floor) {
+                    let isRoom = /^R\d+/i.test(normDisplay.unit) || normDisplay.normFloor.includes('room') || normDisplay.normFloor.includes('wing');
                     let unitPrefix = isRoom ? "Room" : "Table";
-                    tableNameElem.innerText = `${floorPart} - ${unitPrefix} ${unitPart}`;
+                    tableNameElem.innerText = `${normDisplay.floor} - ${unitPrefix} ${normDisplay.unit}`;
                 } else {
-                    let isRoom = /^R\d+/i.test(clientCurrentActiveTable);
+                    let isRoom = /^R\d+/i.test(normDisplay.unit);
                     let unitPrefix = isRoom ? "Room " : "Table ";
-                    tableNameElem.innerText = unitPrefix + clientCurrentActiveTable;
+                    tableNameElem.innerText = unitPrefix + normDisplay.unit;
                 }
             }
 
@@ -4459,14 +4952,1465 @@
 
 
         // ===================================================================
-        // ðŸ›’ CUSTOMER ORDER COMMIT PIPELINE (WITH SECTION PREFIX FOR KDS)
+        // 🛡️ LOCKED SECURITY ENGINE: DEVICE IDENTITY, APPROVALS & ROOM PINS
+        // ===================================================================
+        window.currentSessionState = window.currentSessionState || null;
+        window.pendingConfirmOrderDraft = null;
+        window.lastSubmittedFirstOrderDraft = null;
+        window.adminCheckInModalContext = null;
+        window.customerWaitingCountdownTimer = null;
+        window.customerWaitingPollTimer = null;
+        window.adminApprovalTickerTimer = null;
+
+        function getAdminRejectCountKey(sessionTableId) {
+            return 'rf_reject_count_' + String(hotelGlobalScopeID || '') + '_' + String(sessionTableId || '');
+        }
+        function getAdminConsecutiveRejects(sessionTableId) {
+            try { return parseInt(localStorage.getItem(getAdminRejectCountKey(sessionTableId))) || 0; } catch (e) { return 0; }
+        }
+        function setAdminConsecutiveRejects(sessionTableId, count) {
+            try {
+                if (count > 0) localStorage.setItem(getAdminRejectCountKey(sessionTableId), String(count));
+                else localStorage.removeItem(getAdminRejectCountKey(sessionTableId));
+            } catch (e) { }
+        }
+
+        function escapeHtml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function escapeJsSingleQuote(str) {
+            return String(str == null ? '' : str)
+                .replace(/\\/g, '\\\\')
+                .replace(/'/g, "\\'")
+                .replace(/\r?\n/g, ' ');
+        }
+
+        function getOrCreateDeviceId() {
+            try {
+                let id = localStorage.getItem('rf_device_id');
+                if (!id || id.length < 8) {
+                    id = (window.crypto && typeof window.crypto.randomUUID === 'function')
+                        ? window.crypto.randomUUID()
+                        : ('rf-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10));
+                    localStorage.setItem('rf_device_id', id);
+                }
+                window.rfDeviceId = id;
+                return id;
+            } catch (e) {
+                if (!window.rfDeviceId) {
+                    window.rfDeviceId = 'rf-mem-' + Date.now().toString(36);
+                }
+                return window.rfDeviceId;
+            }
+        }
+
+        function getSecuritySettings() {
+            const r = window.rules || rules || {};
+            const timeoutRaw = parseInt(r.approvalTimeoutSec);
+            return {
+                requireFirstOrderApproval: r.requireFirstOrderApproval !== false,
+                approvalTimeoutSec: (!isNaN(timeoutRaw) && timeoutRaw >= 60 && timeoutRaw <= 120) ? timeoutRaw : 90,
+                roomReceptionPhone: String(r.roomReceptionPhone || '').trim()
+            };
+        }
+
+        function findMatchingFloorForCustomerTable(tableKey) {
+            const norm = normalizeTableKeyParts(tableKey);
+            if (!Array.isArray(floorData)) return null;
+            if (norm.normFloor) {
+                const byFloor = floorData.find(f => f && String(f.floorName || '').trim().toLowerCase() === norm.normFloor);
+                if (byFloor) return byFloor;
+            }
+            if (norm.normUnit) {
+                return floorData.find(f => f && Array.isArray(f.tables) && f.tables.some(t => t && String(t.id || '').trim().toLowerCase() === norm.normUnit)) || null;
+            }
+            return null;
+        }
+
+        function isCurrentCustomerUnitRoom() {
+            const activeKey = window.clientCurrentActiveTable || clientCurrentActiveTable || 'T1';
+            const floorObj = findMatchingFloorForCustomerTable(activeKey);
+            return isRoomUnit(activeKey, floorObj);
+        }
+
+        async function resolveCustomerCanonicalSessionInfo(explicitTableKey = null) {
+            const normTarget = normalizeTableKeyParts(explicitTableKey || window.clientCurrentActiveTable || clientCurrentActiveTable || 'T1');
+            let sessionRow = null;
+            let resolvedSessionId = `${hotelGlobalScopeID}_${normTarget.key}`;
+            const hotelSessions = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
+            if (Array.isArray(hotelSessions)) {
+                sessionRow = findMatchingCloudSessionRow(hotelSessions, hotelGlobalScopeID, normTarget.key);
+                if (sessionRow && sessionRow.table_id) {
+                    resolvedSessionId = sessionRow.table_id;
+                }
+            }
+            return {
+                sessionRow,
+                resolvedSessionId,
+                orderTableId: normTarget.key
+            };
+        }
+
+        async function fetchAdminRoomPinsSafely() {
+            if (window.__rfRoomPinsTableUnavailable) return [];
+            try {
+                const { data: { session: adminSess } } = await supabaseClient.auth.getSession();
+                if (!adminSess) return [];
+                const { data: pinData, error: pinErr } = await supabaseClient
+                    .from('room_access_pins')
+                    .select('table_id, hotel_id, guest_name, failed_attempts, locked_until, updated_at')
+                    .ilike('hotel_id', hotelGlobalScopeID);
+                if (pinErr) {
+                    const code = String(pinErr.code || '');
+                    const msg = String(pinErr.message || '').toLowerCase();
+                    if (code === 'PGRST205' || code === '42P01' || msg.includes('could not find the table') || msg.includes('does not exist')) {
+                        window.__rfRoomPinsTableUnavailable = true;
+                        console.warn('ℹ️ RestroFlow Security Migration pending in Supabase SQL Editor (room_access_pins not created yet).');
+                    }
+                    return [];
+                }
+                return Array.isArray(pinData) ? pinData : [];
+            } catch (err) {
+                return [];
+            }
+        }
+
+        async function ensureAdminAuthenticatedForSecurityWrite() {
+            try {
+                const { data: { session } } = await supabaseClient.auth.getSession();
+                if (!session) {
+                    showOnScreenNotification('🔒 Please login as Restaurant Owner first to manage table/room security.', true);
+                    return false;
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function getCustomerOrderAccessState(sessionOverride = undefined) {
+            const session = sessionOverride !== undefined ? sessionOverride : window.currentSessionState;
+            const myDeviceId = getOrCreateDeviceId();
+            const isRoom = isCurrentCustomerUnitRoom();
+            const sec = getSecuritySettings();
+            const nowMs = Date.now();
+
+            const hostId = session ? (session.host_device_id || null) : null;
+            const sessionMode = session ? (session.session_mode || 'IDLE') : 'IDLE';
+            const pendingId = session ? (session.pending_device_id || null) : null;
+            const pendingExpiresMs = (session && session.pending_expires_at) ? Date.parse(session.pending_expires_at) : 0;
+            const isPendingActive = sessionMode === 'WAITING_APPROVAL' && pendingExpiresMs > nowMs;
+            const isCheckedIn = !!(session && session.is_room_checked_in === true);
+
+            if (isRoom) {
+                if (!isCheckedIn) {
+                    return {
+                        mode: 'ROOM_VACANT',
+                        isRoom: true,
+                        myDeviceId,
+                        hostId,
+                        isCheckedIn: false,
+                        isPendingActive: false,
+                        pendingExpiresMs: 0,
+                        bannerClass: 'room-vacant',
+                        bannerText: '🔒 Room Check-In Pending — Contact Reception',
+                        buttonText: '🔒 Room Check-In Pending',
+                        buttonClass: 'order-btn order-btn-locked',
+                        buttonDisabled: true,
+                        canCancelPending: false
+                    };
+                }
+                if (hostId === 'ADMIN_LOCKED') {
+                    return {
+                        mode: 'ADMIN_LOCKED',
+                        isRoom: true,
+                        myDeviceId,
+                        hostId,
+                        isCheckedIn: true,
+                        isPendingActive: false,
+                        pendingExpiresMs: 0,
+                        bannerClass: 'guest-locked',
+                        bannerText: '🔒 Ordering paused by Reception — Ask staff',
+                        buttonText: '🔒 Ordering Locked by Staff',
+                        buttonClass: 'order-btn order-btn-locked',
+                        buttonDisabled: true,
+                        canCancelPending: false
+                    };
+                }
+                if (hostId === myDeviceId) {
+                    return {
+                        mode: 'ROOM_VERIFIED_HOST',
+                        isRoom: true,
+                        myDeviceId,
+                        hostId,
+                        isCheckedIn: true,
+                        isPendingActive: false,
+                        pendingExpiresMs: 0,
+                        bannerClass: 'room-verified',
+                        bannerText: '🛏️ Room Verified — Direct Ordering Active',
+                        buttonText: '🛒 Order now',
+                        buttonClass: 'order-btn',
+                        buttonDisabled: false,
+                        canCancelPending: true
+                    };
+                }
+                return {
+                    mode: 'ROOM_NEEDS_PIN',
+                    isRoom: true,
+                    myDeviceId,
+                    hostId,
+                    isCheckedIn: true,
+                    isPendingActive: false,
+                    pendingExpiresMs: 0,
+                    bannerClass: 'room-pin-needed',
+                    bannerText: hostId
+                        ? '🔒 Room Locked — Enter 4-Digit PIN to Order'
+                        : '🔑 Room Checked-In — Verify Last 4 Mobile Digits to Order',
+                    buttonText: hostId ? '🔒 Verify 4-Digit PIN to Order' : '🛒 Order now',
+                    buttonClass: hostId ? 'order-btn order-btn-pin' : 'order-btn',
+                    buttonDisabled: false,
+                    canCancelPending: false
+                };
+            }
+
+            // Dining Table Mode
+            if (hostId === 'ADMIN_LOCKED') {
+                return {
+                    mode: 'ADMIN_LOCKED',
+                    isRoom: false,
+                    myDeviceId,
+                    hostId,
+                    isCheckedIn: false,
+                    isPendingActive: false,
+                    pendingExpiresMs: 0,
+                    bannerClass: 'guest-locked',
+                    bannerText: '🔒 Table Locked (View-Only) — Ask staff to unlock',
+                    buttonText: '🔒 Table Locked by Staff',
+                    buttonClass: 'order-btn order-btn-locked',
+                    buttonDisabled: true,
+                    canCancelPending: false
+                };
+            }
+            if (hostId === myDeviceId) {
+                return {
+                    mode: 'TABLE_HOST',
+                    isRoom: false,
+                    myDeviceId,
+                    hostId,
+                    isCheckedIn: false,
+                    isPendingActive: false,
+                    pendingExpiresMs: 0,
+                    bannerClass: 'host-active',
+                    bannerText: '👑 Table Host (Ordering Active)',
+                    buttonText: '🛒 Order now',
+                    buttonClass: 'order-btn',
+                    buttonDisabled: false,
+                    canCancelPending: true
+                };
+            }
+            if (hostId && hostId !== myDeviceId) {
+                return {
+                    mode: 'TABLE_GUEST',
+                    isRoom: false,
+                    myDeviceId,
+                    hostId,
+                    isCheckedIn: false,
+                    isPendingActive: false,
+                    pendingExpiresMs: 0,
+                    bannerClass: 'guest-locked',
+                    bannerText: '👀 Guest View — Ordering locked to Table Host',
+                    buttonText: '🔒 Ask Table Host to Order',
+                    buttonClass: 'order-btn order-btn-locked',
+                    buttonDisabled: true,
+                    canCancelPending: false
+                };
+            }
+            if (isPendingActive) {
+                if (pendingId === myDeviceId) {
+                    return {
+                        mode: 'WAITING_MY_APPROVAL',
+                        isRoom: false,
+                        myDeviceId,
+                        hostId: null,
+                        isCheckedIn: false,
+                        isPendingActive: true,
+                        pendingExpiresMs,
+                        bannerClass: 'waiting-approval',
+                        bannerText: '⏳ Verifying first order with counter...',
+                        buttonText: '⏳ Waiting for Counter Approval...',
+                        buttonClass: 'order-btn order-btn-waiting',
+                        buttonDisabled: false,
+                        canCancelPending: false
+                    };
+                }
+                return {
+                    mode: 'WAITING_OTHER_APPROVAL',
+                    isRoom: false,
+                    myDeviceId,
+                    hostId: null,
+                    isCheckedIn: false,
+                    isPendingActive: true,
+                    pendingExpiresMs,
+                    bannerClass: 'waiting-approval',
+                    bannerText: '⏳ Tablemates sent 1st order — waiting for approval',
+                    buttonText: '⏳ Approval Pending at Counter',
+                    buttonClass: 'order-btn order-btn-locked',
+                    buttonDisabled: true,
+                    canCancelPending: false
+                };
+            }
+
+            return {
+                mode: 'TABLE_IDLE',
+                isRoom: false,
+                myDeviceId,
+                hostId: null,
+                isCheckedIn: false,
+                isPendingActive: false,
+                pendingExpiresMs: 0,
+                bannerClass: sec.requireFirstOrderApproval ? 'waiting-approval' : 'host-active',
+                bannerText: sec.requireFirstOrderApproval
+                    ? '🛡️ First order requires quick counter approval'
+                    : '🍽️ Instant Ordering Active',
+                buttonText: '🛒 Order now',
+                buttonClass: 'order-btn',
+                buttonDisabled: false,
+                canCancelPending: true
+            };
+        }
+
+        function updateCustomerSecurityBanner() {
+            const el = document.getElementById('customerSecurityStatusBanner');
+            if (!el) return;
+            const state = getCustomerOrderAccessState();
+            el.className = `rf-security-banner ${state.bannerClass}`;
+            el.innerText = state.bannerText;
+        }
+        window.updateCustomerSecurityBanner = updateCustomerSecurityBanner;
+
+        function playAdminApprovalSoftChime() {
+            try {
+                if (!isAudioUnlocked || !globalAudioCtx || globalAudioCtx.state !== 'running') return;
+                const notes = [587.33, 880];
+                notes.forEach((freq, idx) => {
+                    const start = globalAudioCtx.currentTime + (idx * 0.14);
+                    const osc = globalAudioCtx.createOscillator();
+                    const gain = globalAudioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0.001, start);
+                    gain.gain.exponentialRampToValueAtTime(0.22, start + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+                    osc.connect(gain);
+                    gain.connect(globalAudioCtx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.3);
+                });
+            } catch (e) {
+                console.log("Admin soft chime skipped:", e);
+            }
+        }
+
+        function openConfirmOrderModal(draft) {
+            if (!draft) return;
+            window.pendingConfirmOrderDraft = draft;
+            const normActive = normalizeTableKeyParts(window.clientCurrentActiveTable || clientCurrentActiveTable || 'T1');
+            const isRoom = isCurrentCustomerUnitRoom();
+            const label = normActive.floor
+                ? `${normActive.floor} — ${isRoom ? 'Room' : 'Table'} ${normActive.unit}`
+                : `${isRoom ? 'Room' : 'Table'} ${normActive.unit}`;
+
+            const unitEl = document.getElementById('confirmOrderUnitLabel');
+            const dishEl = document.getElementById('confirmOrderDishName');
+            const sizeEl = document.getElementById('confirmOrderSizeBadge');
+            const qtyEl = document.getElementById('confirmOrderQtyText');
+            const totalEl = document.getElementById('confirmOrderTotalPrice');
+            const submitBtn = document.getElementById('confirmOrderSubmitBtn');
+
+            if (unitEl) unitEl.innerText = label;
+            if (dishEl) dishEl.innerText = draft.dishName;
+            if (sizeEl) sizeEl.innerText = String(draft.size || 'M').toUpperCase();
+            if (qtyEl) qtyEl.innerText = `x${draft.qty} (₹${draft.price} each)`;
+            if (totalEl) totalEl.innerText = `₹${(parseFloat(draft.price) || 0) * (parseInt(draft.qty) || 1)}`;
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerText = '✅ Confirm Order';
+            }
+            const modal = document.getElementById('confirmOrderModal');
+            if (modal) modal.style.display = 'flex';
+        }
+
+        function closeConfirmOrderModal() {
+            const modal = document.getElementById('confirmOrderModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function openCustomerRoomPinModal() {
+            const normActive = normalizeTableKeyParts(window.clientCurrentActiveTable || clientCurrentActiveTable || 'R1');
+            const titleEl = document.getElementById('roomPinModalTitle');
+            const inputEl = document.getElementById('customerRoomPinInput');
+            const errEl = document.getElementById('roomPinErrorFeedback');
+            const submitBtn = document.getElementById('roomPinSubmitBtn');
+
+            if (titleEl) titleEl.innerText = `🛏️ Room ${normActive.unit} Verification`;
+            if (inputEl) inputEl.value = '';
+            if (errEl) errEl.innerText = '';
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerText = '🔓 Unlock Room Ordering';
+            }
+            const modal = document.getElementById('customerRoomPinModal');
+            if (modal) {
+                modal.style.display = 'flex';
+                if (inputEl) setTimeout(() => inputEl.focus(), 80);
+            }
+        }
+
+        function closeCustomerRoomPinModal() {
+            const modal = document.getElementById('customerRoomPinModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function appendRoomPinDigit(digit) {
+            const inputEl = document.getElementById('customerRoomPinInput');
+            if (!inputEl) return;
+            if (inputEl.value.length < 4) {
+                inputEl.value += String(digit);
+            }
+        }
+
+        function clearRoomPinDigits() {
+            const inputEl = document.getElementById('customerRoomPinInput');
+            if (inputEl) inputEl.value = '';
+        }
+
+        function backspaceRoomPinDigit() {
+            const inputEl = document.getElementById('customerRoomPinInput');
+            if (inputEl && inputEl.value.length > 0) {
+                inputEl.value = inputEl.value.slice(0, -1);
+            }
+        }
+
+        async function submitCustomerRoomPinVerification() {
+            const inputEl = document.getElementById('customerRoomPinInput');
+            const errEl = document.getElementById('roomPinErrorFeedback');
+            const submitBtn = document.getElementById('roomPinSubmitBtn');
+            const pin = inputEl ? inputEl.value.replace(/[^0-9]/g, '') : '';
+
+            if (pin.length !== 4) {
+                if (errEl) errEl.innerText = '⚠️ Please enter all 4 digits of your mobile number.';
+                return;
+            }
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerText = '⏳ Verifying...';
+            }
+            if (errEl) errEl.innerText = '';
+
+            try {
+                const { sessionRow, resolvedSessionId } = await resolveCustomerCanonicalSessionInfo();
+                const targetSessionId = (sessionRow && sessionRow.table_id) ? sessionRow.table_id : resolvedSessionId;
+                const myDeviceId = getOrCreateDeviceId();
+
+                const { data: rpcRes, error } = await supabaseClient.rpc('verify_room_pin_and_claim_host', {
+                    p_table_id: targetSessionId,
+                    p_entered_pin: pin,
+                    p_device_id: myDeviceId
+                });
+
+                if (error) {
+                    if (errEl) errEl.innerText = '❌ Verification error: ' + error.message;
+                    return;
+                }
+
+                if (!rpcRes || !rpcRes.success) {
+                    if (errEl) errEl.innerText = (rpcRes && rpcRes.message) ? rpcRes.message : '❌ Invalid 4-digit PIN.';
+                    if (inputEl) inputEl.value = '';
+                    return;
+                }
+
+                window.currentSessionState = {
+                    ...(window.currentSessionState || sessionRow || {}),
+                    table_id: rpcRes.table_id || targetSessionId,
+                    host_device_id: myDeviceId,
+                    session_mode: 'HOST_LOCKED',
+                    is_room_checked_in: true
+                };
+
+                closeCustomerRoomPinModal();
+                updateCustomerSecurityBanner();
+                renderCustomerMenu();
+                showOnScreenNotification('🔓 Room unlocked! Confirm your order to send to kitchen.', false);
+
+                if (window.pendingConfirmOrderDraft) {
+                    openConfirmOrderModal(window.pendingConfirmOrderDraft);
+                }
+            } catch (err) {
+                console.error('Room PIN verification exception:', err);
+                if (errEl) errEl.innerText = '❌ Unable to verify PIN right now.';
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerText = '🔓 Unlock Room Ordering';
+                }
+            }
+        }
+
+        function stopCustomerWaitingTimers() {
+            if (window.customerWaitingCountdownTimer) {
+                clearInterval(window.customerWaitingCountdownTimer);
+                window.customerWaitingCountdownTimer = null;
+            }
+            if (window.customerWaitingPollTimer) {
+                clearInterval(window.customerWaitingPollTimer);
+                window.customerWaitingPollTimer = null;
+            }
+        }
+
+        function closeCustomerWaitingModalOnly() {
+            stopCustomerWaitingTimers();
+            const modal = document.getElementById('customerWaitingApprovalModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function openCustomerWaitingModal(expiresAtIso, dishSummaryText = '') {
+            const modal = document.getElementById('customerWaitingApprovalModal');
+            if (!modal) return;
+            stopCustomerWaitingTimers();
+
+            const expiresMs = expiresAtIso ? Date.parse(expiresAtIso) : (Date.now() + getSecuritySettings().approvalTimeoutSec * 1000);
+            const iconEl = document.getElementById('waitingModalIconBadge');
+            const titleEl = document.getElementById('waitingModalTitle');
+            const msgEl = document.getElementById('waitingModalMessage');
+            const sumEl = document.getElementById('waitingModalDishSummary');
+            const activeActEl = document.getElementById('waitingModalActiveActions');
+            const timeoutActEl = document.getElementById('waitingModalTimeoutActions');
+
+            if (iconEl) iconEl.innerText = '⏳';
+            if (titleEl) titleEl.innerText = 'Verifying Your Table';
+            if (sumEl) {
+                sumEl.innerText = dishSummaryText || (window.lastSubmittedFirstOrderDraft
+                    ? `${window.lastSubmittedFirstOrderDraft.qty}x ${window.lastSubmittedFirstOrderDraft.dishName} [${String(window.lastSubmittedFirstOrderDraft.size || 'M').toUpperCase()}]`
+                    : 'First table order waiting for counter approval');
+                sumEl.style.display = 'block';
+            }
+            if (activeActEl) activeActEl.style.display = 'block';
+            if (timeoutActEl) timeoutActEl.style.display = 'none';
+            modal.style.display = 'flex';
+
+            const renderCountdown = () => {
+                const remainingSec = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
+                if (remainingSec > 0) {
+                    if (msgEl) msgEl.innerText = `Verifying your table with counter... ${remainingSec}s`;
+                } else {
+                    if (iconEl) iconEl.innerText = '⏳';
+                    if (titleEl) titleEl.innerText = 'Counter Is Busy Right Now';
+                    if (msgEl) msgEl.innerText = '⏳ Counter is busy right now. Please tap Retry or call a waiter (🔔).';
+                    if (activeActEl) activeActEl.style.display = 'none';
+                    if (timeoutActEl) timeoutActEl.style.display = 'flex';
+                    stopCustomerWaitingTimers();
+                    updateCustomerSecurityBanner();
+                    renderCustomerMenu();
+                }
+            };
+
+            renderCountdown();
+            window.customerWaitingCountdownTimer = setInterval(renderCountdown, 1000);
+
+            window.customerWaitingPollTimer = setInterval(async () => {
+                const modalNow = document.getElementById('customerWaitingApprovalModal');
+                if (!modalNow || modalNow.style.display !== 'flex') {
+                    stopCustomerWaitingTimers();
+                    return;
+                }
+                const { sessionRow } = await resolveCustomerCanonicalSessionInfo();
+                if (sessionRow) {
+                    const prevMode = window.currentSessionState ? window.currentSessionState.session_mode : null;
+                    const prevHost = window.currentSessionState ? window.currentSessionState.host_device_id : null;
+                    window.currentSessionState = sessionRow;
+                    if (sessionRow.host_device_id !== prevHost || sessionRow.session_mode !== prevMode) {
+                        syncCustomerWaitingModalState(sessionRow);
+                    }
+                }
+            }, 2000);
+        }
+
+        function syncCustomerWaitingModalState(sessionRow) {
+            const modal = document.getElementById('customerWaitingApprovalModal');
+            const myDeviceId = getOrCreateDeviceId();
+            const wasWaitingModalOpen = !!(modal && modal.style.display === 'flex');
+
+            if (!sessionRow) {
+                if (wasWaitingModalOpen) {
+                    closeCustomerWaitingModalOnly();
+                    showOnScreenNotification('Order could not be verified. Please call a waiter.', true);
+                }
+                return;
+            }
+
+            if (sessionRow.host_device_id === myDeviceId && sessionRow.session_mode === 'HOST_LOCKED') {
+                if (wasWaitingModalOpen || window.__wasWaitingForCounterApproval) {
+                    window.__wasWaitingForCounterApproval = false;
+                    closeCustomerWaitingModalOnly();
+                    showOnScreenNotification('✅ Table Verified! You are the Table Host', false);
+                }
+                return;
+            }
+
+            if (sessionRow.host_device_id && sessionRow.host_device_id !== myDeviceId) {
+                if (wasWaitingModalOpen) {
+                    window.__wasWaitingForCounterApproval = false;
+                    closeCustomerWaitingModalOnly();
+                    showOnScreenNotification('👀 Another phone at your table is now the Table Host.', false);
+                }
+                return;
+            }
+
+            if (sessionRow.session_mode === 'IDLE' && !sessionRow.pending_device_id) {
+                if (wasWaitingModalOpen && window.__wasWaitingForCounterApproval) {
+                    window.__wasWaitingForCounterApproval = false;
+                    closeCustomerWaitingModalOnly();
+                    showOnScreenNotification('Order could not be verified. Please call a waiter.', true);
+                }
+            }
+        }
+
+        async function cancelCustomerPendingApprovalRequest() {
+            const myDeviceId = getOrCreateDeviceId();
+            try {
+                window.__wasWaitingForCounterApproval = false;
+                const { sessionRow, resolvedSessionId, orderTableId } = await resolveCustomerCanonicalSessionInfo();
+                const targetSessionId = (sessionRow && sessionRow.table_id) ? sessionRow.table_id : resolvedSessionId;
+
+                await supabaseClient.rpc('cancel_pending_first_order', {
+                    p_table_id: targetSessionId,
+                    p_hotel_id: hotelGlobalScopeID,
+                    p_order_table_id: orderTableId,
+                    p_device_id: myDeviceId
+                });
+
+                window.currentSessionState = {
+                    ...(window.currentSessionState || sessionRow || {}),
+                    session_mode: 'IDLE',
+                    pending_device_id: null,
+                    pending_expires_at: null
+                };
+
+                closeCustomerWaitingModalOnly();
+                updateCustomerSecurityBanner();
+                renderCustomerMenu();
+                showOnScreenNotification('Request cancelled.', false);
+            } catch (err) {
+                console.error('Cancel waiting request error:', err);
+                closeCustomerWaitingModalOnly();
+            }
+        }
+
+        async function retryTimedOutFirstOrder() {
+            const draft = window.lastSubmittedFirstOrderDraft || window.pendingConfirmOrderDraft;
+            if (!draft) {
+                closeCustomerWaitingModalOnly();
+                showOnScreenNotification('Please select your dish again to retry.', false);
+                return;
+            }
+            window.pendingConfirmOrderDraft = draft;
+            closeCustomerWaitingModalOnly();
+            await confirmPendingOrderDispatch();
+        }
+
+        async function confirmPendingOrderDispatch() {
+            const draft = window.pendingConfirmOrderDraft;
+            if (!draft) {
+                closeConfirmOrderModal();
+                return;
+            }
+
+            const submitBtn = document.getElementById('confirmOrderSubmitBtn');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerText = '⏳ Sending...';
+            }
+
+            try {
+                const sec = getSecuritySettings();
+                const myDeviceId = getOrCreateDeviceId();
+                const { sessionRow, resolvedSessionId, orderTableId } = await resolveCustomerCanonicalSessionInfo();
+                const targetSessionId = (sessionRow && sessionRow.table_id) ? sessionRow.table_id : resolvedSessionId;
+                window.currentSessionState = sessionRow;
+
+                const accessState = getCustomerOrderAccessState(sessionRow);
+
+                if (accessState.mode === 'ROOM_VACANT') {
+                    closeConfirmOrderModal();
+                    showOnScreenNotification('🔒 Room Check-In Pending — Contact Reception.', true);
+                    updateCustomerSecurityBanner();
+                    renderCustomerMenu();
+                    return;
+                }
+                if (accessState.mode === 'ADMIN_LOCKED') {
+                    closeConfirmOrderModal();
+                    showOnScreenNotification('🔒 Ordering is paused by staff right now.', true);
+                    updateCustomerSecurityBanner();
+                    renderCustomerMenu();
+                    return;
+                }
+                if (accessState.mode === 'TABLE_GUEST') {
+                    closeConfirmOrderModal();
+                    showOnScreenNotification('🔒 Host Active — Ask table host to order.', true);
+                    updateCustomerSecurityBanner();
+                    renderCustomerMenu();
+                    return;
+                }
+                if (accessState.mode === 'WAITING_OTHER_APPROVAL') {
+                    closeConfirmOrderModal();
+                    showOnScreenNotification('⏳ Someone at your table just sent the first order — waiting for approval.', false);
+                    updateCustomerSecurityBanner();
+                    renderCustomerMenu();
+                    return;
+                }
+                if (accessState.mode === 'WAITING_MY_APPROVAL') {
+                    closeConfirmOrderModal();
+                    openCustomerWaitingModal(sessionRow.pending_expires_at);
+                    return;
+                }
+                if (accessState.mode === 'ROOM_NEEDS_PIN') {
+                    closeConfirmOrderModal();
+                    openCustomerRoomPinModal();
+                    return;
+                }
+
+                // Dining Table First Order with Admin Approval ON
+                if (!accessState.isRoom && !accessState.hostId && sec.requireFirstOrderApproval) {
+                    window.lastSubmittedFirstOrderDraft = { ...draft };
+                    const { data: rpcRes, error } = await supabaseClient.rpc('submit_table_first_order', {
+                        p_table_id: targetSessionId,
+                        p_hotel_id: hotelGlobalScopeID,
+                        p_order_table_id: orderTableId,
+                        p_device_id: myDeviceId,
+                        p_dish_name: draft.dishName,
+                        p_size: String(draft.size || 'M').toUpperCase(),
+                        p_qty: parseInt(draft.qty) || 1,
+                        p_unit_price: parseFloat(draft.price) || 0,
+                        p_timeout_sec: sec.approvalTimeoutSec
+                    });
+
+                    if (error) {
+                        showOnScreenNotification('❌ Security RPC error: ' + error.message, true);
+                        return;
+                    }
+
+                    if (!rpcRes || !rpcRes.success) {
+                        const code = rpcRes ? rpcRes.code : '';
+                        if (code === 'ALREADY_WAITING_APPROVAL') {
+                            window.currentSessionState = {
+                                ...(window.currentSessionState || {}),
+                                table_id: targetSessionId,
+                                session_mode: 'WAITING_APPROVAL',
+                                pending_device_id: rpcRes.pending_device_id,
+                                pending_expires_at: rpcRes.pending_expires_at
+                            };
+                            closeConfirmOrderModal();
+                            if (rpcRes.pending_device_id === myDeviceId) {
+                                window.__wasWaitingForCounterApproval = true;
+                                openCustomerWaitingModal(rpcRes.pending_expires_at);
+                            } else {
+                                showOnScreenNotification(rpcRes.message || '⏳ Someone at your table just sent the first order — waiting for approval', false);
+                            }
+                            updateCustomerSecurityBanner();
+                            renderCustomerMenu();
+                            return;
+                        }
+                        if (code === 'HOST_ALREADY_ACTIVE') {
+                            window.currentSessionState = {
+                                ...(window.currentSessionState || {}),
+                                table_id: targetSessionId,
+                                host_device_id: rpcRes.host_device_id || 'OTHER_HOST',
+                                session_mode: 'HOST_LOCKED'
+                            };
+                            closeConfirmOrderModal();
+                            showOnScreenNotification(rpcRes.message || '🔒 Host Active — ask table host to order', true);
+                            updateCustomerSecurityBanner();
+                            renderCustomerMenu();
+                            return;
+                        }
+                        if (code !== 'ALREADY_HOST') {
+                            closeConfirmOrderModal();
+                            showOnScreenNotification((rpcRes && rpcRes.message) ? rpcRes.message : '❌ Unable to place order.', true);
+                            updateCustomerSecurityBanner();
+                            renderCustomerMenu();
+                            return;
+                        }
+                    } else {
+                        window.__wasWaitingForCounterApproval = true;
+                        window.currentSessionState = {
+                            ...(window.currentSessionState || {}),
+                            table_id: rpcRes.table_id || targetSessionId,
+                            session_mode: 'WAITING_APPROVAL',
+                            pending_device_id: myDeviceId,
+                            pending_expires_at: rpcRes.pending_expires_at
+                        };
+                        closeConfirmOrderModal();
+                        if (draft.qtyInputId) {
+                            const qtyEl = document.getElementById(draft.qtyInputId);
+                            if (qtyEl) qtyEl.value = '1';
+                        }
+                        updateCustomerSecurityBanner();
+                        renderCustomerMenu();
+                        openCustomerWaitingModal(
+                            rpcRes.pending_expires_at,
+                            `${draft.qty}x ${draft.dishName} [${String(draft.size || 'M').toUpperCase()}]`
+                        );
+                        return;
+                    }
+                }
+
+                // Dining Table First Order when Admin Approval toggle is OFF -> claim host atomically
+                if (!accessState.isRoom && !accessState.hostId && !sec.requireFirstOrderApproval) {
+                    const { data: claimRes, error: claimErr } = await supabaseClient.rpc('claim_table_host_direct', {
+                        p_table_id: targetSessionId,
+                        p_hotel_id: hotelGlobalScopeID,
+                        p_device_id: myDeviceId
+                    });
+                    if (claimErr) {
+                        showOnScreenNotification('❌ Host lock check failed: ' + claimErr.message, true);
+                        return;
+                    }
+                    if (!claimRes || !claimRes.success) {
+                        closeConfirmOrderModal();
+                        showOnScreenNotification((claimRes && claimRes.message) ? claimRes.message : '🔒 Unable to place order.', true);
+                        const refreshed = await resolveCustomerCanonicalSessionInfo();
+                        window.currentSessionState = refreshed.sessionRow;
+                        updateCustomerSecurityBanner();
+                        renderCustomerMenu();
+                        return;
+                    }
+                    window.currentSessionState = {
+                        ...(window.currentSessionState || {}),
+                        table_id: claimRes.table_id || targetSessionId,
+                        host_device_id: myDeviceId,
+                        session_mode: 'HOST_LOCKED'
+                    };
+                }
+
+                // Verified Host (Table or Room): Submit atomically through server RPC
+                const { data: orderRes, error: orderRpcErr } = await supabaseClient.rpc('submit_verified_host_order', {
+                    p_table_id: targetSessionId,
+                    p_hotel_id: hotelGlobalScopeID,
+                    p_order_table_id: orderTableId,
+                    p_device_id: myDeviceId,
+                    p_dish_name: draft.dishName,
+                    p_size: String(draft.size || 'M').toUpperCase(),
+                    p_qty: parseInt(draft.qty) || 1,
+                    p_unit_price: parseFloat(draft.price) || 0
+                });
+
+                if (orderRpcErr) {
+                    showOnScreenNotification('❌ Order RPC failed: ' + orderRpcErr.message, true);
+                    return;
+                }
+                if (!orderRes || !orderRes.success) {
+                    closeConfirmOrderModal();
+                    showOnScreenNotification((orderRes && orderRes.message) ? orderRes.message : '🔒 Host verification required.', true);
+                    const refreshed = await resolveCustomerCanonicalSessionInfo();
+                    window.currentSessionState = refreshed.sessionRow;
+                    updateCustomerSecurityBanner();
+                    renderCustomerMenu();
+                    return;
+                }
+
+                if (Array.isArray(orderRes.live_bill)) {
+                    localLiveRunningBill = orderRes.live_bill;
+                }
+                closeConfirmOrderModal();
+                showOnScreenNotification(`🛒 Added: ${draft.dishName} [${String(draft.size).toUpperCase()}] × ${draft.qty} sent to kitchen!`);
+                if (draft.qtyInputId) {
+                    const qtyEl = document.getElementById(draft.qtyInputId);
+                    if (qtyEl) qtyEl.value = '1';
+                }
+                updateCustomerSecurityBanner();
+                renderCustomerMenu();
+            } catch (err) {
+                console.error('Order dispatch error:', err);
+                showOnScreenNotification('❌ Order dispatch failed. Please retry.', true);
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerText = '✅ Confirm Order';
+                }
+            }
+        }
+
+        // ===================================================================
+        // 🛡️ ADMIN SECURITY PANELS: APPROVAL QUEUE, RESET HOST, ROOM CHECK-IN
+        // ===================================================================
+        async function renderAdminPendingApprovalsQueue(waitingOrders, cloudSessions) {
+            const container = document.getElementById('adminPendingApprovalsContainer');
+            if (!container) return;
+
+            if (window.adminApprovalTickerTimer) {
+                clearInterval(window.adminApprovalTickerTimer);
+                window.adminApprovalTickerTimer = null;
+            }
+
+            const nowMs = Date.now();
+            const safeWaiting = Array.isArray(waitingOrders) ? waitingOrders : [];
+            const activeCards = [];
+
+            for (const ord of safeWaiting) {
+                const matchedSess = findMatchingCloudSessionRow(cloudSessions, hotelGlobalScopeID, ord.table_id);
+                if (!matchedSess || matchedSess.session_mode !== 'WAITING_APPROVAL') continue;
+                const expMs = matchedSess.pending_expires_at ? Date.parse(matchedSess.pending_expires_at) : 0;
+                if (!expMs || expMs <= nowMs) continue;
+
+                activeCards.push({
+                    order: ord,
+                    session: matchedSess,
+                    expiresMs: expMs
+                });
+            }
+
+            if (activeCards.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+
+            const orderIds = activeCards.map(c => c.order.id);
+            let itemsByOrder = {};
+            try {
+                const { data: items } = await supabaseClient
+                    .from('order_items')
+                    .select('order_id, dish_name, size, qty, unit_price')
+                    .in('order_id', orderIds);
+                if (Array.isArray(items)) {
+                    items.forEach(it => {
+                        if (!itemsByOrder[it.order_id]) itemsByOrder[it.order_id] = [];
+                        itemsByOrder[it.order_id].push(it);
+                    });
+                }
+            } catch (e) {
+                console.log('Pending approval items lookup warning:', e);
+            }
+
+            let html = '';
+            activeCards.forEach(({ order, session, expiresMs }) => {
+                const normParts = normalizeTableKeyParts(order.table_id);
+                const unitLabel = normParts.floor
+                    ? `Table ${normParts.unit} (${normParts.floor})`
+                    : `Table ${normParts.unit}`;
+                const orderItems = itemsByOrder[order.id] || [];
+                let totalOrderAmt = 0;
+                const dishSummary = orderItems.map(it => {
+                    let uPrice = parseFloat(it.unit_price) || 0;
+                    if (!uPrice && Array.isArray(menuCategories)) {
+                        for (const cat of menuCategories) {
+                            const m = (cat && Array.isArray(cat.items))
+                                ? cat.items.find(d => d && d.name && it.dish_name && d.name.trim().toLowerCase() === it.dish_name.trim().toLowerCase())
+                                : null;
+                            if (m) {
+                                uPrice = parseFloat(m[String(it.size || 'M').toLowerCase()]) || parseFloat(m.m) || 0;
+                                break;
+                            }
+                        }
+                    }
+                    totalOrderAmt += uPrice * (parseInt(it.qty) || 1);
+                    return `${it.qty}x ${it.dish_name} [${String(it.size || 'M').toUpperCase()}]`;
+                }).join(', ') || 'New Order';
+
+                const remSec = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
+                const safeOrdId = escapeJsSingleQuote(order.id);
+                const safeSessId = escapeJsSingleQuote(session.table_id);
+                const safeOrdTbl = escapeJsSingleQuote(order.table_id);
+                const safeDevId = escapeJsSingleQuote(session.pending_device_id || '');
+                const rejectCount = getAdminConsecutiveRejects(session.table_id);
+
+                html += `
+                <div class="rf-approval-card" data-expires-ms="${expiresMs}">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                        <strong style="color:#92400e; font-size:13px;">🔔 ${escapeHtml(unitLabel)} — New First Order</strong>
+                        <span class="rf-approval-countdown-pill" data-expires-ms="${expiresMs}" style="background:#f59e0b; color:#fff; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:800;">
+                            ⏱️ ${remSec}s left
+                        </span>
+                    </div>
+                    <div style="font-size:13px; font-weight:700; color:#1e293b; margin-bottom:10px;">
+                        ${escapeHtml(dishSummary)} <span style="color:#15803d;">(₹${Math.round(totalOrderAmt)})</span>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" onclick="adminApproveFirstOrder('${safeOrdId}', '${safeSessId}')"
+                            style="flex:2; min-width:140px; background:#16a34a; color:#fff; border:none; border-radius:8px; padding:9px 10px; font-size:12px; font-weight:800; cursor:pointer;">
+                            ✅ Approve &amp; Lock Host
+                        </button>
+                        <button type="button" onclick="adminRejectFirstOrder('${safeOrdId}', '${safeSessId}', '${safeOrdTbl}', '${safeDevId}', false)"
+                            style="flex:1; min-width:90px; background:#ef4444; color:#fff; border:none; border-radius:8px; padding:9px 10px; font-size:12px; font-weight:800; cursor:pointer;">
+                            ❌ Reject
+                        </button>
+                        <button type="button" onclick="adminRejectFirstOrder('${safeOrdId}', '${safeSessId}', '${safeOrdTbl}', '${safeDevId}', true)"
+                            style="flex:1; min-width:115px; background:#1e293b; color:#fff; border:none; border-radius:8px; padding:9px 10px; font-size:12px; font-weight:800; cursor:pointer;">
+                            🚫 Reject &amp; Block
+                        </button>
+                    </div>
+                    ${rejectCount >= 2 ? `
+                    <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #d97706; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <span style="font-size:11px; font-weight:700; color:#92400e;">Multiple fake requests rejected on this table.</span>
+                        <button type="button" onclick="adminToggleEmptyTableLock('${escapeJsSingleQuote(order.table_id)}', true)"
+                            style="background:#7c2d12; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-size:11px; font-weight:800; cursor:pointer;">
+                            🔒 Lock Empty Table
+                        </button>
+                    </div>` : ''}
+                </div>`;
+            });
+
+            container.innerHTML = html;
+
+            window.adminApprovalTickerTimer = setInterval(() => {
+                const pills = container.querySelectorAll('.rf-approval-countdown-pill');
+                if (!pills.length) {
+                    clearInterval(window.adminApprovalTickerTimer);
+                    window.adminApprovalTickerTimer = null;
+                    return;
+                }
+                let needsRefresh = false;
+                pills.forEach(p => {
+                    const exp = parseInt(p.getAttribute('data-expires-ms')) || 0;
+                    const rem = Math.max(0, Math.ceil((exp - Date.now()) / 1000));
+                    p.innerText = rem > 0 ? `⏱️ ${rem}s left` : '⌛ Expired';
+                    if (rem === 0) needsRefresh = true;
+                });
+                if (needsRefresh) {
+                    clearInterval(window.adminApprovalTickerTimer);
+                    window.adminApprovalTickerTimer = null;
+                    queueDebouncedBillRender();
+                }
+            }, 1000);
+        }
+
+        function renderAdminRoomPinLockAlerts(pinRows) {
+            const container = document.getElementById('adminRoomPinLockAlertsContainer');
+            if (!container) return;
+            const nowMs = Date.now();
+            const lockedRooms = (Array.isArray(pinRows) ? pinRows : []).filter(p => p && p.locked_until && Date.parse(p.locked_until) > nowMs);
+            if (lockedRooms.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+            let html = '';
+            lockedRooms.forEach(p => {
+                const rem = parseSessionRemainderAfterHotel(p.table_id, hotelGlobalScopeID) || p.table_id;
+                const parts = normalizeTableKeyParts(rem);
+                const minsLeft = Math.max(1, Math.ceil((Date.parse(p.locked_until) - nowMs) / 60000));
+                html += `
+                <div class="rf-pin-lock-alert-card">
+                    <div>
+                        <strong>🚨 Room ${escapeHtml(parts.unit)} (${escapeHtml(parts.floor || 'Stay')}) PIN Locked</strong><br>
+                        <span>5 wrong PIN attempts detected • Locked for ~${minsLeft}m</span>
+                    </div>
+                    <button type="button" onclick="openAdminRoomCheckInModal('${escapeJsSingleQuote(parts.floor)}', '${escapeJsSingleQuote(parts.unit)}', '${escapeJsSingleQuote(p.guest_name || '')}', true)"
+                        style="background:#dc2626; color:#fff; border:none; border-radius:8px; padding:7px 11px; font-size:11px; font-weight:800; cursor:pointer;">
+                        🔓 Reset / Update PIN
+                    </button>
+                </div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        async function adminApproveFirstOrder(orderId, sessionTableId) {
+            if (!orderId || !sessionTableId) return;
+            window.__pendingApprovalInFlight = window.__pendingApprovalInFlight || {};
+            if (window.__pendingApprovalInFlight[orderId]) return;
+            if (!(await ensureAdminAuthenticatedForSecurityWrite())) return;
+            window.__pendingApprovalInFlight[orderId] = true;
+            try {
+                showOnScreenNotification('⏳ Approving first order & locking Table Host...', false);
+                const { data: res, error } = await supabaseClient.rpc('approve_pending_first_order', {
+                    p_order_id: orderId,
+                    p_table_id: sessionTableId
+                });
+                if (error) {
+                    showOnScreenNotification('❌ Approval failed: ' + error.message, true);
+                    return;
+                }
+                if (!res || !res.success) {
+                    showOnScreenNotification((res && res.message) ? res.message : '⚠️ Request already expired.', true);
+                    queueDebouncedBillRender();
+                    return;
+                }
+                setAdminConsecutiveRejects(sessionTableId, 0);
+                showOnScreenNotification('✅ Approved! Order fired to Kitchen & Table Host locked.', false);
+                if (typeof fetchActiveKitchenOrdersQueue === 'function' && isKDSActive) fetchActiveKitchenOrdersQueue();
+                queueDebouncedBillRender();
+            } catch (err) {
+                console.error('Approve order exception:', err);
+                showOnScreenNotification('❌ Error approving order.', true);
+            } finally {
+                delete window.__pendingApprovalInFlight[orderId];
+            }
+        }
+
+        async function adminRejectFirstOrder(orderId, sessionTableId, orderTableId, deviceId, shouldBlock) {
+            if (!orderId || !sessionTableId) return;
+            if (!(await ensureAdminAuthenticatedForSecurityWrite())) return;
+            try {
+                if (shouldBlock && !confirm('🚫 Reject this order and block this device from ordering for 24 hours?')) {
+                    return;
+                }
+                const { error: ordUpdErr } = await supabaseClient
+                    .from('active_orders')
+                    .update({ status: 'CANCELLED' })
+                    .eq('id', orderId);
+                if (ordUpdErr) {
+                    showOnScreenNotification('❌ Failed to update order status: ' + ordUpdErr.message, true);
+                    return;
+                }
+
+                const { error: sessUpdErr } = await supabaseClient
+                    .from('table_sessions')
+                    .update({
+                        session_mode: 'IDLE',
+                        pending_device_id: null,
+                        pending_expires_at: null
+                    })
+                    .eq('table_id', sessionTableId);
+                if (sessUpdErr) {
+                    showOnScreenNotification('❌ Failed to reset table session: ' + sessUpdErr.message, true);
+                    return;
+                }
+
+                if (shouldBlock && deviceId) {
+                    const blockedUntil = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+                    const { error: blkErr } = await supabaseClient
+                        .from('blocked_order_devices')
+                        .upsert({
+                            hotel_id: hotelGlobalScopeID,
+                            device_id: deviceId,
+                            blocked_until: blockedUntil,
+                            reason: 'Rejected fake first order by Admin'
+                        }, { onConflict: 'hotel_id,device_id' });
+                    if (blkErr) {
+                        showOnScreenNotification('⚠️ Order rejected, but device block failed: ' + blkErr.message, true);
+                    } else {
+                        showOnScreenNotification('🚫 Order rejected & device blocked for 24h.', false);
+                    }
+                } else {
+                    setAdminConsecutiveRejects(sessionTableId, getAdminConsecutiveRejects(sessionTableId) + 1);
+                    showOnScreenNotification('❌ First order rejected.', false);
+                }
+                queueDebouncedBillRender();
+            } catch (err) {
+                console.error('Reject order exception:', err);
+                showOnScreenNotification('❌ Failed to reject order.', true);
+            }
+        }
+
+        async function adminResetTableOrRoomHost(tableKey) {
+            if (!tableKey) return;
+            if (!(await ensureAdminAuthenticatedForSecurityWrite())) return;
+            const norm = normalizeTableKeyParts(tableKey);
+            const isRoom = isRoomUnit(norm.unit);
+            const label = isRoom ? `Room ${norm.unit}` : `Table ${norm.unit}`;
+            if (!confirm(`Reset Host for ${label}?\n\nExisting bill and discount will stay safe; a new phone can become the Host.`)) {
+                return;
+            }
+            try {
+                const { sessionRow, resolvedSessionId } = await resolveCustomerCanonicalSessionInfo(tableKey);
+                const targetId = (sessionRow && sessionRow.table_id) ? sessionRow.table_id : resolvedSessionId;
+                const nextMode = (sessionRow && sessionRow.is_room_checked_in) ? 'ROOM_CHECKED_IN' : 'IDLE';
+
+                const { error } = await supabaseClient
+                    .from('table_sessions')
+                    .update({
+                        host_device_id: null,
+                        host_verified_at: null,
+                        session_mode: nextMode
+                    })
+                    .eq('table_id', targetId);
+
+                if (error) {
+                    showOnScreenNotification('❌ Reset Host failed: ' + error.message, true);
+                    return;
+                }
+                showOnScreenNotification(`🔄 Host reset for ${label}! Existing bill & discount preserved.`, false);
+                queueDebouncedBillRender();
+            } catch (err) {
+                console.error('Reset Host error:', err);
+                showOnScreenNotification('❌ Unable to reset host.', true);
+            }
+        }
+
+        async function adminToggleEmptyTableLock(tableKey, shouldLock) {
+            if (!tableKey) return;
+            if (!(await ensureAdminAuthenticatedForSecurityWrite())) return;
+            const norm = normalizeTableKeyParts(tableKey);
+            try {
+                const { sessionRow, resolvedSessionId } = await resolveCustomerCanonicalSessionInfo(tableKey);
+                const targetId = (sessionRow && sessionRow.table_id) ? sessionRow.table_id : resolvedSessionId;
+
+                if (shouldLock) {
+                    let lockErr = null;
+                    if (sessionRow) {
+                        const { error } = await supabaseClient
+                            .from('table_sessions')
+                            .update({
+                                host_device_id: 'ADMIN_LOCKED',
+                                session_mode: 'HOST_LOCKED',
+                                pending_device_id: null,
+                                pending_expires_at: null
+                            })
+                            .eq('table_id', targetId);
+                        lockErr = error;
+                    } else {
+                        const { error } = await supabaseClient
+                            .from('table_sessions')
+                            .upsert({
+                                table_id: targetId,
+                                live_bill: [],
+                                discount_claimed: 0,
+                                waiter_bell: false,
+                                payment_status: 'PENDING',
+                                host_device_id: 'ADMIN_LOCKED',
+                                session_mode: 'HOST_LOCKED'
+                            }, { onConflict: 'table_id' });
+                        lockErr = error;
+                    }
+                    if (lockErr) {
+                        showOnScreenNotification('❌ Table lock failed: ' + lockErr.message, true);
+                        return;
+                    }
+                    showOnScreenNotification(`🔒 Table ${norm.unit} locked to View-Only mode.`, false);
+                } else {
+                    if (sessionRow) {
+                        const nextMode = sessionRow.is_room_checked_in ? 'ROOM_CHECKED_IN' : 'IDLE';
+                        const { error } = await supabaseClient
+                            .from('table_sessions')
+                            .update({
+                                host_device_id: null,
+                                session_mode: nextMode
+                            })
+                            .eq('table_id', targetId);
+                        if (error) {
+                            showOnScreenNotification('❌ Table unlock failed: ' + error.message, true);
+                            return;
+                        }
+                    }
+                    showOnScreenNotification(`🔓 Table ${norm.unit} unlocked!`, false);
+                }
+                queueDebouncedBillRender();
+            } catch (err) {
+                console.error('Toggle lock error:', err);
+                showOnScreenNotification('❌ Failed to update table lock.', true);
+            }
+        }
+
+        function openAdminRoomCheckInModal(floorName, unitId, existingGuestName = '', isAlreadyCheckedIn = false) {
+            const cleanFloor = String(floorName || '').trim();
+            const cleanUnit = String(unitId || '').trim();
+            window.adminCheckInModalContext = {
+                floorName: cleanFloor,
+                unitId: cleanUnit,
+                compoundKey: cleanFloor ? `${cleanFloor}_${cleanUnit}` : cleanUnit,
+                isAlreadyCheckedIn: !!isAlreadyCheckedIn
+            };
+
+            const titleEl = document.getElementById('adminRoomCheckInTitle');
+            const subEl = document.getElementById('adminRoomCheckInSubtitle');
+            const pinEl = document.getElementById('adminRoomCheckInPinInput');
+            const guestEl = document.getElementById('adminRoomCheckInGuestInput');
+            const resetRow = document.getElementById('adminRoomResetHostOnPinRow');
+            const resetChk = document.getElementById('adminRoomResetHostOnPinCheckbox');
+
+            if (titleEl) titleEl.innerText = isAlreadyCheckedIn ? `🔑 Update Check-In Digits — Room ${cleanUnit}` : `🔑 Check-In — Room ${cleanUnit}`;
+            if (subEl) subEl.innerText = cleanFloor ? `Wing/Floor: ${cleanFloor}` : 'Enter guest mobile last 4 digits to unlock ordering';
+            if (pinEl) pinEl.value = '';
+            if (guestEl) guestEl.value = existingGuestName || '';
+            if (resetRow) resetRow.style.display = isAlreadyCheckedIn ? 'flex' : 'none';
+            if (resetChk) resetChk.checked = false;
+
+            const modal = document.getElementById('adminRoomCheckInModal');
+            if (modal) {
+                modal.style.display = 'flex';
+                if (pinEl) setTimeout(() => pinEl.focus(), 60);
+            }
+        }
+
+        function closeAdminRoomCheckInModal() {
+            const modal = document.getElementById('adminRoomCheckInModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        async function saveAdminRoomCheckIn() {
+            const ctx = window.adminCheckInModalContext;
+            if (!ctx) return;
+            if (!(await ensureAdminAuthenticatedForSecurityWrite())) return;
+            const pinEl = document.getElementById('adminRoomCheckInPinInput');
+            const guestEl = document.getElementById('adminRoomCheckInGuestInput');
+            const resetChk = document.getElementById('adminRoomResetHostOnPinCheckbox');
+            const saveBtn = document.getElementById('adminRoomCheckInSaveBtn');
+
+            const pin = pinEl ? pinEl.value.replace(/[^0-9]/g, '') : '';
+            const guestName = guestEl ? guestEl.value.trim() : '';
+            const shouldResetHost = !!(resetChk && resetChk.checked);
+
+            if (pin.length !== 4) {
+                alert('⚠️ Please enter the exact 4 digits of the guest mobile number.');
+                if (pinEl) pinEl.focus();
+                return;
+            }
+
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.innerText = '⏳ Saving...';
+            }
+
+            try {
+                const { sessionRow, resolvedSessionId } = await resolveCustomerCanonicalSessionInfo(ctx.compoundKey);
+                const targetSessionId = (sessionRow && sessionRow.table_id) ? sessionRow.table_id : resolvedSessionId;
+
+                const { error: pinErr } = await supabaseClient
+                    .from('room_access_pins')
+                    .upsert({
+                        table_id: targetSessionId,
+                        hotel_id: hotelGlobalScopeID,
+                        pin_last4: pin,
+                        guest_name: guestName || null,
+                        failed_attempts: 0,
+                        locked_until: null,
+                        updated_at: new Date().toISOString()
+                    }, { onConflict: 'table_id' });
+
+                if (pinErr) {
+                    alert('❌ Failed to save Room PIN: ' + pinErr.message);
+                    return;
+                }
+
+                if (sessionRow) {
+                    const updateObj = { is_room_checked_in: true };
+                    if (!sessionRow.host_device_id || sessionRow.host_device_id === 'ADMIN_LOCKED' || shouldResetHost) {
+                        updateObj.host_device_id = null;
+                        updateObj.host_verified_at = null;
+                        updateObj.session_mode = 'ROOM_CHECKED_IN';
+                    }
+                    const { error: sessErr } = await supabaseClient
+                        .from('table_sessions')
+                        .update(updateObj)
+                        .eq('table_id', targetSessionId);
+                    if (sessErr) {
+                        alert('❌ Failed to update room session: ' + sessErr.message);
+                        return;
+                    }
+                } else {
+                    const { error: insErr } = await supabaseClient
+                        .from('table_sessions')
+                        .upsert({
+                            table_id: targetSessionId,
+                            live_bill: [],
+                            discount_claimed: 0,
+                            waiter_bell: false,
+                            payment_status: 'PENDING',
+                            is_room_checked_in: true,
+                            session_mode: 'ROOM_CHECKED_IN'
+                        }, { onConflict: 'table_id' });
+                    if (insErr) {
+                        alert('❌ Failed to create room session: ' + insErr.message);
+                        return;
+                    }
+                }
+
+                closeAdminRoomCheckInModal();
+                showOnScreenNotification(`✅ Room ${ctx.unitId} checked in! PIN (${pin}) active.`, false);
+                queueDebouncedBillRender();
+            } catch (err) {
+                console.error('Room Check-In save error:', err);
+                alert('❌ Error saving Room Check-In.');
+            } finally {
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.innerText = '✅ Save Check-In';
+                }
+            }
+        }
+
+        function renderAdminSelectedUnitSecurityControls(selectedTableKey, sessionData, pinRow) {
+            const box = document.getElementById('adminSelectedUnitSecurityControls');
+            if (!box) return;
+            if (!selectedTableKey) {
+                box.style.display = 'none';
+                box.innerHTML = '';
+                return;
+            }
+            const norm = normalizeTableKeyParts(selectedTableKey);
+            const floorObj = findMatchingFloorForCustomerTable(selectedTableKey);
+            const isRoom = isRoomUnit(norm.unit, floorObj);
+            const hostId = sessionData ? (sessionData.host_device_id || null) : null;
+            const isCheckedIn = !!(sessionData && sessionData.is_room_checked_in === true);
+            const isPinLocked = !!(pinRow && pinRow.locked_until && Date.parse(pinRow.locked_until) > Date.now());
+            const safeKey = escapeJsSingleQuote(selectedTableKey);
+            const safeFloor = escapeJsSingleQuote(norm.floor);
+            const safeUnit = escapeJsSingleQuote(norm.unit);
+            const safeGuest = escapeJsSingleQuote((pinRow && pinRow.guest_name) || '');
+
+            let statusText = '';
+            let buttonsHtml = '';
+
+            if (isRoom) {
+                if (!isCheckedIn) {
+                    statusText = '⚪ <b>Vacant Room</b> — Ordering Hard-Locked';
+                    buttonsHtml = `<button type="button" onclick="openAdminRoomCheckInModal('${safeFloor}', '${safeUnit}', '', false)" style="background:#8e44ad; color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:800; cursor:pointer;">🔑 Check-In Guest</button>`;
+                } else {
+                    const guestTag = (pinRow && pinRow.guest_name) ? ` (${escapeHtml(pinRow.guest_name)})` : '';
+                    if (isPinLocked) {
+                        statusText = `🚨 <b>Room PIN Locked</b>${guestTag} — 5 wrong tries`;
+                    } else if (hostId && hostId !== 'ADMIN_LOCKED') {
+                        statusText = `🛏️ <b>Room Host Verified</b>${guestTag}`;
+                    } else {
+                        statusText = `🛏️ <b>Checked-In</b>${guestTag} — Awaiting Guest 4-Digit PIN`;
+                    }
+                    if (hostId) {
+                        buttonsHtml += `<button type="button" onclick="adminResetTableOrRoomHost('${safeKey}')" style="background:#f59e0b; color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:800; cursor:pointer;">🔄 Reset Host</button>`;
+                    }
+                    buttonsHtml += `<button type="button" onclick="openAdminRoomCheckInModal('${safeFloor}', '${safeUnit}', '${safeGuest}', true)" style="background:#7c3aed; color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:800; cursor:pointer;">🔑 Update Check-In Digits</button>`;
+                }
+            } else {
+                if (hostId === 'ADMIN_LOCKED') {
+                    statusText = '🔒 <b>Table Locked</b> (View-Only Anti-Spam Mode)';
+                    buttonsHtml = `<button type="button" onclick="adminToggleEmptyTableLock('${safeKey}', false)" style="background:#16a34a; color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:800; cursor:pointer;">🔓 Unlock Table</button>`;
+                } else if (hostId) {
+                    statusText = '👑 <b>Table Host Active</b> — Direct ordering locked to Host phone';
+                    buttonsHtml = `<button type="button" onclick="adminResetTableOrRoomHost('${safeKey}')" style="background:#f59e0b; color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:800; cursor:pointer;">🔄 Reset Table Host</button>`;
+                } else if (sessionData && sessionData.session_mode === 'WAITING_APPROVAL') {
+                    statusText = '⏳ <b>Waiting Counter Approval</b> for 1st Order';
+                    buttonsHtml = `<button type="button" onclick="adminToggleEmptyTableLock('${safeKey}', true)" style="background:#475569; color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:800; cursor:pointer;">🔒 Lock Empty Table</button>`;
+                } else {
+                    statusText = '⚪ <b>Empty / No Host Assigned</b>';
+                    buttonsHtml = `<button type="button" onclick="adminToggleEmptyTableLock('${safeKey}', true)" style="background:#475569; color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:11px; font-weight:800; cursor:pointer;">🔒 Lock Empty Table</button>`;
+                }
+            }
+
+            box.style.display = 'block';
+            box.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span style="color:#334155;">${statusText}</span>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">${buttonsHtml}</div>
+                </div>`;
+        }
+
+        // ===================================================================
+        // 🛒 CUSTOMER ORDER COMMIT PIPELINE (CONFIRM + ROOM PIN + 90s GUARD)
         // ===================================================================
         async function executeCustomerOrderCommitLink(priceDomId, dishName, qtyInputFieldId) {
-            let selectorNode = document.getElementById(priceDomId).parentElement.nextElementSibling;
+            const priceEl = document.getElementById(priceDomId);
+            const selectorNode = (priceEl && priceEl.parentElement) ? priceEl.parentElement.nextElementSibling : null;
+            if (!selectorNode) {
+                showOnScreenNotification('⚠️ Unable to read dish selection. Please refresh menu.', true);
+                return;
+            }
             let size = selectorNode.getAttribute('data-selected-size');
-            let price = parseInt(selectorNode.getAttribute('data-selected-price'));
+            let price = parseFloat(selectorNode.getAttribute('data-selected-price'));
 
-            // Read the modern live active UI input counter element metrics safely
             let qtySelectorElement = document.getElementById(qtyInputFieldId);
             let selectedQuantityToken = qtySelectorElement ? (parseInt(qtySelectorElement.value) || 1) : 1;
 
@@ -4485,21 +6429,50 @@
                 return;
             }
 
-            if (!size) {
-                let bluePrint = menuCategories[cIdx].items[iIdx];
-                size = bluePrint.mActive && bluePrint.m > 0 ? 'm' : (bluePrint.sActive && bluePrint.s > 0 ? 's' : 'l');
-                price = bluePrint[size];
+            if (!size || isNaN(price)) {
+                size = orderedBlueprint.mActive && orderedBlueprint.m > 0 ? 'm' : (orderedBlueprint.sActive && orderedBlueprint.s > 0 ? 's' : 'l');
+                price = parseFloat(orderedBlueprint[size]) || 0;
             }
-            // 🕒 Standard Table Identity (ayah_T1 format - matches Admin Panel & KDS 1:1)
-            let standardTableKey = normalizeTableKeyParts(window.clientCurrentActiveTable || clientCurrentActiveTable || "T1").key;
+
             const resolvedDishName = (orderedBlueprint && orderedBlueprint.name) ? orderedBlueprint.name : dishName;
+            const accessState = getCustomerOrderAccessState();
 
-            await appendDishToBillInvoice(resolvedDishName, size, price, standardTableKey, selectedQuantityToken);
-            await dispatchKdsTicketDirectly(standardTableKey, resolvedDishName, size, selectedQuantityToken);
+            if (accessState.mode === 'ROOM_VACANT') {
+                showOnScreenNotification('🔒 Room Check-In Pending — Contact Reception to unlock ordering.', true);
+                return;
+            }
+            if (accessState.mode === 'ADMIN_LOCKED') {
+                showOnScreenNotification('🔒 Ordering is currently paused by staff.', true);
+                return;
+            }
+            if (accessState.mode === 'TABLE_GUEST') {
+                showOnScreenNotification('🔒 Host Active — Ask table host to order.', true);
+                return;
+            }
+            if (accessState.mode === 'WAITING_OTHER_APPROVAL') {
+                showOnScreenNotification('⏳ Someone at your table just sent the first order — waiting for approval.', false);
+                return;
+            }
+            if (accessState.mode === 'WAITING_MY_APPROVAL') {
+                openCustomerWaitingModal(window.currentSessionState && window.currentSessionState.pending_expires_at);
+                return;
+            }
 
-            showOnScreenNotification(`🛒 Added: ${resolvedDishName} [${size.toUpperCase()}] × ${selectedQuantityToken} directly to your bill!`);
+            const draft = {
+                dishName: resolvedDishName,
+                size: size,
+                price: price,
+                qty: selectedQuantityToken,
+                qtyInputId: qtyInputFieldId
+            };
+            window.pendingConfirmOrderDraft = draft;
 
-            if (qtySelectorElement) qtySelectorElement.value = "1";
+            if (accessState.mode === 'ROOM_NEEDS_PIN') {
+                openCustomerRoomPinModal();
+                return;
+            }
+
+            openConfirmOrderModal(draft);
         }
 
         // ===================================================================
@@ -4528,7 +6501,7 @@
 
                 if (bp && targetSize) {
                     let fixedUnitPrice = parseFloat(bp[targetSize]) || 0;
-                    let cleanTableId = selectedTargetTable.includes('_') ? selectedTargetTable.split('_')[1] : selectedTargetTable;
+                    let cleanTableId = normalizeTableKeyParts(selectedTargetTable).unit || selectedTargetTable;
 
                     // 1. Always append dish to the live Running Bill
                     await appendDishToBillInvoice(targetDishName, targetSize, fixedUnitPrice, selectedTargetTable, 1);
@@ -4559,7 +6532,7 @@
         // 🔍 Extra KDS Verification Handler (Aapke confirmation ke liye)
         function confirmKdsVisibilityStatus() {
             let selectedTable = document.getElementById('waiterTableSelect').value;
-            let cleanTableId = selectedTable.includes('_') ? selectedTable.split('_')[1] : selectedTable;
+            let cleanTableId = normalizeTableKeyParts(selectedTable).unit || selectedTable;
             alert(`🟢 KDS REALTIME STATUS:\n\nHotel Scope: ${hotelGlobalScopeID}\nTarget Table: ${cleanTableId}\n\nAny item injected from here will immediately trigger the Kitchen Siren and display on the KDS screen.`);
         }
 
@@ -4665,6 +6638,14 @@
                             .delete()
                             .in('table_id', sessionIdsToDelete);
                         if (delSessErr) console.warn("⚠️ Table session delete warning:", delSessErr.message);
+
+                        const { error: delPinErr } = await supabaseClient
+                            .from('room_access_pins')
+                            .delete()
+                            .in('table_id', sessionIdsToDelete);
+                        if (delPinErr) console.warn("⚠️ Room access PIN delete warning:", delPinErr.message);
+
+                        sessionIdsToDelete.forEach(sid => setAdminConsecutiveRejects(sid, 0));
                     }
 
                     // STEP 3: DELETE ALL MATCHING ACTIVE ORDERS FROM KITCHEN (KDS)
@@ -4682,8 +6663,10 @@
 
                     if (ordersToClear.length > 0) {
                         const orderIds = ordersToClear.map(o => o.id);
-                        await supabaseClient.from('order_items').delete().in('order_id', orderIds);
-                        await supabaseClient.from('active_orders').delete().in('id', orderIds);
+                        const { error: delItemsErr } = await supabaseClient.from('order_items').delete().in('order_id', orderIds);
+                        if (delItemsErr) console.warn("⚠️ Order items delete warning:", delItemsErr.message);
+                        const { error: delOrdersErr } = await supabaseClient.from('active_orders').delete().in('id', orderIds);
+                        if (delOrdersErr) console.warn("⚠️ Active orders delete warning:", delOrdersErr.message);
                     }
 
                     // STEP 4: UPDATE UI STATE TO EMPTY (ORANGE) & FLUSH ALL PAYMENT TOKENS
@@ -4697,6 +6680,12 @@
                                 if (isMatchedUnit) {
                                     t.state = 0;
                                     t.waiterBell = false;
+                                    t.isRoomCheckedIn = false;
+                                    t.hasWaitingApproval = false;
+                                    t.hostDeviceId = null;
+                                    t.sessionMode = 'IDLE';
+                                    t.isPinLocked = false;
+                                    t.guestName = '';
                                     delete t.custom_color;
 
                                     localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + currentCompoundKey);
@@ -4862,6 +6851,14 @@
                 const targetDisc = parseInt(cloudData.targetDisc) || 0;
                 const paymentStatusToken = cloudData.paymentStatusToken || 'PENDING';
                 const safeEscapedTable = String(selectedAdminTable).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+                const matchingPinRow = Array.isArray(window.latestAdminRoomPinRows)
+                    ? window.latestAdminRoomPinRows.find(p => {
+                        const rem = parseSessionRemainderAfterHotel(p.table_id, hotelGlobalScopeID) || '';
+                        return normalizeTableKeyParts(rem).normKey === normalizeTableKeyParts(selectedAdminTable).normKey;
+                    }) || null
+                    : null;
+                renderAdminSelectedUnitSecurityControls(selectedAdminTable, cloudData.sessionData, matchingPinRow);
 
                 if (targetBill.length === 0) {
                     outputBox.innerHTML = `<span style="color:#999; font-style:italic;">Table invoice is empty.</span>`;
@@ -5122,16 +7119,68 @@
         // ===================================================================
         // ðŸ§¾ 100% PURE SUPABASE CLOUD-DRIVEN LIVE INVOICE ENGINE (NO LOCALSTORAGE)
         // ===================================================================
+        async function cancelPendingInvoiceItem(dishName, dishSize) {
+            const cleanSize = String(dishSize || 'M').toUpperCase();
+            if (!confirm(`Cancel pending "${dishName}" [${cleanSize}] from your order & bill?`)) {
+                return;
+            }
+
+            try {
+                showOnScreenNotification('⏳ Checking kitchen queue & cancelling item...', false);
+                const { sessionRow, resolvedSessionId, orderTableId } = await resolveCustomerCanonicalSessionInfo();
+                const targetSessionId = (sessionRow && sessionRow.table_id) ? sessionRow.table_id : resolvedSessionId;
+                const myDeviceId = getOrCreateDeviceId();
+
+                if (sessionRow && sessionRow.host_device_id && sessionRow.host_device_id !== myDeviceId) {
+                    showOnScreenNotification('🔒 Only the Verified Host can cancel items.', true);
+                    return;
+                }
+
+                const { data: rpcRes, error: rpcErr } = await supabaseClient.rpc('cancel_pending_invoice_item', {
+                    p_table_id: targetSessionId,
+                    p_hotel_id: hotelGlobalScopeID,
+                    p_order_table_id: orderTableId,
+                    p_device_id: myDeviceId,
+                    p_dish_name: dishName,
+                    p_size: cleanSize
+                });
+
+                if (rpcErr) {
+                    showOnScreenNotification('❌ Unable to cancel item: ' + rpcErr.message, true);
+                    await renderLiveCalculatedBill(true);
+                    return;
+                }
+
+                if (!rpcRes || !rpcRes.success) {
+                    showOnScreenNotification((rpcRes && rpcRes.message) ? rpcRes.message : '🍳 Cooking already started for this dish!', true);
+                    await renderLiveCalculatedBill(true);
+                    return;
+                }
+
+                if (Array.isArray(rpcRes.live_bill)) {
+                    localLiveRunningBill = rpcRes.live_bill;
+                }
+                const cancelledQty = parseInt(rpcRes.cancelled_qty) || 1;
+                showOnScreenNotification(`🗑️ Cancelled ${cancelledQty}x ${dishName} [${cleanSize}] before cooking started.`, false);
+                await renderLiveCalculatedBill(true);
+            } catch (err) {
+                console.error('Cancel pending item error:', err);
+                showOnScreenNotification('❌ Failed to cancel pending item.', true);
+            }
+        }
+
         async function renderLiveCalculatedBill(silent = false) {
             let targetBill = [];
             let targetDisc = 0;
             let paymentStatusToken = 'UNPAID';
+            let cloudKitchenOrders = [];
+            let cloudSession = null;
 
             const normActive = normalizeTableKeyParts(window.clientCurrentActiveTable || clientCurrentActiveTable || "T1");
             let activeTableId = normActive.key;
 
             let cleanUnitPart = normActive.unit;
-            let isRoomActive = isRoomUnit(cleanUnitPart) || activeTableId.includes('_R') || activeTableId.toLowerCase().includes('room');
+            let isRoomActive = isCurrentCustomerUnitRoom() || isRoomUnit(cleanUnitPart) || activeTableId.includes('_R') || activeTableId.toLowerCase().includes('room');
             let displayScope = normActive.floor
                 ? `${normActive.floor} - ${isRoomActive ? 'Room' : 'Table'} ${cleanUnitPart}`
                 : `${isRoomActive ? 'Room' : 'Table'} ${cleanUnitPart}`;
@@ -5143,6 +7192,9 @@
 
             try {
                 const cloudData = await fetchTableCloudInvoiceData(activeTableId);
+                cloudSession = cloudData.sessionData || null;
+                if (cloudSession) window.currentSessionState = cloudSession;
+                cloudKitchenOrders = cloudData.kitchenOrders || [];
                 targetBill = cloudData.targetBill || [];
                 targetDisc = parseInt(cloudData.targetDisc) || 0;
                 paymentStatusToken = cloudData.paymentStatusToken || 'PENDING';
@@ -5150,6 +7202,8 @@
                 localLiveRunningBill = targetBill;
                 if (cloudData.sessionData) {
                     maximumClaimedDisc = Math.max(targetDisc, 0);
+                } else if (isRoomActive && !(cloudSession && cloudSession.is_room_checked_in === true)) {
+                    maximumClaimedDisc = 0;
                 } else if (targetBill.length === 0) {
                     const urlDisc = parseInt(new URLSearchParams(window.location.search).get('discount')) || 0;
                     maximumClaimedDisc = urlDisc;
@@ -5164,24 +7218,86 @@
                 targetBill = [];
             }
 
-            // 4. HTML RENDER
+            const accessState = getCustomerOrderAccessState(cloudSession);
+            const sec = getSecuritySettings();
+            const receptionPhone = sec.roomReceptionPhone;
+            const callBtnMarkup = receptionPhone
+                ? `<a class="rf-call-reception-link" href="tel:${escapeHtml(receptionPhone)}">📞 Call Reception</a>`
+                : `<button type="button" class="rf-call-reception-link" onclick="showOnScreenNotification('📞 Please contact Reception desk or press 🔔 Waiter Bell.', false)">📞 Call Reception</button>`;
+
             const rowsContainer = document.getElementById('invoiceRowsContainer');
             if (rowsContainer) {
                 rowsContainer.innerHTML = '';
-                let accumulatedSubtotal = 0;
 
                 targetBill.forEach(row => {
-                    let rowCost = (parseFloat(row.price) || 0) * (parseInt(row.qty) || 0);
-                    accumulatedSubtotal += rowCost;
+                    const rowSize = String(row.size || 'M').toUpperCase();
+                    const rowPrice = parseFloat(row.price) || 0;
+                    const rowQty = parseInt(row.qty) || 0;
+                    const rowCost = rowPrice * rowQty;
+
+                    let pendingQty = 0;
+                    let preparingQty = 0;
+                    let completedQty = 0;
+
+                    cloudKitchenOrders.forEach(ko => {
+                        (ko.order_items || []).forEach(ki => {
+                            if (ki && ki.dish_name && row.name &&
+                                ki.dish_name.trim().toLowerCase() === row.name.trim().toLowerCase() &&
+                                String(ki.size || 'M').toUpperCase() === rowSize) {
+                                const q = parseInt(ki.qty) || 1;
+                                if (ko.status === 'PENDING') pendingQty += q;
+                                else if (ko.status === 'PREPARING') preparingQty += q;
+                                else if (ko.status === 'COMPLETED') completedQty += q;
+                            }
+                        });
+                    });
+
+                    let statusParts = [];
+                    if (pendingQty > 0) {
+                        const pLabel = preparingQty > 0 ? `⏳ ${pendingQty} Pending` : `⏳ Pending`;
+                        let pHtml = `<span style="background:#fff3cd; color:#b45309; padding:2px 6px; border-radius:6px; font-size:10px; font-weight:800;">${pLabel}</span>`;
+                        if (accessState.canCancelPending) {
+                            pHtml += ` <button type="button" class="rf-invoice-cancel-btn" onclick="cancelPendingInvoiceItem('${escapeJsSingleQuote(row.name)}', '${escapeJsSingleQuote(rowSize)}')">❌ Cancel</button>`;
+                        }
+                        statusParts.push(pHtml);
+                    }
+                    if (preparingQty > 0) {
+                        const cLabel = pendingQty > 0 ? `🍳 ${preparingQty} Cooking Started` : `🍳 Cooking Started`;
+                        let cHtml = `<span class="rf-invoice-locked-pill">${cLabel}</span>`;
+                        if (isRoomActive) {
+                            cHtml += ` ${callBtnMarkup}`;
+                        }
+                        statusParts.push(cHtml);
+                    }
+                    if (completedQty > 0 && pendingQty === 0 && preparingQty === 0) {
+                        statusParts.push(`<span style="background:#dcfce7; color:#15803d; padding:2px 6px; border-radius:6px; font-size:10px; font-weight:800;">🍽️ Served</span>`);
+                    }
+                    const statusControlsHtml = statusParts.join(' ');
+
                     rowsContainer.innerHTML += `
-                <div class="bill-item-row" style="margin-bottom: 8px;">
-                    <div><strong>${row.name}</strong> <span style="color:#7f8c8d; font-size:11px;">[${row.size}]</span><br><span style="font-size:12px; color:#555;">₹${row.price} x ${row.qty}</span></div>
+                <div class="bill-item-row" style="margin-bottom: 8px; align-items: flex-start; gap: 8px;">
+                    <div style="flex:1;">
+                        <strong>${escapeHtml(row.name)}</strong> <span style="color:#7f8c8d; font-size:11px;">[${escapeHtml(rowSize)}]</span><br>
+                        <span style="font-size:12px; color:#555;">₹${rowPrice} x ${rowQty}</span>
+                        ${statusControlsHtml ? `<div style="margin-top:4px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">${statusControlsHtml}</div>` : ''}
+                    </div>
                     <div style="display:flex; align-items:center; gap:8px;"><span style="font-weight:bold; color:var(--dark-charcoal);">₹${rowCost}</span></div>
                 </div>`;
                 });
 
                 if (targetBill.length === 0) {
                     rowsContainer.innerHTML = `<p style="font-size:13px; color:#999; text-align:center;">No items allocated to bill yet in cloud database.</p>`;
+                }
+
+                const receptionFooter = document.getElementById('invoiceReceptionCallFooter');
+                if (receptionFooter) {
+                    if (isRoomActive && receptionPhone) {
+                        receptionFooter.style.display = 'block';
+                        receptionFooter.innerHTML = `<a class="action-btn" href="tel:${escapeHtml(receptionPhone)}" style="display:block; text-decoration:none; text-align:center; background:#7c3aed; color:#fff; box-sizing:border-box;">📞 Call Reception (${escapeHtml(receptionPhone)})</a>`;
+                    } else {
+                        receptionFooter.style.display = 'none';
+                        receptionFooter.innerHTML = '';
+                    }
                 }
 
                 // Unified Calculation Engine
@@ -5366,9 +7482,10 @@
 
             // 4. Handle Kitchen Display System (KDS) Logic
             try {
-                let cleanTableId = clientCurrentActiveTable.includes('_') ? clientCurrentActiveTable.split('_')[1] : clientCurrentActiveTable;
+                const normRm = normalizeTableKeyParts(clientCurrentActiveTable);
+                let cleanTableId = normRm.unit || clientCurrentActiveTable;
                 const urlParams = new URLSearchParams(window.location.search);
-                let currentFloorName = urlParams.get('floor') ? urlParams.get('floor').trim() : "";
+                let currentFloorName = normRm.floor || (urlParams.get('floor') ? urlParams.get('floor').trim() : "");
                 let kdsFormattedTableIdentity = currentFloorName ? `${currentFloorName}-${cleanTableId}` : cleanTableId;
 
                 // Fetch only PENDING active orders for this table
@@ -5441,9 +7558,10 @@
                 let existingBill = Array.isArray(localLiveRunningBill) ? localLiveRunningBill : [];
                 let existingBell = false;
                 let existingPayStatus = 'PENDING';
+                let matchedSession = null;
 
                 if (hotelSessions && hotelSessions.length > 0) {
-                    let matchedSession = findMatchingCloudSessionRow(hotelSessions, hotelId, normParts.key);
+                    matchedSession = findMatchingCloudSessionRow(hotelSessions, hotelId, normParts.key);
 
                     if (matchedSession) {
                         targetCompositeKey = matchedSession.table_id;
@@ -5453,16 +7571,27 @@
                     }
                 }
 
-                // 2. 🔥 SUPABASE MEIN DIRECT DISCOUNT UPSERT/SAVE
-                const { error: upsertErr } = await supabaseClient
-                    .from('table_sessions')
-                    .upsert({
-                        table_id: targetCompositeKey,
-                        live_bill: existingBill,
-                        discount_claimed: earnedVal,
-                        waiter_bell: existingBell,
-                        payment_status: existingPayStatus
-                    }, { onConflict: 'table_id' });
+                // 2. 🔥 SUPABASE MEIN DIRECT DISCOUNT UPDATE/INSERT (preserves host_device_id & room check-in)
+                let upsertErr = null;
+                if (matchedSession) {
+                    const bestDisc = Math.max(parseInt(matchedSession.discount_claimed) || 0, earnedVal);
+                    const { error } = await supabaseClient
+                        .from('table_sessions')
+                        .update({ discount_claimed: bestDisc })
+                        .eq('table_id', targetCompositeKey);
+                    upsertErr = error;
+                } else {
+                    const { error } = await supabaseClient
+                        .from('table_sessions')
+                        .upsert({
+                            table_id: targetCompositeKey,
+                            live_bill: existingBill,
+                            discount_claimed: earnedVal,
+                            waiter_bell: existingBell,
+                            payment_status: existingPayStatus
+                        }, { onConflict: 'table_id' });
+                    upsertErr = error;
+                }
 
                 if (upsertErr) {
                     console.error("🚨 Supabase Discount Save Error:", upsertErr.message);
@@ -5503,71 +7632,63 @@
             }
         }
         // ===================================================================
-        // 🛡️ RE-BUILT WAITER PANEL DROPDOWN (ANTI-CRASH DEEP GUARD)
-        // ===================================================================
-        function populateWaiterPanelDropdownList() {
-            let selector = document.getElementById('waiterItemSelect'); if (!selector) return; selector.innerHTML = '';
+        const safeItems = Array.isArray(cat.items) ? cat.items : [];
+        safeItems.forEach(dish => {
+            if (dish && dish.name) selector.innerHTML += `<option value="${escapeHtml(dish.name)}">${escapeHtml(dish.name)}</option>`;
+        });
+        ;
 
-            const safeCategories = Array.isArray(menuCategories) ? menuCategories : [];
-            safeCategories.forEach(cat => {
-                if (!cat) return;
-                const safeItems = Array.isArray(cat.items) ? cat.items : [];
-                safeItems.forEach(dish => {
-                    if (dish && dish.name) selector.innerHTML += `<option value="${dish.name}">${dish.name}</option>`;
+        let tableSelector = document.getElementById('waiterTableSelect'); let adminViewerSelector = document.getElementById('adminBillingViewerTableSelect');
+        if (tableSelector && adminViewerSelector) {
+            let savedWaiterTableSelection = tableSelector.value;
+            let savedAdminTableSelection = adminViewerSelector.value;
+
+            tableSelector.innerHTML = ''; adminViewerSelector.innerHTML = '';
+            const safeFloors = Array.isArray(floorData) ? floorData : [];
+            safeFloors.forEach(floor => {
+                if (!floor || !Array.isArray(floor.tables)) return;
+                let floorSec = getFloorSectionType(floor);
+                // Complete View Isolation: filter strictly to activeAdminServiceSection
+                if (floorSec !== activeAdminServiceSection) return;
+
+                floor.tables.forEach(t => {
+                    if (!t) return;
+                    let cleanFloorName = String(floor.floorName || '').trim();
+                    let cleanUnitId = String(t.id || '').trim();
+                    let compoundValue = `${cleanFloorName}_${cleanUnitId}`;
+                    let isRoom = isRoomUnit(cleanUnitId, floor);
+                    let displayPrefix = isRoom ? 'Room' : 'Table';
+                    let displayLabel = `${cleanFloorName} - ${displayPrefix} ${cleanUnitId}`;
+                    let markupOption = `<option value="${escapeHtml(compoundValue)}">${escapeHtml(displayLabel)}</option>`;
+                    tableSelector.innerHTML += markupOption; adminViewerSelector.innerHTML += markupOption;
                 });
             });
 
-            let tableSelector = document.getElementById('waiterTableSelect'); let adminViewerSelector = document.getElementById('adminBillingViewerTableSelect');
-            if (tableSelector && adminViewerSelector) {
-                let savedWaiterTableSelection = tableSelector.value;
-                let savedAdminTableSelection = adminViewerSelector.value;
+            const matchOptionValue = (selectEl, rawSaved) => {
+                if (!rawSaved) return null;
+                const normSaved = normalizeTableKeyParts(rawSaved).normKey;
+                const opt = Array.from(selectEl.options).find(o =>
+                    o.value === rawSaved || normalizeTableKeyParts(o.value).normKey === normSaved
+                );
+                return opt ? opt.value : null;
+            };
 
-                tableSelector.innerHTML = ''; adminViewerSelector.innerHTML = '';
-                const safeFloors = Array.isArray(floorData) ? floorData : [];
-                safeFloors.forEach(floor => {
-                    if (!floor || !Array.isArray(floor.tables)) return;
-                    let floorSec = getFloorSectionType(floor);
-                    // Complete View Isolation: filter strictly to activeAdminServiceSection
-                    if (floorSec !== activeAdminServiceSection) return;
-
-                    floor.tables.forEach(t => {
-                        if (!t) return;
-                        let cleanFloorName = String(floor.floorName || '').trim();
-                        let cleanUnitId = String(t.id || '').trim();
-                        let compoundValue = `${cleanFloorName}_${cleanUnitId}`;
-                        let isRoom = isRoomUnit(cleanUnitId, floor);
-                        let displayPrefix = isRoom ? 'Room' : 'Table';
-                        let displayLabel = `${cleanFloorName} - ${displayPrefix} ${cleanUnitId}`;
-                        let markupOption = `<option value="${compoundValue}">${displayLabel}</option>`;
-                        tableSelector.innerHTML += markupOption; adminViewerSelector.innerHTML += markupOption;
-                    });
-                });
-
-                const matchOptionValue = (selectEl, rawSaved) => {
-                    if (!rawSaved) return null;
-                    const normSaved = normalizeTableKeyParts(rawSaved).normKey;
-                    const opt = Array.from(selectEl.options).find(o =>
-                        o.value === rawSaved || normalizeTableKeyParts(o.value).normKey === normSaved
-                    );
-                    return opt ? opt.value : null;
-                };
-
-                const matchedWaiterVal = matchOptionValue(tableSelector, savedWaiterTableSelection);
-                if (matchedWaiterVal) {
-                    tableSelector.value = matchedWaiterVal;
-                } else if (tableSelector.options.length > 0) {
-                    tableSelector.selectedIndex = 0;
-                }
-
-                const matchedAdminVal = matchOptionValue(adminViewerSelector, savedAdminTableSelection);
-                if (matchedAdminVal) {
-                    adminViewerSelector.value = matchedAdminVal;
-                } else if (adminViewerSelector.options.length > 0) {
-                    adminViewerSelector.selectedIndex = 0;
-                }
+            const matchedWaiterVal = matchOptionValue(tableSelector, savedWaiterTableSelection);
+            if (matchedWaiterVal) {
+                tableSelector.value = matchedWaiterVal;
+            } else if (tableSelector.options.length > 0) {
+                tableSelector.selectedIndex = 0;
             }
-            syncWaiterSizeDropdownOptions(); auditSelectedTableBillInvoiceLive();
+
+            const matchedAdminVal = matchOptionValue(adminViewerSelector, savedAdminTableSelection);
+            if (matchedAdminVal) {
+                adminViewerSelector.value = matchedAdminVal;
+            } else if (adminViewerSelector.options.length > 0) {
+                adminViewerSelector.selectedIndex = 0;
+            }
         }
+        syncWaiterSizeDropdownOptions(); auditSelectedTableBillInvoiceLive();
+
 
         // ===================================================================
         // 🛡️ RE-BUILT SIZE OPTIONS SYNC ENGINE (NULL POINTER GUARD)
@@ -5661,6 +7782,17 @@
             if (document.getElementById('cfgTaxServiceActive')) document.getElementById('cfgTaxServiceActive').checked = !!taxConfig.serviceActive;
             if (document.getElementById('cfgTaxServiceRate')) document.getElementById('cfgTaxServiceRate').value = taxConfig.serviceRate || 0;
 
+            const secCfg = getSecuritySettings();
+            if (document.getElementById('cfgRequireFirstOrderApproval')) {
+                document.getElementById('cfgRequireFirstOrderApproval').checked = secCfg.requireFirstOrderApproval;
+            }
+            if (document.getElementById('cfgApprovalTimeoutSec')) {
+                document.getElementById('cfgApprovalTimeoutSec').value = secCfg.approvalTimeoutSec;
+            }
+            if (document.getElementById('cfgRoomReceptionPhone')) {
+                document.getElementById('cfgRoomReceptionPhone').value = secCfg.roomReceptionPhone;
+            }
+
             updateCustomQRAdminPreview();
             renderAnalyticsDashboard();
 
@@ -5671,7 +7803,7 @@
             const safeCategories = Array.isArray(menuCategories) ? menuCategories : [];
             safeCategories.forEach((cat, cIdx) => {
                 if (!cat) return;
-                let catHTML = `<div class="admin-section-block"><div class="section-header"><input type="text" value="${cat.categoryName || ''}" oninput="menuCategories[${cIdx}].categoryName=this.value; saveAdminConfig();"><button onclick="removeCategory(${cIdx})" style="background:var(--danger-red); color:white; border:none; padding:8px; border-radius:6px; cursor:pointer;">Delete Section</button></div>`;
+                let catHTML = `<div class="admin-section-block"><div class="section-header"><input type="text" value="${escapeHtml(cat.categoryName || '')}" oninput="menuCategories[${cIdx}].categoryName=this.value; saveAdminConfig();"><button onclick="removeCategory(${cIdx})" style="background:var(--danger-red); color:white; border:none; padding:8px; border-radius:6px; cursor:pointer;">Delete Section</button></div>`;
 
                 const safeItems = Array.isArray(cat.items) ? cat.items : [];
                 safeItems.forEach((item, iIdx) => {
@@ -5699,7 +7831,7 @@
                         </label>
                     </div>
                     
-                    Name: <input type="text" value="${item.name || ''}" oninput="menuCategories[${cIdx}].items[${iIdx}].name=this.value; saveAdminConfig()">
+                    Name: <input type="text" value="${escapeHtml(item.name || '')}" oninput="menuCategories[${cIdx}].items[${iIdx}].name=this.value; saveAdminConfig()">
                     <div class="admin-size-inline"><label><input type="checkbox" ${item.sActive ? 'checked' : ''} onchange="menuCategories[${cIdx}].items[${iIdx}].sActive=this.checked; saveAdminConfig(); populateAdminForms()"> S Size</label>₹: <input type="number" value="${item.s || 0}" oninput="menuCategories[${cIdx}].items[${iIdx}].s=parseInt(this.value)||0; saveAdminConfig()"></div>
                     <div class="admin-size-inline"><label><input type="checkbox" ${item.mActive ? 'checked' : ''} onchange="menuCategories[${cIdx}].items[${iIdx}].mActive=this.checked; saveAdminConfig(); populateAdminForms()"> M Size</label>₹: <input type="number" value="${item.m || 0}" oninput="menuCategories[${cIdx}].items[${iIdx}].m=parseInt(this.value)||0; saveAdminConfig()"></div>
                     <div class="admin-size-inline"><label><input type="checkbox" ${item.lActive ? 'checked' : ''} onchange="menuCategories[${cIdx}].items[${iIdx}].lActive=this.checked; saveAdminConfig(); populateAdminForms()"> L Size</label>₹: <input type="number" value="${item.l || 0}" oninput="menuCategories[${cIdx}].items[${iIdx}].l=parseInt(this.value)||0; saveAdminConfig()"></div>
@@ -5727,7 +7859,7 @@
                     <button onclick="removeDishRow(${cIdx}, ${iIdx})" style="background:#7f8c8d; color:white; border:none; padding:6px; border-radius:6px; margin-top:5px; cursor:pointer;">Remove Dish</button>
                 </div>`;
                 });
-                catHTML += `<button onclick="addDishToCategory(${cIdx})" style="background:#2ecc71; color:white; border:none; padding:8px; border-radius:6px; font-weight:bold; cursor:pointer; width:100%;">+ Add Dish to ${cat.categoryName || ''}</button></div>`;
+                catHTML += `<button onclick="addDishToCategory(${cIdx})" style="background:#2ecc71; color:white; border:none; padding:8px; border-radius:6px; font-weight:bold; cursor:pointer; width:100%;">+ Add Dish to ${escapeHtml(cat.categoryName || '')}</button></div>`;
                 formElement.innerHTML += catHTML;
             });
             generateAdminTableGrid();
@@ -6056,11 +8188,19 @@
             const tabsWrapper = document.getElementById('customerCategoryTabs');
             const itemContainer = document.getElementById('menuContainer');
 
+            if (typeof updateCustomerSecurityBanner === 'function') {
+                updateCustomerSecurityBanner();
+            }
+
             if (!tabsWrapper || !itemContainer) return;
             window.__lastRenderedMenuAvailSig = computeMenuAvailabilitySignature();
             tabsWrapper.innerHTML = '';
             itemContainer.innerHTML = '';
             if (!menuCategories || menuCategories.length === 0) return;
+
+            const accessState = (typeof getCustomerOrderAccessState === 'function')
+                ? getCustomerOrderAccessState()
+                : { buttonText: '🛒 Order now', buttonClass: 'order-btn', buttonDisabled: false };
 
             let currentSelectedCategoryObj = menuCategories.find(c => c.categoryName === customerActiveCategoryName) || menuCategories[0];
             if (!currentSelectedCategoryObj) return;
@@ -6068,7 +8208,7 @@
 
             menuCategories.forEach(cat => {
                 let isTabActive = cat.categoryName === customerActiveCategoryName;
-                tabsWrapper.innerHTML += `<button class="category-tab-btn ${isTabActive ? 'active' : ''}" onclick="filterCustomerViewCategoryTab('${cat.categoryName}')">${cat.categoryName}</button>`;
+                tabsWrapper.innerHTML += `<button class="category-tab-btn ${isTabActive ? 'active' : ''}" onclick="filterCustomerViewCategoryTab('${escapeJsSingleQuote(cat.categoryName)}')">${escapeHtml(cat.categoryName)}</button>`;
             });
 
             let cIdx = menuCategories.indexOf(currentSelectedCategoryObj);
@@ -6098,7 +8238,7 @@
                 <div class="menu-item" style="display: flex; flex-direction: column; justify-content: space-between;">
                     <div>
                         <div class="dish-main-info">
-                            <div class="dish-details">${photoMarkup}<div class="dish-header-text"><strong>${item.name || 'Delicious Dish'}</strong></div></div>
+                            <div class="dish-details">${photoMarkup}<div class="dish-header-text"><strong>${escapeHtml(item.name || 'Delicious Dish')}</strong></div></div>
                             <span id="${domUniqueId}" class="price-display">₹${defaultPrice}</span>
                         </div>
                         <div class="size-selector" data-c="${cIdx}" data-i="${iIdx}">
@@ -6114,7 +8254,7 @@
                             <input type="number" id="${qtyInputId}" value="1" min="1" max="20" readonly style="width: 45px; text-align: center; font-weight: bold; border: none; background: transparent; margin: 0; padding: 0; font-size: 16px; color: var(--dark-charcoal);">
                             <button onclick="modifyInputQtyCounter('${qtyInputId}', 1)" style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #ccc; background: white; font-weight: bold; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; user-select: none;">+</button>
                         </div>
-                        <button class="order-btn" onclick="executeCustomerOrderCommitLink('${domUniqueId}', '${String(item.name || 'Dish').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;')}', '${qtyInputId}')" style="margin-top: 4px;">🛒 Order now</button>
+                        <button class="${accessState.buttonClass}" ${accessState.buttonDisabled ? 'disabled' : ''} onclick="executeCustomerOrderCommitLink('${domUniqueId}', '${escapeJsSingleQuote(item.name || 'Dish')}', '${qtyInputId}')" style="margin-top: 4px;">${accessState.buttonText}</button>
                     </div>
                 </div>`;
                 } catch (itemRenderError) {
@@ -6231,12 +8371,12 @@
                 if (window.customerSessionsChannel) {
                     const ch = window.customerSessionsChannel;
                     window.customerSessionsChannel = null;
-                    try { await supabaseClient.removeChannel(ch); } catch (e) {}
+                    try { await supabaseClient.removeChannel(ch); } catch (e) { }
                 }
                 if (window.customerConfigChannel) {
                     const ch = window.customerConfigChannel;
                     window.customerConfigChannel = null;
-                    try { await supabaseClient.removeChannel(ch); } catch (e) {}
+                    try { await supabaseClient.removeChannel(ch); } catch (e) { }
                 }
 
                 const normActive = normalizeTableKeyParts(window.clientCurrentActiveTable || clientCurrentActiveTable || "T1");
@@ -6258,9 +8398,16 @@
                         if (payload.eventType === 'DELETE') {
                             localLiveRunningBill = [];
                             maximumClaimedDisc = 0;
+                            window.currentSessionState = null;
+                            if (typeof closeCustomerWaitingModalOnly === 'function') closeCustomerWaitingModalOnly();
+                            if (typeof closeCustomerRoomPinModal === 'function') closeCustomerRoomPinModal();
                         } else if (payload.new) {
                             localLiveRunningBill = parseSafeBillArray(payload.new.live_bill);
                             maximumClaimedDisc = parseInt(payload.new.discount_claimed) || 0;
+                            window.currentSessionState = payload.new;
+                            if (typeof syncCustomerWaitingModalState === 'function') {
+                                syncCustomerWaitingModalState(payload.new);
+                            }
                         }
                         window.maximumClaimedDisc = maximumClaimedDisc;
 
@@ -6271,6 +8418,8 @@
                         if (billModal && billModal.style.display === 'flex') {
                             renderLiveCalculatedBill(true);
                         }
+                        if (typeof updateCustomerSecurityBanner === 'function') updateCustomerSecurityBanner();
+                        if (typeof renderCustomerMenu === 'function') renderCustomerMenu();
                         updateFrontEndClassificationLabels();
                     })
                     .subscribe();
@@ -6294,7 +8443,13 @@
                         }
                         if (payload.new && payload.new.rules_data) {
                             rules = typeof payload.new.rules_data === 'string' ? JSON.parse(payload.new.rules_data) : payload.new.rules_data;
+                            if (rules.requireFirstOrderApproval === undefined) rules.requireFirstOrderApproval = true;
+                            if (!rules.approvalTimeoutSec) rules.approvalTimeoutSec = 90;
+                            if (rules.roomReceptionPhone === undefined) rules.roomReceptionPhone = "";
+                            window.rules = rules;
                             localStorage.setItem('gameRulesConfig', JSON.stringify(rules));
+                            if (typeof updateCustomerSecurityBanner === 'function') updateCustomerSecurityBanner();
+                            if (typeof renderCustomerMenu === 'function') renderCustomerMenu();
                         }
                         if (payload.new && payload.new.menu_data) {
                             let mData = typeof payload.new.menu_data === 'string' ? JSON.parse(payload.new.menu_data) : payload.new.menu_data;
@@ -6330,10 +8485,11 @@
 
             const hotelScope = currentParams.get('hotel') || window.hotelGlobalScopeID || localStorage.getItem('restaurantHotelClassificationID') || 'Default_HQ_Arena';
 
-            // 🕒 Clean Table & Floor resolve (Duplicate prefix block)
+            // Normalize active compound key cleanly even when floor names contain underscores
             let active = (window.clientCurrentActiveTable || clientCurrentActiveTable || 'T1').trim();
-            let floorName = currentParams.get('floor') || (active.includes('_') ? active.split('_')[0] : '');
-            let pureTable = active.includes('_') ? active.split('_')[1] : active;
+            const normGameTarget = normalizeTableKeyParts(active);
+            let floorName = currentParams.get('floor') || normGameTarget.floor || '';
+            let pureTable = normGameTarget.unit || active;
 
             // ✅ FIXED: 'modules/game.html' ki jagah direct 'game.html' kiya gaya hai
             const targetUrl = new URL('game.html', window.location.href);
@@ -6352,6 +8508,7 @@
         // ===================================================================
         async function initApp() {
             console.log("📡 RestroFlow Core: Initializing App Boot Engine via Cloud Scope...");
+            if (typeof getOrCreateDeviceId === 'function') getOrCreateDeviceId();
             const urlParams = new URLSearchParams(window.location.search);
             const urlTable = urlParams.get('table');
             const urlHotel = urlParams.get('hotel');
@@ -6477,6 +8634,10 @@
                     }
                     if (activeConfigRow.rules_data) {
                         rules = typeof activeConfigRow.rules_data === 'string' ? JSON.parse(activeConfigRow.rules_data) : activeConfigRow.rules_data;
+                        if (rules.requireFirstOrderApproval === undefined) rules.requireFirstOrderApproval = true;
+                        if (!rules.approvalTimeoutSec) rules.approvalTimeoutSec = 90;
+                        if (rules.roomReceptionPhone === undefined) rules.roomReceptionPhone = "";
+                        window.rules = rules;
                         localStorage.setItem('gameRulesConfig', JSON.stringify(rules));
                     }
                 }
@@ -6484,13 +8645,24 @@
                 console.error("Config fetch error:", err);
             }
 
+            // Resolve floorless QR table/room URL unambiguously against loaded floorData
+            if (clientCurrentActiveTable && !clientCurrentActiveTable.includes('_') && isUnitUniqueAcrossFloors(clientCurrentActiveTable)) {
+                const matchedFloor = findMatchingFloorForCustomerTable(clientCurrentActiveTable);
+                if (matchedFloor && matchedFloor.floorName) {
+                    clientCurrentActiveTable = `${String(matchedFloor.floorName).trim()}_${clientCurrentActiveTable.trim()}`;
+                    window.clientCurrentActiveTable = clientCurrentActiveTable;
+                    window.customerActiveTableIdentifier = clientCurrentActiveTable;
+                }
+            }
+
             // 5. PURE CLOUD STATE SYNC FOR ALL TABLES & CUSTOMER BILL RESTORATION
             try {
                 const globalCloudSessions = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
+                window.latestAdminCloudSessions = Array.isArray(globalCloudSessions) ? globalCloudSessions : [];
 
                 const { data: rawActiveOrders } = await supabaseClient
                     .from('active_orders')
-                    .select('hotel_id, table_id, status')
+                    .select('id, hotel_id, table_id, status, created_at')
                     .neq('status', 'COMPLETED')
                     .neq('status', 'CANCELLED');
 
@@ -6498,6 +8670,9 @@
                 const globalActiveOrders = Array.isArray(rawActiveOrders)
                     ? rawActiveOrders.filter(o => String(o.hotel_id || '').trim().toLowerCase() === normScope)
                     : [];
+                const waitingOrdersInit = globalActiveOrders.filter(o => o.status === 'WAITING_APPROVAL');
+                const kdsOrdersInit = globalActiveOrders.filter(o => o.status !== 'WAITING_APPROVAL');
+                const nowMsInit = Date.now();
 
                 if (Array.isArray(globalCloudSessions)) {
                     floorData.forEach(floor => {
@@ -6506,11 +8681,20 @@
                                 let fNameClean = String(floor.floorName || '').trim();
                                 let tIdClean = String(t.id || '').trim();
                                 let compoundKey = `${fNameClean}_${tIdClean}`;
+                                let isRoom = isRoomUnit(tIdClean, floor);
 
                                 let targetCloudRow = findMatchingCloudSessionRow(globalCloudSessions, hotelGlobalScopeID, compoundKey);
-                                let hasKitchenOrders = globalActiveOrders.some(k =>
+                                let hasKitchenOrders = kdsOrdersInit.some(k =>
                                     isMatchingActiveOrderTable(k.table_id, hotelGlobalScopeID, compoundKey)
                                 );
+                                let expMs = (targetCloudRow && targetCloudRow.pending_expires_at) ? Date.parse(targetCloudRow.pending_expires_at) : 0;
+                                let hasWaiting = !!(targetCloudRow && targetCloudRow.session_mode === 'WAITING_APPROVAL' && expMs > nowMsInit &&
+                                    waitingOrdersInit.some(k => isMatchingActiveOrderTable(k.table_id, hotelGlobalScopeID, compoundKey)));
+
+                                t.hasWaitingApproval = hasWaiting;
+                                t.hostDeviceId = targetCloudRow ? (targetCloudRow.host_device_id || null) : null;
+                                t.sessionMode = targetCloudRow ? (targetCloudRow.session_mode || 'IDLE') : 'IDLE';
+                                t.isRoomCheckedIn = !!(targetCloudRow && targetCloudRow.is_room_checked_in === true);
 
                                 if (targetCloudRow) {
                                     t.waiterBell = targetCloudRow.waiter_bell || false;
@@ -6520,7 +8704,7 @@
                                     } else {
                                         localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + compoundKey);
                                         let serverBillPayload = parseSafeBillArray(targetCloudRow.live_bill);
-                                        t.state = (serverBillPayload.length > 0 || hasKitchenOrders) ? 1 : 0;
+                                        t.state = (serverBillPayload.length > 0 || hasKitchenOrders || (isRoom && t.isRoomCheckedIn)) ? 1 : 0;
                                     }
                                 } else if (hasKitchenOrders) {
                                     t.state = 1;
@@ -6533,6 +8717,7 @@
                     });
 
                     const customerCloudRow = findMatchingCloudSessionRow(globalCloudSessions, hotelGlobalScopeID, clientCurrentActiveTable);
+                    window.currentSessionState = customerCloudRow || null;
                     if (customerCloudRow) {
                         localLiveRunningBill = parseSafeBillArray(customerCloudRow.live_bill);
                         maximumClaimedDisc = Math.max(maximumClaimedDisc || 0, parseInt(customerCloudRow.discount_claimed) || 0);
@@ -6540,6 +8725,44 @@
 
                         let badge = document.getElementById('liveCoinBadge');
                         if (badge) badge.innerText = maximumClaimedDisc + "%";
+
+                        const myDeviceId = getOrCreateDeviceId();
+                        const expMs = customerCloudRow.pending_expires_at ? Date.parse(customerCloudRow.pending_expires_at) : 0;
+                        if (customerCloudRow.session_mode === 'WAITING_APPROVAL' &&
+                            customerCloudRow.pending_device_id === myDeviceId &&
+                            expMs > Date.now()) {
+                            window.__wasWaitingForCounterApproval = true;
+                            openCustomerWaitingModal(customerCloudRow.pending_expires_at);
+                        }
+                    }
+
+                    const adminDashEl = document.getElementById('adminDashboard');
+                    if (adminDashEl && adminDashEl.style.display === 'block') {
+                        if (typeof renderAdminPendingApprovalsQueue === 'function') {
+                            await renderAdminPendingApprovalsQueue(waitingOrdersInit, globalCloudSessions);
+                        }
+                        const pinDataInit = await fetchAdminRoomPinsSafely();
+                        window.latestAdminRoomPinRows = pinDataInit;
+                        if (typeof renderAdminRoomPinLockAlerts === 'function') {
+                            renderAdminRoomPinLockAlerts(pinDataInit);
+                        }
+                        if (pinDataInit.length > 0) {
+                            floorData.forEach(floor => {
+                                if (floor && floor.tables) {
+                                    floor.tables.forEach(t => {
+                                        const cmp = `${String(floor.floorName || '').trim()}_${String(t.id || '').trim()}`;
+                                        const pinR = pinDataInit.find(p => {
+                                            const rem = parseSessionRemainderAfterHotel(p.table_id, hotelGlobalScopeID) || '';
+                                            return normalizeTableKeyParts(rem).normKey === normalizeTableKeyParts(cmp).normKey;
+                                        });
+                                        if (pinR) {
+                                            t.guestName = pinR.guest_name || '';
+                                            t.isPinLocked = !!(pinR.locked_until && Date.parse(pinR.locked_until) > nowMsInit);
+                                        }
+                                    });
+                                }
+                            });
+                        }
                     }
 
                     window.floorData = [...floorData];
@@ -6883,7 +9106,7 @@
                 let floorHTML = `
         <div class="floor-block" style="${isRoomMode ? 'border-left: 4px solid #8e44ad;' : ''}">
             <div class="floor-header">
-                <input type="text" value="${floor.floorName}" oninput="floorData[${fIdx}].floorName=this.value; saveAdminConfig(); populateWaiterPanelDropdownList();" onblur="floorData[${fIdx}].floorName=(this.value||'').trim(); this.value=floorData[${fIdx}].floorName; saveAdminConfig(); populateWaiterPanelDropdownList();">
+                <input type="text" value="${escapeHtml(floor.floorName)}" oninput="floorData[${fIdx}].floorName=this.value; saveAdminConfig(); populateWaiterPanelDropdownList();" onblur="floorData[${fIdx}].floorName=(this.value||'').trim(); this.value=floorData[${fIdx}].floorName; saveAdminConfig(); populateWaiterPanelDropdownList();">
                 <button onclick="removeFloor(${fIdx})" style="background:var(--danger-red); color:white; border:none; padding:8px 12px; border-radius:6px; cursor:pointer; font-size:11px; font-weight:bold;">Delete Floor</button>
             </div>
             <div class="table-grid-container">`;
@@ -6922,14 +9145,39 @@
                     }
 
                     let alertClass = tbl.waiterBell ? 'waiter-alert' : '';
+                    let waitingClass = (!isPaid && tbl.hasWaitingApproval) ? 'waiting-approval-pulse' : '';
+                    let pinLockedClass = (isRoomMode && tbl.isPinLocked) ? 'pin-locked-alert' : '';
                     let unitBadge = isRoomMode ? 'Room' : '';
+                    let safeFloorJs = escapeJsSingleQuote(fNameClean);
+                    let safeUnitJs = escapeJsSingleQuote(tIdClean);
+                    let safeGuestJs = escapeJsSingleQuote(tbl.guestName || '');
+
+                    if (!isPaid && tbl.hasWaitingApproval) {
+                        currentLabel = '⏳ Approve?';
+                    } else if (!isPaid && tbl.hostDeviceId === 'ADMIN_LOCKED') {
+                        currentLabel = '🔒 Locked';
+                    } else if (!isPaid && isRoomMode && tbl.isRoomCheckedIn) {
+                        currentLabel = tbl.isPinLocked ? '🚨 PIN Locked' : (tbl.hostDeviceId ? '🛏️ Verified' : '🔑 Checked-In');
+                    }
+
+                    let cardExtraControl = '';
+                    if (isRoomMode) {
+                        if (tbl.isRoomCheckedIn) {
+                            cardExtraControl = `<button type="button" class="unit-card-action-btn" onclick="event.stopPropagation(); openAdminRoomCheckInModal('${safeFloorJs}', '${safeUnitJs}', '${safeGuestJs}', true)">🔑 PIN</button>`;
+                        } else {
+                            cardExtraControl = `<button type="button" class="unit-card-action-btn" onclick="event.stopPropagation(); openAdminRoomCheckInModal('${safeFloorJs}', '${safeUnitJs}', '', false)">🔑 Check-In</button>`;
+                        }
+                    } else if (tbl.hasWaitingApproval) {
+                        cardExtraControl = `<div style="font-size:9px; font-weight:800; margin-top:3px; color:#fef08a;">Tap Banner Above</div>`;
+                    }
 
                     floorHTML += `
-            <div class="table-unit ${alertClass}" style="background: ${baseThemeColor};" onclick="resolveTableAlertAndCycleState(${fIdx}, ${tIdx})">
-                <button class="print-qr-badge-btn" onclick="event.stopPropagation(); executeTriggerNativeQRGenCardWindow('${fNameClean}', '${tIdClean}')">🖨 QR</button>
+            <div class="table-unit ${alertClass} ${waitingClass} ${pinLockedClass}" style="background: ${baseThemeColor};" onclick="resolveTableAlertAndCycleState(${fIdx}, ${tIdx})">
+                <button class="print-qr-badge-btn" onclick="event.stopPropagation(); executeTriggerNativeQRGenCardWindow('${safeFloorJs}', '${safeUnitJs}')">🖨 QR</button>
                 <button class="del-tbl-btn" onclick="event.stopPropagation(); removeTable(${fIdx}, ${tIdx})">X</button>
                 ${unitBadge ? `<span style="font-size:10px; opacity:0.85; display:block;">${unitBadge}</span>` : ''}
-                ${tIdClean}<br><span style="font-size:9px; font-weight:normal;">${currentLabel}</span>
+                ${escapeHtml(tIdClean)}<br><span style="font-size:9px; font-weight:normal;">${currentLabel}</span>
+                ${cardExtraControl ? `<div>${cardExtraControl}</div>` : ''}
             </div>`;
                 });
 
@@ -7025,6 +9273,16 @@
                 taxConfig.serviceActive = document.getElementById('cfgTaxServiceActive').checked;
                 taxConfig.serviceRate = parseFloat(document.getElementById('cfgTaxServiceRate').value) || 0;
             }
+            if (document.getElementById('cfgRequireFirstOrderApproval')) {
+                rules.requireFirstOrderApproval = document.getElementById('cfgRequireFirstOrderApproval').checked;
+            }
+            if (document.getElementById('cfgApprovalTimeoutSec')) {
+                const secVal = parseInt(document.getElementById('cfgApprovalTimeoutSec').value) || 90;
+                rules.approvalTimeoutSec = Math.min(120, Math.max(60, secVal));
+            }
+            if (document.getElementById('cfgRoomReceptionPhone')) {
+                rules.roomReceptionPhone = document.getElementById('cfgRoomReceptionPhone').value.trim();
+            }
 
             // Atomic disk saves
             localStorage.setItem('restaurantMenuCat_' + hotelGlobalScopeID, JSON.stringify(menuCategories));
@@ -7077,12 +9335,15 @@
                         floorName: String(floor.floorName || '').trim(),
                         sectionType: getFloorSectionType(floor),
                         tables: Array.isArray(floor.tables)
-                            ? floor.tables.map(tbl => ({
-                                ...tbl,
-                                id: String(tbl.id || '').trim(),
-                                state: 0,        // Always reset to Empty before cloud save
-                                waiterBell: false // Always reset bell before cloud save
-                            }))
+                            ? floor.tables.map(tbl => {
+                                const cleanTbl = {
+                                    id: String(tbl.id || '').trim(),
+                                    state: 0,
+                                    waiterBell: false
+                                };
+                                if (tbl.custom_color) cleanTbl.custom_color = tbl.custom_color;
+                                return cleanTbl;
+                            })
                             : floor.tables
                     }))
                     : defaultFloors;
@@ -7175,6 +9436,17 @@
                 taxConfig.serviceActive = document.getElementById('cfgTaxServiceActive').checked;
                 taxConfig.serviceRate = parseFloat(document.getElementById('cfgTaxServiceRate').value) || 0;
             }
+            if (document.getElementById('cfgRequireFirstOrderApproval')) {
+                rules.requireFirstOrderApproval = document.getElementById('cfgRequireFirstOrderApproval').checked;
+            }
+            if (document.getElementById('cfgApprovalTimeoutSec')) {
+                const secVal = parseInt(document.getElementById('cfgApprovalTimeoutSec').value) || 90;
+                rules.approvalTimeoutSec = Math.min(120, Math.max(60, secVal));
+                document.getElementById('cfgApprovalTimeoutSec').value = rules.approvalTimeoutSec;
+            }
+            if (document.getElementById('cfgRoomReceptionPhone')) {
+                rules.roomReceptionPhone = document.getElementById('cfgRoomReceptionPhone').value.trim();
+            }
             localStorage.setItem('restaurantMenuCat_' + hotelGlobalScopeID, JSON.stringify(menuCategories));
             localStorage.setItem('gameRulesConfig', JSON.stringify(rules));
             localStorage.setItem('restaurantFloors_' + hotelGlobalScopeID, JSON.stringify(floorData));
@@ -7222,14 +9494,23 @@
                     clearInterval(window.adminBillingLiveRefreshTimer);
                     window.adminBillingLiveRefreshTimer = null;
                 }
+                if (window.adminApprovalTickerTimer) {
+                    clearInterval(window.adminApprovalTickerTimer);
+                    window.adminApprovalTickerTimer = null;
+                }
                 if (window.billingOrdersChannel) {
-                    try { await supabaseClient.removeChannel(window.billingOrdersChannel); } catch (e) {}
+                    try { await supabaseClient.removeChannel(window.billingOrdersChannel); } catch (e) { }
                     window.billingOrdersChannel = null;
                 }
                 if (window.billingSessionsChannel) {
-                    try { await supabaseClient.removeChannel(window.billingSessionsChannel); } catch (e) {}
+                    try { await supabaseClient.removeChannel(window.billingSessionsChannel); } catch (e) { }
                     window.billingSessionsChannel = null;
                 }
+                if (window.billingRoomPinsChannel) {
+                    try { await supabaseClient.removeChannel(window.billingRoomPinsChannel); } catch (e) { }
+                    window.billingRoomPinsChannel = null;
+                }
+                isKDSActive = false;
 
                 document.getElementById('adminDashboard').style.display = 'none';
                 document.getElementById('customerView').style.display = 'block';
@@ -7258,7 +9539,9 @@
         let isUnlockInProgress = false; // Synchronous re-entrancy lock
         // 🟢 NEW KDS & REALTIME DEDUPLICATION STATE
         let isKDSActive = false;
+        let hasKdsInitialLoadCompleted = false;
         const processedOrderIdsSet = new Set(); // Prevents duplicate sounds for the same order
+        const knownKdsOrderStatusMap = new Map();
         async function unlockAudioEngineOnUserGesture() {
             // Prevent duplicate triggers and race conditions
             if (isAudioUnlocked || isUnlockInProgress) return;
@@ -7318,8 +9601,8 @@
                     return;
                 }
 
-                if (eventType !== 'INSERT') {
-                    console.log("ℹ️ Audio alert skipped: Event is not a realtime INSERT.");
+                if (eventType !== 'INSERT' && eventType !== 'PENDING_ENTRY') {
+                    console.log("ℹ️ Audio alert skipped: Event is not a PENDING order entry.");
                     return;
                 }
 
@@ -7367,14 +9650,17 @@
         }
         async function launchKitchenDisplaySystemModule() {
             isKDSActive = true;
+            hasKdsInitialLoadCompleted = false;
+            knownKdsOrderStatusMap.clear();
 
             document.getElementById('adminDashboard').style.display = 'none';
             document.getElementById('kitchenDashboard').style.display = 'block';
 
             // 🛡️ SAFE WEBSOCKET TEARDOWN
             if (kdsRealtimeChannelInstance) {
-                await supabaseClient.removeChannel(kdsRealtimeChannelInstance);
+                const prevKds = kdsRealtimeChannelInstance;
                 kdsRealtimeChannelInstance = null;
+                try { await supabaseClient.removeChannel(prevKds); } catch (e) { }
             }
 
             kdsRealtimeChannelInstance = supabaseClient
@@ -7385,8 +9671,17 @@
                     table: 'active_orders',
                     filter: 'hotel_id=eq.' + hotelGlobalScopeID
                 }, (payload) => {
-                    if (payload && payload.eventType === 'INSERT' && payload.new && payload.new.id) {
-                        triggerAudioBeepAlert(payload.new.id, payload.eventType);
+                    const nextRow = payload && payload.new ? payload.new : null;
+                    const oldRow = payload && payload.old ? payload.old : null;
+                    if (nextRow && nextRow.id) {
+                        if (payload.eventType === 'INSERT' && nextRow.status === 'PENDING') {
+                            triggerAudioBeepAlert(nextRow.id, 'INSERT');
+                        } else if (payload.eventType === 'UPDATE' && nextRow.status === 'PENDING') {
+                            const prevKnown = oldRow && oldRow.status ? oldRow.status : knownKdsOrderStatusMap.get(nextRow.id);
+                            if (prevKnown === 'WAITING_APPROVAL' || !prevKnown) {
+                                triggerAudioBeepAlert(nextRow.id, 'PENDING_ENTRY');
+                            }
+                        }
                     }
                     fetchActiveKitchenOrdersQueue();
                 })
@@ -7404,11 +9699,13 @@
         async function fetchActiveKitchenOrdersQueue() {
             console.log("📡 KDS Pipeline: Fetching live tickets for isolated ID:", hotelGlobalScopeID);
 
-            // Step A: Fetch base active orders cleanly without embedding/joining
+            // Step A: Fetch base active orders cleanly, excluding unapproved WAITING_APPROVAL & CANCELLED orders
             const { data: orders, error } = await supabaseClient
                 .from('active_orders')
                 .select(`id, hotel_id, table_id, status, created_at`)
                 .eq('hotel_id', hotelGlobalScopeID)
+                .neq('status', 'WAITING_APPROVAL')
+                .neq('status', 'CANCELLED')
                 .order('created_at', { ascending: true });
 
             if (error) {
@@ -7435,11 +9732,19 @@
                 }
             }
 
-            // Traditional rendering layers untouched and safe
             if (orders) {
-                if (orders.length > activeKdsOrdersArray.length) {
-                    triggerAudioBeepAlert();
-                }
+                orders.forEach(o => {
+                    const prevStatus = knownKdsOrderStatusMap.get(o.id);
+                    if (!hasKdsInitialLoadCompleted) {
+                        if (o.status === 'PENDING') {
+                            processedOrderIdsSet.add(o.id);
+                        }
+                    } else if (o.status === 'PENDING' && (!prevStatus || prevStatus === 'WAITING_APPROVAL')) {
+                        triggerAudioBeepAlert(o.id, 'PENDING_ENTRY');
+                    }
+                    knownKdsOrderStatusMap.set(o.id, o.status);
+                });
+                hasKdsInitialLoadCompleted = true;
                 activeKdsOrdersArray = orders;
                 renderKdsInterfaceMatrix();
             }
@@ -7462,8 +9767,9 @@
                 const displaySec = elapsedSecs % 60;
 
                 let rawTableId = String(order.table_id || '').trim();
-                let cleanUnitId = rawTableId.includes('_') ? rawTableId.split('_')[1] : rawTableId;
-                let floorName = rawTableId.includes('_') ? rawTableId.split('_')[0] : '';
+                const normKds = normalizeTableKeyParts(rawTableId);
+                let cleanUnitId = normKds.unit || rawTableId;
+                let floorName = normKds.floor || '';
                 let isRoomOrder = /^R\d+/i.test(cleanUnitId) || rawTableId.includes('_R') || rawTableId.toLowerCase().includes('room');
 
                 let displayTableTitle = '';
@@ -7490,29 +9796,29 @@
                 let itemsHtml = '';
                 order.order_items.forEach(item => {
                     itemsHtml += `<div style="display:flex; justify-content:space-between; margin-bottom:6px; background:${itemBg}; padding:8px; border-radius:6px; font-size:14px; border-left: ${itemStrip};">
-                            <span><b>🍲 ${item.dish_name}</b> [${item.size}]</span>
-                            <b style="color:#2ecc71;">x${item.qty}</b>
+                            <span><b>🍲 ${escapeHtml(item.dish_name)}</b> [${escapeHtml(item.size)}]</span>
+                            <b style="color:#2ecc71;">x${parseInt(item.qty) || 1}</b>
                          </div>`;
                 });
 
                 let actionButtonHtml = '';
                 if (order.status === 'PENDING') {
-                    actionButtonHtml = `<button class="order-btn" onclick="updateKdsTicketState('${order.id}', 'PREPARING')" style="background:${isRoomOrder ? '#9b59b6' : '#e67e22'}; margin:0;">${isRoomOrder ? 'Accept & Cook Room Order' : 'Accept & Cook'}</button>`;
+                    actionButtonHtml = `<button class="order-btn" onclick="updateKdsTicketState('${escapeJsSingleQuote(order.id)}', 'PREPARING')" style="background:${isRoomOrder ? '#9b59b6' : '#e67e22'}; margin:0;">${isRoomOrder ? 'Accept & Cook Room Order' : 'Accept & Cook'}</button>`;
                 } else if (order.status === 'PREPARING') {
-                    actionButtonHtml = `<button class="order-btn" onclick="executeChefCompletionSequence('${order.id}', '${order.hotel_id}')" style="background:#2ecc71; margin:0;">Mark Complete</button>`;
+                    actionButtonHtml = `<button class="order-btn" onclick="executeChefCompletionSequence('${escapeJsSingleQuote(order.id)}', '${escapeJsSingleQuote(order.hotel_id)}')" style="background:#2ecc71; margin:0;">Mark Complete</button>`;
                 }
 
                 container.innerHTML += `
             <div style="background: ${cardBg}; border: ${cardBorder}; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: ${cardShadow}; transition: transform 0.2s ease;">
                 <div>
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px dashed ${isRoomOrder ? '#4a2d6b' : '#2d323f'}; padding-bottom:8px; font-size:12px;">
-                        <span style="color:#a5b1c2;">ID: ${order.id.substring(0, 6).toUpperCase()}</span>
+                        <span style="color:#a5b1c2;">ID: ${escapeHtml(String(order.id || '').substring(0, 6).toUpperCase())}</span>
                         <div style="display:flex; align-items:center;">
                             ${roomBadgeHtml}
                             <span style="color:#e74c3c; font-weight:bold;">⏱️ ${displayMin}m ${displaySec}s ago</span>
                         </div>
                     </div>
-                    <h3 style="text-align:left; color:#ffffff; margin: 0 0 12px 0;">${headerIcon} ${displayTableTitle}</h3>
+                    <h3 style="text-align:left; color:#ffffff; margin: 0 0 12px 0;">${headerIcon} ${escapeHtml(displayTableTitle)}</h3>
                     <div>${itemsHtml}</div>
                 </div>
                 <div style="margin-top:15px;">${actionButtonHtml}</div>
@@ -7598,7 +9904,10 @@
         let originalOpenSmartMobilePaymentGatewayBackup = openSmartMobilePaymentGatewayGateway;
         openSmartMobilePaymentGatewayGateway = function () {
             originalOpenSmartMobilePaymentGatewayBackup();
-            const currentTableCompositeKey = `${hotelGlobalScopeID}_${clientCurrentActiveTable}`;
+            const normPay = normalizeTableKeyParts(clientCurrentActiveTable);
+            const currentTableCompositeKey = (window.currentSessionState && window.currentSessionState.table_id)
+                ? window.currentSessionState.table_id
+                : `${hotelGlobalScopeID}_${normPay.key}`;
             // Boot up real-time listener state tracking layers for the customer popup
             upgradeCustomerSideRealtimePaymentListener(currentTableCompositeKey);
         };
@@ -7670,7 +9979,12 @@
         }
 
         function exitKdsConsole() {
-            if (kdsRealtimeChannelInstance) kdsRealtimeChannelInstance.unsubscribe();
+            isKDSActive = false;
+            if (kdsRealtimeChannelInstance) {
+                const kdsCh = kdsRealtimeChannelInstance;
+                kdsRealtimeChannelInstance = null;
+                try { supabaseClient.removeChannel(kdsCh); } catch (e) { }
+            }
             if (kdsClockIntervalTimerId) { clearInterval(kdsClockIntervalTimerId); kdsClockIntervalTimerId = null; }
             document.getElementById('kitchenDashboard').style.display = 'none';
             document.getElementById('adminDashboard').style.display = 'block';
