@@ -833,14 +833,14 @@
         window.handleGameIconError = handleGameIconError;
     </script>
     <!-- ================================================================= -->
-    <!-- ðŸŽ® MODULES/GAME.HTML - ISOLATED ARCADE GAME ENGINE MODULE        -->
+    <!-- 🎮 MODULES/GAME.HTML - ISOLATED ARCADE GAME ENGINE MODULE        -->
     <!-- Contains 100% of Flappy Bird, Space Shooter, Snake, Brick Breaker,  -->
     <!-- and Tower Bloxx physics, loops, canvas rendering, and VFX engine.   -->
     <!-- ================================================================= -->
 
     <style>
         /* ================================================================= */
-        /* ðŸŽ¨ GLOBAL / SHARED CSS (SYNCHRONIZED THEME)                       */
+        /* 🎨 GLOBAL / SHARED CSS (SYNCHRONIZED THEME)                       */
         /* ================================================================= */
         :root {
             --primary-bg: #090a0f;
@@ -1033,7 +1033,7 @@
         }
 
         /* ================================================================= */
-        /* ðŸŽ® GAME.HTML SPECIFIC CSS                                         */
+        /* 🎮 GAME.HTML SPECIFIC CSS                                         */
         /* ================================================================= */
 
         .game-box {
@@ -1145,7 +1145,7 @@
             cursor: pointer;
         }
 
-        /* ðŸŽ® FIXED ARCADE: FULLY FLUID & GAME-ISOLATED VIEWPORT ENGINE */
+        /* 🎮 FIXED ARCADE: FULLY FLUID & GAME-ISOLATED VIEWPORT ENGINE */
         .game-box.fullscreen-arcade-active {
             position: fixed !important;
             top: 0 !important;
@@ -1272,7 +1272,7 @@
             max-height: calc(100dvh - 205px) !important;
         }
 
-        /* ðŸ’¥ IN-GAME ON-SCREEN LOSS OVERLAY */
+        /* 💥 IN-GAME ON-SCREEN LOSS OVERLAY */
         #inGameLossOverlay {
             display: none;
             position: absolute;
@@ -1899,8 +1899,31 @@
         const urlParamsGame = new URLSearchParams(window.location.search);
 
         // =================================================================
-        // âš™ï¸ GLOBAL RULES & ARRAYS STATE (Absolute Zero-Conflict Version)
+        // ⚙️ GLOBAL RULES & ARRAYS STATE (Absolute Zero-Conflict Version)
         // =================================================================
+        function safeJsonParse(raw, fallback = null) {
+            if (raw === null || raw === undefined) return fallback;
+            if (typeof raw !== 'string') return raw;
+            const trimmed = raw.trim();
+            if (!trimmed) return fallback;
+            try {
+                const parsed = JSON.parse(trimmed);
+                return (parsed === null || parsed === undefined) ? fallback : parsed;
+            } catch (err) {
+                return fallback;
+            }
+        }
+        window.safeJsonParse = safeJsonParse;
+
+        function getScopedGameStorageKey(baseKey, hotelIdOverride = null) {
+            const rawHid = (hotelIdOverride !== null && hotelIdOverride !== undefined)
+                ? hotelIdOverride
+                : ((typeof window !== 'undefined' && window.hotelGlobalScopeID) ? window.hotelGlobalScopeID : hotelGlobalScopeID);
+            const hid = String(rawHid || '').trim();
+            return hid ? `${baseKey}_${hid}` : '';
+        }
+        window.getScopedGameStorageKey = getScopedGameStorageKey;
+
         //SUPABASE CLIENT TOP-LEVEL INITIALIZATION
         const SUPABASE_URL = "https://dintuoiiaynpcxzwjxhf.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRpbnR1b2lpYXlucGN4endqeGhmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxMzAwNzAsImV4cCI6MjA5NTcwNjA3MH0.C3SSyuVl303mt77c3ZU57HPTZMAcDZGorXBe3Ep99Yw";
@@ -1971,15 +1994,9 @@
 
         window.adminMasterRealtimeChannel = window.adminMasterRealtimeChannel || null;
 
-        //FIX 1: Bina kisi var/let/const ke seedhe window par register karo
+        //FIX 1: Never pre-assign unverified ?hotel= or Default_HQ_Arena before server QR resolution
         if (typeof window.hotelGlobalScopeID === 'undefined') {
-            window.hotelGlobalScopeID = urlParamsGame.get('hotel') || localStorage.getItem('restaurantHotelClassificationID') || "Default_HQ_Arena";
-        }
-
-        //CRITICAL CHANGE: Global execution scope clash hatane ke liye hamesha window property use hogi
-        if (window.hotelGlobalScopeID !== "Default_HQ_Arena" && window.hotelGlobalScopeID.length < 5) {
-            window.hotelGlobalScopeID = "Default_HQ_Arena";
-            localStorage.setItem('restaurantHotelClassificationID', "Default_HQ_Arena");
+            window.hotelGlobalScopeID = '';
         }
 
         // purane code se compatibility ke liye bina var/let ke direct assign karo (agar pehle let se defined hai toh crash nahi karega)
@@ -1992,16 +2009,11 @@
                 towerTar: 3, towerDisc: 15, hockeyTar: 5, hockeyDisc: 15, arrowTar: 3, arrowDisc: 12, ringsTar: 3, ringsDisc: 10 // Seeded baseline default rules
             };
             var parsedRules = null;
-            try {
-                var rawGameRules = localStorage.getItem('gameRulesConfig');
-                if (rawGameRules) {
-                    var candidateRules = JSON.parse(rawGameRules);
-                    if (candidateRules && typeof candidateRules === 'object' && !Array.isArray(candidateRules)) {
-                        parsedRules = candidateRules;
-                    }
-                }
-            } catch (e) {
-                console.warn('Invalid gameRulesConfig in localStorage, using defaults:', e);
+            var scopedRulesKey = getScopedGameStorageKey('gameRulesConfig');
+            var rawGameRules = scopedRulesKey ? localStorage.getItem(scopedRulesKey) : null;
+            var candidateRules = safeJsonParse(rawGameRules, null);
+            if (candidateRules && typeof candidateRules === 'object' && !Array.isArray(candidateRules)) {
+                parsedRules = candidateRules;
             }
             window.rules = parsedRules || defaultGameRules;
         }
@@ -2044,17 +2056,13 @@
         }
         menuCategories = window.menuCategories;
 
-        try {
-            let localMenuRawData = localStorage.getItem('restaurantMenuCat_' + hotelGlobalScopeID);
-            if (localMenuRawData) {
-                let parsedMenu = JSON.parse(localMenuRawData);
-                if (Array.isArray(parsedMenu) && parsedMenu.length > 0 && parsedMenu[0].items) {
-                    menuCategories = parsedMenu;
-                    window.menuCategories = parsedMenu;
-                }
+        var scopedMenuKey = getScopedGameStorageKey('restaurantMenuCat');
+        if (scopedMenuKey) {
+            let parsedMenu = safeJsonParse(localStorage.getItem(scopedMenuKey), null);
+            if (Array.isArray(parsedMenu) && parsedMenu.length > 0 && parsedMenu[0] && parsedMenu[0].items) {
+                menuCategories = parsedMenu;
+                window.menuCategories = parsedMenu;
             }
-        } catch (e) {
-            console.log("Local menu parsing fallback active:", e);
         }
 
         if (typeof window.floorData === 'undefined') {
@@ -2062,35 +2070,31 @@
         }
         floorData = window.floorData;
 
-        try {
-            let localTablesRawData = localStorage.getItem('restaurantFloors');
-            if (localTablesRawData) {
-                let parsedFloors = JSON.parse(localTablesRawData);
-                if (Array.isArray(parsedFloors) && parsedFloors.length > 0 && parsedFloors[0].tables) {
-                    floorData = parsedFloors;
-                    window.floorData = parsedFloors;
-                }
+        var scopedFloorsKey = getScopedGameStorageKey('restaurantFloors');
+        if (scopedFloorsKey) {
+            let parsedFloors = safeJsonParse(localStorage.getItem(scopedFloorsKey), null);
+            if (Array.isArray(parsedFloors) && parsedFloors.length > 0 && parsedFloors[0] && parsedFloors[0].tables) {
+                floorData = parsedFloors;
+                window.floorData = parsedFloors;
             }
-        } catch (e) { localStorage.setItem('restaurantFloors', JSON.stringify(defaultFloors)); }
+        }
 
         if (typeof window.taxConfig === 'undefined') {
             window.taxConfig = defaultTaxes;
         }
         taxConfig = window.taxConfig;
 
-        try {
-            let localTaxRawData = localStorage.getItem('restaurantTaxSettings');
-            if (localTaxRawData) {
-                let parsedTax = JSON.parse(localTaxRawData);
-                if (parsedTax && parsedTax.cgstRate !== undefined) {
-                    taxConfig = parsedTax;
-                    window.taxConfig = parsedTax;
-                }
+        var scopedTaxKey = getScopedGameStorageKey('restaurantTaxSettings');
+        if (scopedTaxKey) {
+            let parsedTax = safeJsonParse(localStorage.getItem(scopedTaxKey), null);
+            if (parsedTax && typeof parsedTax === 'object' && !Array.isArray(parsedTax) && parsedTax.cgstRate !== undefined) {
+                taxConfig = parsedTax;
+                window.taxConfig = parsedTax;
             }
-        } catch (e) { localStorage.setItem('restaurantTaxSettings', JSON.stringify(defaultTaxes)); }
+        }
 
         if (typeof window.customPaymentQRData === 'undefined') {
-            window.customPaymentQRData = localStorage.getItem('restaurantCustomPaymentQR') || "";
+            window.customPaymentQRData = "";
         }
         customPaymentQRData = window.customPaymentQRData;
 
@@ -2106,7 +2110,7 @@
         var localLiveRunningBill = window.localLiveRunningBill || [];
         window.localLiveRunningBill = localLiveRunningBill;
         //SECURITY FIX: discount_claimed sirf Supabase cloud session se aata hai.
-        // URL ?discount= parameter ko kabhi bhi nahi padha jayega â€” yeh tampering vector tha.
+        // URL ?discount= parameter ko kabhi bhi nahi padha jayega — yeh tampering vector tha.
         var maximumClaimedDisc = 0; // Always start at 0; cloud session on win will set the real value.
         window.maximumClaimedDisc = maximumClaimedDisc;
         var globalRunningInvoiceSumTotal = window.globalRunningInvoiceSumTotal || 0;
@@ -2131,7 +2135,7 @@
         }
 
         // =================================================================
-        // âš™ï¸ UNIFIED INITIALIZATION MATRIX CONTEXT: TOP-LEVEL SCOPE (FIXED)
+        // ⚙️ UNIFIED INITIALIZATION MATRIX CONTEXT: TOP-LEVEL SCOPE (FIXED)
         // =================================================================
         var activeGameMode = (urlParamsGame.get('mode') || 'FLAPPY').toUpperCase();
         var realtimeRenderTimeout = null;
@@ -2142,18 +2146,41 @@
         // ===================================================================
         var arcadeActiveRaf = null;
         var arcadeLastFrameTimestamp = 0;
+        var arcadeActiveRunId = 0;
+        var arcadeLoopIsRunning = false;
+        var brickWidePaddleTimer = null;
+        var towerCollapseTimer = null;
+        var arrowLevelAdvanceTimer = null;
+
+        function clearArcadeGameplayTimers() {
+            if (brickWidePaddleTimer) {
+                clearTimeout(brickWidePaddleTimer);
+                brickWidePaddleTimer = null;
+            }
+            if (towerCollapseTimer) {
+                clearTimeout(towerCollapseTimer);
+                towerCollapseTimer = null;
+            }
+            if (arrowLevelAdvanceTimer) {
+                clearTimeout(arrowLevelAdvanceTimer);
+                arrowLevelAdvanceTimer = null;
+            }
+            if (typeof window.stopRingsTimers === 'function') {
+                window.stopRingsTimers();
+            }
+        }
+        window.clearArcadeGameplayTimers = clearArcadeGameplayTimers;
 
         function startArcadeLoop(frameUpdateFn, targetIntervalMs) {
             stopArcadeLoop();
 
             var baseInterval = typeof targetIntervalMs === 'number' && targetIntervalMs > 0 ? targetIntervalMs : 16.666;
             arcadeLastFrameTimestamp = performance.now();
-            var isRunning = true;
+            var runId = ++arcadeActiveRunId;
+            arcadeLoopIsRunning = true;
 
             function renderFrame(now) {
-                if (!isRunning) return;
-                arcadeActiveRaf = requestAnimationFrame(renderFrame);
-                loopTimerInstance = arcadeActiveRaf;
+                if (!arcadeLoopIsRunning || runId !== arcadeActiveRunId) return;
 
                 var elapsed = now - arcadeLastFrameTimestamp;
                 if (elapsed > 100) elapsed = baseInterval;
@@ -2166,8 +2193,14 @@
                 try {
                     frameUpdateFn(dtScale, elapsed);
                 } catch (err) {
-                    // Handled safely
+                    console.error('Arcade frame loop error (stopping broken loop):', err);
+                    stopArcadeLoop();
+                    return;
                 }
+
+                if (!arcadeLoopIsRunning || runId !== arcadeActiveRunId) return;
+                arcadeActiveRaf = requestAnimationFrame(renderFrame);
+                loopTimerInstance = arcadeActiveRaf;
             }
 
             arcadeActiveRaf = requestAnimationFrame(renderFrame);
@@ -2176,12 +2209,13 @@
         }
 
         function stopArcadeLoop() {
+            arcadeActiveRunId++;
+            arcadeLoopIsRunning = false;
             if (arcadeActiveRaf) {
                 cancelAnimationFrame(arcadeActiveRaf);
                 arcadeActiveRaf = null;
             }
             if (typeof loopTimerInstance !== 'undefined' && loopTimerInstance) {
-                clearInterval(loopTimerInstance);
                 cancelAnimationFrame(loopTimerInstance);
                 loopTimerInstance = null;
             }
@@ -2219,7 +2253,7 @@
         var spaceFrameTracker = 0;
         var spaceTransitionCount = 0;
         var currentLevelState = 1;
-        var pShipObj = { x: 145, y: 360, width: 30, height: 20, speed: 6 };
+        var pShipObj = { x: 145, y: 360, w: 40, h: 32, health: 5, maxHealth: 5, invincible: 0 };
         var alienInvaderObj = [];
         var spaceBullets = [];
         var enemyLasers = [];
@@ -2324,13 +2358,9 @@
         function switchGameMode(selectedTargetMode) {
             activeGameMode = selectedTargetMode;
 
-            //STAGE SFAI: Hard kill any active background frames animation tickers instantly
-            if (typeof stopArcadeLoop === 'function') {
-                stopArcadeLoop();
-            } else if (typeof loopTimerInstance !== 'undefined' && loopTimerInstance) {
-                clearInterval(loopTimerInstance);
-                cancelAnimationFrame(loopTimerInstance);
-            }
+            //STAGE SFAI: Hard kill any active background frames animation tickers & scheduled gameplay timers
+            clearArcadeGameplayTimers();
+            stopArcadeLoop();
 
             // Sabhi canvas aur elements ko shuruat mein hide karo
             if (document.getElementById('flappyCanvas')) document.getElementById('flappyCanvas').style.display = 'none';
@@ -2375,19 +2405,68 @@
         }
 
         // ===================================================================
+        // SERVER-ISSUED ARCADE RUN TOKEN MANAGER (Part 2 Anti-Replay)
+        // ===================================================================
+        window.startArcadeGameRunSession = async function startArcadeGameRunSession(gameKeyOverride) {
+            const gameKey = String(gameKeyOverride || window.activeGameMode || activeGameMode || '').trim().toLowerCase();
+            const qrToken = String(window.validatedGameQrToken || '').trim();
+            const hotelId = String(window.hotelGlobalScopeID || '').trim();
+            const tableId = String(window.validatedGameSessionTableId || '').trim();
+            const client = window.supabaseClient;
+
+            if (!gameKey || !window.isGameQrValidated || !qrToken || !hotelId || hotelId === 'Default_HQ_Arena' || !tableId) {
+                return '';
+            }
+            if (!client || (window.supabase && window.supabase._isOfflineMock)) {
+                return '';
+            }
+            if (window.__arcadeRunStartPromise && window.__arcadeRunStartKey === gameKey && window.currentArcadeRunGameKey === gameKey) {
+                return window.__arcadeRunStartPromise;
+            }
+
+            window.__arcadeRunStartKey = gameKey;
+            window.__arcadeRunStartPromise = (async () => {
+                try {
+                    const { data: runRes, error: runErr } = await client.rpc('start_arcade_session', {
+                        p_table_id: tableId,
+                        p_hotel_id: hotelId,
+                        p_game_key: gameKey,
+                        p_qr_token: qrToken
+                    });
+                    if (!runErr && runRes && runRes.success && runRes.run_token) {
+                        if (window.__arcadeRunStartKey === gameKey) {
+                            window.currentArcadeRunToken = String(runRes.run_token).trim();
+                            window.currentArcadeRunGameKey = gameKey;
+                        }
+                        return window.currentArcadeRunToken || '';
+                    }
+                    return '';
+                } catch (err) {
+                    console.warn('Arcade run start warning:', err);
+                    return '';
+                } finally {
+                    if (window.__arcadeRunStartKey === gameKey) {
+                        window.__arcadeRunStartPromise = null;
+                    }
+                }
+            })();
+
+            return window.__arcadeRunStartPromise;
+        };
+
+        // ===================================================================
         //FIXED: WATER LIQUID RESPONSIVE ENGINE (DYNAMIC CANVAS ENGINE)
         // ===================================================================
         function startSelectedGame() {
-            // 1. Clear any active loops/tickers cleanly
-            if (typeof stopArcadeLoop === 'function') {
-                stopArcadeLoop();
-            } else if (typeof loopTimerInstance !== 'undefined' && loopTimerInstance) {
-                clearInterval(loopTimerInstance);
-                if (typeof cancelAnimationFrame === 'function') {
-                    cancelAnimationFrame(loopTimerInstance);
-                }
-                loopTimerInstance = null;
+            window.currentArcadeRunToken = '';
+            window.currentArcadeRunGameKey = '';
+            window.__arcadeRunStartPromise = null;
+            if (typeof window.startArcadeGameRunSession === 'function' && window.isGameQrValidated) {
+                window.startArcadeGameRunSession(activeGameMode);
             }
+            // 1. Clear any active loops/tickers and scheduled gameplay timers cleanly
+            clearArcadeGameplayTimers();
+            stopArcadeLoop();
 
             // 2. Hide HUD buttons and status text
             const startBtn = document.getElementById('startBtn');
@@ -2554,16 +2633,9 @@
         //UNIVERSAL GAME DISMISSAL CONTROLLER (FULL PURGE RESET & SAFE REDIRECT)
         // ===================================================================
         function exitGameEngine() {
-            // 1. Clear any running game loops
-            if (typeof stopArcadeLoop === 'function') {
-                stopArcadeLoop();
-            } else if (typeof loopTimerInstance !== 'undefined' && loopTimerInstance) {
-                clearInterval(loopTimerInstance);
-                if (typeof cancelAnimationFrame === 'function') {
-                    cancelAnimationFrame(loopTimerInstance);
-                }
-                loopTimerInstance = null;
-            }
+            // 1. Clear any running game loops and gameplay timers
+            clearArcadeGameplayTimers();
+            stopArcadeLoop();
             if (typeof stopArrowGame === 'function') {
                 stopArrowGame();
             }
@@ -2601,18 +2673,20 @@
             const hkControls = document.getElementById('hockeyControls');
             if (hkControls) hkControls.style.display = 'none';
 
-            // 4. Preserve ONLY validated hotel + qr token (never use raw ?table= or ?discount=)
-            const targetHotel = window.hotelGlobalScopeID || localStorage.getItem('restaurantHotelClassificationID') || 'Default_HQ_Arena';
-            const qrToken = String(window.validatedGameQrToken || urlParamsGame.get('qr') || '').trim();
+            // 4. Preserve ONLY validated hotel + qr token (never use raw ?table=, ?hotel=, or ?discount=)
+            const targetHotel = (window.isGameQrValidated && window.hotelGlobalScopeID && window.hotelGlobalScopeID !== 'Default_HQ_Arena')
+                ? String(window.hotelGlobalScopeID).trim()
+                : '';
+            const qrToken = String(window.validatedGameQrToken || '').trim();
 
-            // 5. ðŸ›¡ï¸ BULLETPROOF REDIRECT: No discount param â€” index.html reads from Supabase directly
+            // 5. 🛡️ BULLETPROOF REDIRECT: No discount param — index.html reads from Supabase directly
             const isSubfolder = window.location.pathname.includes('/modules/');
             const homeRel = isSubfolder ? '../index.html' : 'index.html';
             const homeUrl = new URL(homeRel, window.location.href);
-            if (targetHotel && targetHotel !== 'Default_HQ_Arena') {
+            if (targetHotel && qrToken) {
                 homeUrl.searchParams.set('hotel', targetHotel);
-            }
-            if (qrToken) {
+                homeUrl.searchParams.set('qr', qrToken);
+            } else if (qrToken) {
                 homeUrl.searchParams.set('qr', qrToken);
             }
 
@@ -2650,10 +2724,45 @@
             // CLOUD BOOTSTRAP: Resolve QR Token + Load Rules & Verified Discount
             // ===================================================================
             window.resolveGameQrBootstrap = async function resolveGameQrBootstrap() {
+                const stripGameForgedParams = (validatedHotel = '', validatedQr = '') => {
+                    if (!window.history || typeof window.history.replaceState !== 'function') return;
+                    try {
+                        const cleanUrl = new URL(window.location.href);
+                        cleanUrl.searchParams.delete('table');
+                        cleanUrl.searchParams.delete('floor');
+                        cleanUrl.searchParams.delete('discount');
+                        if (validatedHotel && validatedQr) {
+                            cleanUrl.searchParams.set('hotel', validatedHotel);
+                            cleanUrl.searchParams.set('qr', validatedQr);
+                        }
+                        window.history.replaceState(null, '', cleanUrl.toString());
+                    } catch (e) { }
+                };
+
+                const failGameQrClosed = (msgText) => {
+                    window.isGameQrValidated = false;
+                    window.validatedGameQrToken = '';
+                    window.validatedGameSessionTableId = '';
+                    window.hotelGlobalScopeID = '';
+                    hotelGlobalScopeID = '';
+                    window.clientCurrentActiveTable = '';
+                    clientCurrentActiveTable = '';
+                    maximumClaimedDisc = 0;
+                    window.maximumClaimedDisc = 0;
+                    const badge = document.getElementById('liveCoinBadge');
+                    if (badge) badge.innerText = '0%';
+                    stripGameForgedParams();
+                    const statusElLocal = document.getElementById('gameScreenStatusMsg');
+                    if (statusElLocal) {
+                        statusElLocal.innerText = msgText;
+                        statusElLocal.style.display = 'block';
+                    }
+                };
+
                 try {
                     const urlHotel = (urlParamsGame.get('hotel') || '').trim();
-                    const hotelId = urlHotel || window.hotelGlobalScopeID || localStorage.getItem('restaurantHotelClassificationID') || 'Default_HQ_Arena';
                     const qrToken = String(window.validatedGameQrToken || urlParamsGame.get('qr') || '').trim();
+                    stripGameForgedParams();
 
                     let client = window.supabaseClient;
                     if (!client && typeof supabase !== 'undefined') {
@@ -2662,18 +2771,8 @@
                         bindGameSupabaseAuthRealtimeSync(client);
                     }
 
-                    const statusEl = document.getElementById('gameScreenStatusMsg');
-
                     if (!qrToken) {
-                        window.isGameQrValidated = false;
-                        window.validatedGameQrToken = '';
-                        window.validatedGameSessionTableId = '';
-                        window.clientCurrentActiveTable = '';
-                        clientCurrentActiveTable = '';
-                        if (statusEl) {
-                            statusEl.innerText = '📱 Please scan the QR code on your table to link bill discounts.';
-                            statusEl.style.display = 'block';
-                        }
+                        failGameQrClosed('📱 Invalid or expired table QR. Please scan the QR code on your table to link bill discounts.');
                         return false;
                     }
 
@@ -2681,22 +2780,21 @@
                     let resolvedPayload = null;
 
                     if (isMockOffline) {
-                        try {
-                            const mockMap = JSON.parse(localStorage.getItem('rf_mock_qr_tokens_' + hotelId) || '{}') || {};
-                            const matched = Object.values(mockMap).find(item => item && item.qr_token === qrToken);
-                            if (matched) {
-                                resolvedPayload = {
-                                    success: true,
-                                    hotel_id: matched.hotel_id,
-                                    table_id: matched.table_id,
-                                    table_key: matched.floor_name ? `${matched.floor_name}_${matched.unit_id}` : matched.unit_id,
-                                    session: null
-                                };
-                            }
-                        } catch (e) { }
+                        const parsedMockMap = urlHotel ? safeJsonParse(localStorage.getItem('rf_mock_qr_tokens_' + urlHotel), {}) : {};
+                        const mockMap = (parsedMockMap && typeof parsedMockMap === 'object' && !Array.isArray(parsedMockMap)) ? parsedMockMap : {};
+                        const matched = Object.values(mockMap).find(item => item && item.qr_token === qrToken);
+                        if (matched) {
+                            resolvedPayload = {
+                                success: true,
+                                hotel_id: matched.hotel_id,
+                                table_id: matched.table_id,
+                                table_key: matched.floor_name ? `${matched.floor_name}_${matched.unit_id}` : matched.unit_id,
+                                session: null
+                            };
+                        }
                     } else {
                         const { data: rpcRes, error: rpcErr } = await client.rpc('resolve_table_by_qr_token', {
-                            p_hotel_id: urlHotel || hotelId,
+                            p_hotel_id: urlHotel,
                             p_qr_token: qrToken
                         });
                         if (!rpcErr && rpcRes) {
@@ -2704,16 +2802,8 @@
                         }
                     }
 
-                    if (!resolvedPayload || !resolvedPayload.success || !resolvedPayload.table_id) {
-                        window.isGameQrValidated = false;
-                        window.validatedGameQrToken = '';
-                        window.validatedGameSessionTableId = '';
-                        window.clientCurrentActiveTable = '';
-                        clientCurrentActiveTable = '';
-                        if (statusEl) {
-                            statusEl.innerText = '🔒 Invalid or expired table QR code. Please scan your table QR standee.';
-                            statusEl.style.display = 'block';
-                        }
+                    if (!resolvedPayload || !resolvedPayload.success || !resolvedPayload.table_id || !resolvedPayload.hotel_id) {
+                        failGameQrClosed('🔒 Invalid or expired table QR code. Please scan your table QR standee.');
                         return false;
                     }
 
@@ -2722,35 +2812,66 @@
                     window.validatedGameSessionTableId = resolvedPayload.table_id;
                     window.hotelGlobalScopeID = resolvedPayload.hotel_id;
                     hotelGlobalScopeID = resolvedPayload.hotel_id;
+                    try {
+                        localStorage.setItem('restaurantHotelClassificationID', resolvedPayload.hotel_id);
+                    } catch (e) { }
                     window.clientCurrentActiveTable = resolvedPayload.table_key;
                     clientCurrentActiveTable = resolvedPayload.table_key;
 
-                    if (window.history && typeof window.history.replaceState === 'function') {
-                        const cleanUrl = new URL(window.location.href);
-                        cleanUrl.searchParams.delete('table');
-                        cleanUrl.searchParams.delete('floor');
-                        cleanUrl.searchParams.delete('discount');
-                        cleanUrl.searchParams.set('hotel', resolvedPayload.hotel_id);
-                        cleanUrl.searchParams.set('qr', qrToken);
-                        window.history.replaceState(null, '', cleanUrl.toString());
-                    }
+                    stripGameForgedParams(resolvedPayload.hotel_id, qrToken);
+
+                    const refreshGameRulesViaRpc = async () => {
+                        if (!client || isMockOffline || !window.isGameQrValidated || !window.validatedGameQrToken || !window.hotelGlobalScopeID) return;
+                        try {
+                            const { data: rpcCfg, error: rpcCfgErr } = await client.rpc('get_customer_hotel_config', {
+                                p_hotel_id: window.hotelGlobalScopeID,
+                                p_qr_token: window.validatedGameQrToken
+                            });
+                            if (rpcCfgErr || !rpcCfg) return;
+                            if (!rpcCfg.success) {
+                                if (rpcCfg.code === 'INVALID_TABLE_TOKEN') {
+                                    failGameQrClosed('🔒 Invalid or expired table QR code. Please scan your table QR standee.');
+                                }
+                                return;
+                            }
+                            if (rpcCfg.rules_data) {
+                                let cloudRules = typeof rpcCfg.rules_data === 'string'
+                                    ? safeJsonParse(rpcCfg.rules_data, null)
+                                    : rpcCfg.rules_data;
+                                if (cloudRules && typeof cloudRules === 'object' && !Array.isArray(cloudRules)) {
+                                    window.rules = Object.assign(window.rules || {}, cloudRules);
+                                    rules = window.rules;
+                                    const scopedRulesSaveKey = getScopedGameStorageKey('gameRulesConfig', window.hotelGlobalScopeID);
+                                    if (scopedRulesSaveKey) {
+                                        localStorage.setItem(scopedRulesSaveKey, JSON.stringify(rules));
+                                    }
+                                    if (typeof refreshDiscountRulesUI === 'function') refreshDiscountRulesUI();
+                                }
+                            }
+                        } catch (cfgPollErr) {
+                            console.warn('Game rules RPC fetch warning:', cfgPollErr);
+                        }
+                    };
 
                     if (client && !isMockOffline) {
-                        const { data: configRow } = await client
-                            .from('hotel_config')
-                            .select('rules_data')
-                            .eq('id', resolvedPayload.hotel_id)
-                            .maybeSingle();
+                        await refreshGameRulesViaRpc();
+                        console.log('Cloud rules loaded into game.html via RPC');
+                        if (window.gameConfigRefreshTimer) clearInterval(window.gameConfigRefreshTimer);
+                        window.gameConfigRefreshTimer = setInterval(() => {
+                            if (!document.hidden) refreshGameRulesViaRpc();
+                        }, 15000);
+                        if (!window.__gameVisibilityConfigBound) {
+                            window.__gameVisibilityConfigBound = true;
+                            document.addEventListener('visibilitychange', () => {
+                                if (!document.hidden) refreshGameRulesViaRpc();
+                            });
+                        }
+                    }
 
-                        if (configRow && configRow.rules_data) {
-                            let cloudRules = typeof configRow.rules_data === 'string'
-                                ? JSON.parse(configRow.rules_data)
-                                : configRow.rules_data;
-                            window.rules = Object.assign(window.rules || {}, cloudRules);
-                            rules = window.rules;
-                            localStorage.setItem('gameRulesConfig', JSON.stringify(rules));
-                            if (typeof refreshDiscountRulesUI === 'function') refreshDiscountRulesUI();
-                            console.log('Cloud rules loaded into game.html');
+                    if (typeof window.startArcadeGameRunSession === 'function') {
+                        const curModeKey = String(window.activeGameMode || activeGameMode || '').trim().toLowerCase();
+                        if (!window.currentArcadeRunToken || window.currentArcadeRunGameKey !== curModeKey) {
+                            window.startArcadeGameRunSession(curModeKey);
                         }
                     }
 
@@ -2762,7 +2883,7 @@
                         window.maximumClaimedDisc = cloudDiscount;
                         const badge = document.getElementById('liveCoinBadge');
                         if (badge) badge.innerText = cloudDiscount + '%';
-                            console.log(`ðŸ” Cloud discount loaded for ${compositeKey}: ${cloudDiscount}%`);
+                            console.log(`🔐 Cloud discount loaded for ${compositeKey}: ${cloudDiscount}%`);
                         }
                         return true;
                 } catch (err) {
@@ -2794,6 +2915,10 @@
 
                 const scopeID = String(window.hotelGlobalScopeID || '').trim();
                 const compositeTableKey = String(window.validatedGameSessionTableId).trim();
+                if (!scopeID || scopeID === 'Default_HQ_Arena' || !compositeTableKey) {
+                    console.warn("🔒 Discount sync blocked: Unverified hotel/table scope.");
+                    return;
+                }
                 const rawCleanDisc = parseInt(discount, 10);
                 const cleanDiscount = Number.isFinite(rawCleanDisc) ? Math.min(100, Math.max(0, rawCleanDisc)) : 0;
                 const resolvedGameKey = String(gameKeyOverride || window.activeGameMode || activeGameMode || '').trim().toLowerCase();
@@ -2801,12 +2926,21 @@
                 let client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
 
                 if (client && !(window.supabase && window.supabase._isOfflineMock)) {
+                    if (window.__arcadeRunStartPromise) {
+                        try { await window.__arcadeRunStartPromise; } catch (e) { }
+                    }
+                    let runToken = String((window.currentArcadeRunGameKey === resolvedGameKey ? window.currentArcadeRunToken : '') || '').trim();
+                    if (!runToken) {
+                        console.warn("🔒 Discount sync blocked: No active server run token.");
+                        return;
+                    }
                     const { data: rpcRes, error } = await client.rpc('claim_arcade_game_discount', {
                         p_table_id: compositeTableKey,
                         p_hotel_id: scopeID,
                         p_requested_pct: cleanDiscount,
                         p_game_key: resolvedGameKey,
-                        p_qr_token: qrToken
+                        p_qr_token: qrToken,
+                        p_run_token: runToken
                     });
 
                     if (error || !rpcRes || !rpcRes.success) {
@@ -2816,14 +2950,17 @@
                             if (typeof showOnScreenNotification === 'function') {
                                 showOnScreenNotification('🔒 Table QR expired/invalid. Please rescan your table QR.');
                             }
+                        } else if (rpcRes && (rpcRes.code === 'RUN_TOKEN_USED' || rpcRes.code === 'RUN_TOKEN_EXPIRED')) {
+                            window.currentArcadeRunToken = '';
                         }
                         console.error("Discount RPC update failed:", (error && error.message) || (rpcRes && rpcRes.message));
                     } else {
+                        window.currentArcadeRunToken = '';
                         const serverDisc = Math.min(100, Math.max(0, parseInt(rpcRes.discount_claimed, 10) || 0));
                         console.log(`✅ Discount ${serverDisc}% verified via RPC on [${rpcRes.table_id || compositeTableKey}].`);
                     }
                 } else {
-                    console.warn("âš ï¸ Supabase Client not yet ready for session sync.");
+                    console.warn("⚠️ Supabase Client not yet ready for session sync.");
                 }
             } catch (err) {
                 console.error("System Error during discount sync:", err);
@@ -2863,6 +3000,12 @@
             let hotelId = String(window.hotelGlobalScopeID || '').trim();
             let cleanTableTarget = String(window.clientCurrentActiveTable || '').trim();
             const compositeTableKey = String(window.validatedGameSessionTableId).trim();
+            if (!hotelId || hotelId === 'Default_HQ_Arena' || !cleanTableTarget || !compositeTableKey) {
+                if (typeof showOnScreenNotification === 'function') {
+                    showOnScreenNotification('🔒 Table QR session is invalid or expired. Please rescan your table QR.');
+                }
+                return;
+            }
             let verifiedPercent = earnedPercent;
 
             // Server-authoritative claim via claim_arcade_game_discount() RPC (verified with p_qr_token)
@@ -2877,18 +3020,28 @@
                 }
 
                 if (client && !(window.supabase && window.supabase._isOfflineMock)) {
+                    if (window.__arcadeRunStartPromise) {
+                        try { await window.__arcadeRunStartPromise; } catch (e) { }
+                    }
+                    let runToken = String((window.currentArcadeRunGameKey === resolvedGameKey ? window.currentArcadeRunToken : '') || '').trim();
+                    if (!runToken && typeof window.startArcadeGameRunSession === 'function') {
+                        runToken = String(await window.startArcadeGameRunSession(resolvedGameKey) || '').trim();
+                    }
                     const { data: rpcRes, error: rpcErr } = await client.rpc('claim_arcade_game_discount', {
                         p_table_id: compositeTableKey,
                         p_hotel_id: hotelId,
                         p_requested_pct: earnedPercent,
                         p_game_key: resolvedGameKey,
-                        p_qr_token: qrToken
+                        p_qr_token: qrToken,
+                        p_run_token: runToken
                     });
 
                     if (rpcErr || !rpcRes || !rpcRes.success) {
                         if (rpcRes && rpcRes.code === 'INVALID_TABLE_TOKEN') {
                             window.isGameQrValidated = false;
                             window.validatedGameQrToken = '';
+                        } else if (rpcRes && (rpcRes.code === 'RUN_TOKEN_USED' || rpcRes.code === 'RUN_TOKEN_EXPIRED')) {
+                            window.currentArcadeRunToken = '';
                         }
                         const errMsg = (rpcErr && rpcErr.message) || (rpcRes && rpcRes.message) || 'Could not record reward discount.';
                         console.error("Supabase discount RPC error:", errMsg);
@@ -2896,6 +3049,10 @@
                             showOnScreenNotification("⚠️ Reward sync issue: " + errMsg);
                         }
                         return;
+                    }
+                    window.currentArcadeRunToken = '';
+                    if (typeof window.startArcadeGameRunSession === 'function') {
+                        window.startArcadeGameRunSession(resolvedGameKey);
                     }
                     verifiedPercent = Math.min(100, Math.max(0, parseInt(rpcRes.discount_claimed, 10) || 0));
                     console.log(`✅ Supabase Verified Reward: ${rpcRes.table_id || compositeTableKey} -> discount: ${verifiedPercent}%`);
@@ -2905,11 +3062,9 @@
                 return;
             }
 
-            // UI aur Local storage update strictly synced with verified DB amount
+            // UI aur Local memory update strictly synced with verified DB amount
             maximumClaimedDisc = verifiedPercent;
             window.maximumClaimedDisc = verifiedPercent;
-            localStorage.setItem('discount_map_' + hotelId + '_' + cleanTableTarget, verifiedPercent.toString());
-            localStorage.setItem('discount_map_' + cleanTableTarget, verifiedPercent.toString());
 
             let badge = document.getElementById('liveCoinBadge');
             if (badge) badge.innerText = verifiedPercent + "%";
@@ -2966,7 +3121,7 @@
         window.showOnScreenNotification = showOnScreenNotification;
 
         // ===================================================================
-        // âš¡ HIGH-PERFORMANCE ARCADE INPUT ENGINE (ZERO-FREEZE TOUCH HANDLER)
+        // ⚡ HIGH-PERFORMANCE ARCADE INPUT ENGINE (ZERO-FREEZE TOUCH HANDLER)
         // ===================================================================
         let isBrickControlsBound = false;
 
@@ -3495,7 +3650,7 @@
         //CORE INITIALIZATION (OVERRIDES EXISTING INIT)
         // ===================================================================
         function initSnakeGameLoop() {
-            clearInterval(loopTimerInstance);
+            stopArcadeLoop();
             const sCanvas = document.getElementById('snakeCanvas');
             if (sCanvas) {
                 snakeCanvasElement = sCanvas;
@@ -4316,7 +4471,11 @@
         }
 
         function initTowerBloxxGame() {
-            clearInterval(loopTimerInstance);
+            if (towerCollapseTimer) {
+                clearTimeout(towerCollapseTimer);
+                towerCollapseTimer = null;
+            }
+            stopArcadeLoop();
             if (!towerCanvasElement) towerCanvasElement = document.getElementById('towerCanvas');
             if (!twCtx) twCtx = towerCanvasElement.getContext('2d');
 
@@ -4387,7 +4546,7 @@
                 isAnchor: true
             });
 
-            // â›“ï¸ INDUSTRIAL CRANE & PENDULUM PIVOT SETUP
+            // ⛓️ INDUSTRIAL CRANE & PENDULUM PIVOT SETUP
             let chainLength = 110;
             let swingSpeed = calculateTowerSwingSpeed(0);
 
@@ -4445,7 +4604,7 @@
             return Math.min(5, Math.floor(floorCount / 10) + 1);
         }
 
-        // âš¡ HARD PROGRESSIVE SPEED SCALING
+        // ⚡ HARD PROGRESSIVE SPEED SCALING
         function calculateTowerSwingSpeed(floorCount) {
             let baseSpeed = 0.038;
             let maxSpeed = 0.125;
@@ -4496,7 +4655,7 @@
             twCtx.fillStyle = grad;
             twCtx.fillRect(0, 0, w, h);
 
-            // â˜€ï¸ 1. SUN / SUNSET ORB (Floors 0-25)
+            // ☀️ 1. SUN / SUNSET ORB (Floors 0-25)
             if (progress < 0.50) {
                 twCtx.save();
                 let sunProgress = progress / 0.50;
@@ -4662,7 +4821,7 @@
             let parallaxOffsetY = towerSmoothCameraY * 0.28;
             renderGroundAndCityFoundation(progress, parallaxOffsetY);
 
-            // â˜ï¸ 5. VOLUMETRIC DRIFTING CUMULUS CLOUDS (Floors 8-36)
+            // ☁️ 5. VOLUMETRIC DRIFTING CUMULUS CLOUDS (Floors 8-36)
             if (progress > 0.12 && progress < 0.72) {
                 twCtx.save();
                 let cloudFade = Math.sin(Math.min(1, Math.max(0, (progress - 0.12) / 0.60)) * Math.PI);
@@ -5240,7 +5399,7 @@
 
                 } else if (zoneTier === 3) {
                     // ========================================================
-                    // â˜ï¸ TIER 3 (FLOORS 21-30): TWILIGHT REFLECTIVE SPIRE
+                    // ☁️ TIER 3 (FLOORS 21-30): TWILIGHT REFLECTIVE SPIRE
                     // Seamless reflective curtain wall with specular diagonal glares
                     // ========================================================
                     let glassW = w - 6;
@@ -5355,7 +5514,7 @@
             twCtx.restore();
         }
 
-        // âœ¨ PERFECT ALIGNMENT SPARK & EXPANDING SHOCKWAVE VFX
+        // ✨ PERFECT ALIGNMENT SPARK & EXPANDING SHOCKWAVE VFX
         function createPerfectDropVFX(x, y) {
             towerGlowFlashAlpha = 0.55;
 
@@ -5628,16 +5787,16 @@
                 twCtx.restore();
             }
 
-            // 7. â›“ï¸ SUSPENSION CABLE & CLAW (INFINITY âˆž MOTION ENGINE)
+            // 7. ⛓️ SUSPENSION CABLE & CLAW (INFINITY ∞ MOTION ENGINE)
             let cranePivotX = currentSwingingBlock.pivotX;
             let cranePivotY = currentSwingingBlock.pivotY;
 
             if (!isTowerBlockDropping && towerGameState === 'PLAYING') {
-                // â™¾ï¸ Mathematical Lemniscate (Infinity Symbol âˆž) Harmonic Motion
+                // ♾️ Mathematical Lemniscate (Infinity Symbol ∞) Harmonic Motion
                 currentSwingingBlock.swingTimer += currentSwingingBlock.speed * dt;
                 let t = currentSwingingBlock.swingTimer;
 
-                // Horizontal Infinity âˆž Path: X ~ sin(t), Y ~ sin(2t)
+                // Horizontal Infinity ∞ Path: X ~ sin(t), Y ~ sin(2t)
                 let infinityAmpX = currentSwingingBlock.length * Math.sin(currentSwingingBlock.maxAngle);
                 let infinityAmpY = 18; // Vertical lobe loop elevation
                 let windSwingBias = towerWindSpeed * 3.4;
@@ -5688,7 +5847,7 @@
                 );
 
             } else if (isTowerBlockDropping && towerGameState === 'PLAYING') {
-                // 8. â›“ï¸ FREE FALL ACCELERATING GRAVITY PHYSICS
+                // 8. ⛓️ FREE FALL ACCELERATING GRAVITY PHYSICS
                 currentSwingingBlock.dropSpeedY = Math.min(16.0, currentSwingingBlock.dropSpeedY + currentSwingingBlock.dropAccY * dt);
                 currentSwingingBlock.dropY += currentSwingingBlock.dropSpeedY * dt;
                 // Lateral atmospheric crosswind pushes the falling block through the air
@@ -5794,7 +5953,7 @@
 
                         // Grand Victory Check (50 Floors)
                         if (towerScoreCounter >= 50) {
-                            clearInterval(loopTimerInstance);
+                            stopArcadeLoop();
                             playTowerSound('REWARD');
                             alert("👑 GRAND VICTORY! You built the ultimate 50-story space skyscraper!");
                             if (typeof switchGameMode === 'function') switchGameMode('FLAPPY');
@@ -5825,7 +5984,10 @@
                             color: currentSwingingBlock.color
                         };
 
-                        setTimeout(() => {
+                        if (towerCollapseTimer) clearTimeout(towerCollapseTimer);
+                        towerCollapseTimer = setTimeout(() => {
+                            towerCollapseTimer = null;
+                            if (activeGameMode !== 'TOWER') return;
                             finalizeFailedRun("\u{1F3D7}\uFE0F Tower Collapsed! Stack alignment balance failure.");
                         }, 850);
                     }
@@ -7144,7 +7306,12 @@
                 if (brickPowerupInventory.wide > 0) {
                     brickPowerupInventory.wide--;
                     bPaddle.w = Math.min(bPaddle.w + 40, brickCanvasElement ? brickCanvasElement.width * 0.6 : 140);
-                    setTimeout(() => { bPaddle.w = Math.max(70, bPaddle.w - 40); }, 9000);
+                    if (brickWidePaddleTimer) clearTimeout(brickWidePaddleTimer);
+                    brickWidePaddleTimer = setTimeout(() => {
+                        brickWidePaddleTimer = null;
+                        if (activeGameMode !== 'BRICK') return;
+                        bPaddle.w = Math.max(70, bPaddle.w - 40);
+                    }, 9000);
                     if (!brickAudioMuted && typeof triggerAudioBeepAlert === 'function') triggerAudioBeepAlert(null, 'POWERUP');
                     brickFloatingTexts.push({ x: bPaddle.x + bPaddle.w / 2, y: bPaddle.y - 15, text: '🌱 WIDE PADDLE!', color: '#2ecc71', alpha: 1.0, dy: -1.2 });
                 }
@@ -7201,10 +7368,17 @@
         // 6. INITIALIZATION: PIXEL-ART GRID GEOMETRY & LEVEL SETUP
         // ===================================================================
         function initBrickBreakerGame() {
-            clearInterval(loopTimerInstance);
+            if (brickWidePaddleTimer) {
+                clearTimeout(brickWidePaddleTimer);
+                brickWidePaddleTimer = null;
+            }
+            stopArcadeLoop();
             const bCanvas = document.getElementById('brickCanvas');
             if (!bCanvas) return;
             brCtx = bCanvas.getContext('2d');
+            if (window.isGameQrValidated && typeof window.startArcadeGameRunSession === 'function' && (!window.currentArcadeRunToken || window.currentArcadeRunGameKey !== 'brick')) {
+                window.startArcadeGameRunSession('brick');
+            }
             if (typeof updateBrickLevelUI === 'function') updateBrickLevelUI();
 
             if (currentActiveLevelIndex === 1) {
@@ -7756,7 +7930,12 @@
 
                     if (drop.type === 'GROW') {
                         bPaddle.w = Math.min(bPaddle.w + 35, brickCanvasElement.width * 0.6);
-                        setTimeout(() => { bPaddle.w = Math.max(70, bPaddle.w - 35); }, 9000);
+                        if (brickWidePaddleTimer) clearTimeout(brickWidePaddleTimer);
+                        brickWidePaddleTimer = setTimeout(() => {
+                            brickWidePaddleTimer = null;
+                            if (activeGameMode !== 'BRICK') return;
+                            bPaddle.w = Math.max(70, bPaddle.w - 35);
+                        }, 9000);
                         brickFloatingTexts.push({ x: drop.x, y: bPaddle.y - 12, text: 'WIDE PADDLE!', color: '#2ecc71', alpha: 1.0, dy: -1.0 });
                     } else if (drop.type === 'MULTI') {
                         spawnMultiBalls();
@@ -7833,7 +8012,7 @@
 
             // --- K. STAGE COMPLETION / VICTORY CHECK ---
             if (remainingActiveBricksCount === 0 && isBallLaunched) {
-                clearInterval(loopTimerInstance);
+                stopArcadeLoop();
                 isBallLaunched = false;
 
                 if (!brickAudioMuted && typeof triggerAudioBeepAlert === 'function') {
@@ -8037,10 +8216,7 @@
         //STATE RESET: FLAPPY BIRD FLIGHT LIFE-CYCLE LIFECYCLE INITIALIZER
         // ===================================================================
         function initFlappyBirdGame() {
-            if (typeof loopTimerInstance !== 'undefined' && loopTimerInstance) {
-                clearInterval(loopTimerInstance);
-                cancelAnimationFrame(loopTimerInstance);
-            }
+            stopArcadeLoop();
             const fCanvas = document.getElementById('flappyCanvas');
             if (!fCanvas) return;
             flappyCanvasElement = fCanvas;
@@ -8459,9 +8635,7 @@
         //FIXED: SPACE SHOOTER INITIALIZER (NO TDZ / ZERO REFERENCE ERROR)
         // ===================================================================
         function initSpaceShooterGame() {
-            if (typeof loopTimerInstance !== 'undefined' && loopTimerInstance) {
-                clearInterval(loopTimerInstance);
-            }
+            stopArcadeLoop();
 
             // Top-level global variables reset
             currentLevelState = 1;
@@ -9315,11 +9489,7 @@
                             } else if (typeof showInGameLossOverlay === 'function') {
                                 showInGameLossOverlay("Your starfighter was destroyed!");
                             } else {
-                                if (typeof loopTimerInstance !== 'undefined' && loopTimerInstance) {
-                                    clearInterval(loopTimerInstance);
-                                    cancelAnimationFrame(loopTimerInstance);
-                                    loopTimerInstance = null;
-                                }
+                                stopArcadeLoop();
                                 let lossOv = document.getElementById('inGameLossOverlay');
                                 let lossTxt = document.getElementById('inGameLossReason');
                                 if (lossTxt) lossTxt.innerText = "Your starfighter was destroyed!";
@@ -10489,14 +10659,9 @@
 
         // Audio Event Hooks (No actual audio files, ready for your system)
         window.finalizeFailedRun = function (failureMessage) {
-            // 1. Stop the game loop
-            if (typeof loopTimerInstance !== 'undefined' && loopTimerInstance) {
-                clearInterval(loopTimerInstance);
-                if (typeof cancelAnimationFrame === 'function') {
-                    cancelAnimationFrame(loopTimerInstance);
-                }
-                loopTimerInstance = null;
-            }
+            // 1. Stop the game loop and pending timers
+            clearArcadeGameplayTimers();
+            stopArcadeLoop();
 
             // 2. Hide top status msg to eliminate overhead push & jump
             let statusMsg = document.getElementById('gameScreenStatusMsg');
@@ -10522,16 +10687,16 @@
         //RETURN TO EXACT RESTAURANT & TABLE ON INDEX.HTML
         // ===================================================================
         function returnToCustomerMenu() {
-            const currentParams = new URLSearchParams(window.location.search);
-
-            const hotelScope = window.hotelGlobalScopeID || currentParams.get('hotel') || localStorage.getItem('restaurantHotelClassificationID') || '';
-            const qrToken = String(window.validatedGameQrToken || currentParams.get('qr') || '').trim();
+            const hotelScope = (window.isGameQrValidated && window.hotelGlobalScopeID && window.hotelGlobalScopeID !== 'Default_HQ_Arena')
+                ? String(window.hotelGlobalScopeID).trim()
+                : '';
+            const qrToken = String(window.validatedGameQrToken || '').trim();
 
             const returnUrl = new URL('index.html', window.location.href);
-            if (hotelScope && hotelScope !== 'Default_HQ_Arena') {
+            if (hotelScope && qrToken) {
                 returnUrl.searchParams.set('hotel', hotelScope);
-            }
-            if (qrToken) {
+                returnUrl.searchParams.set('qr', qrToken);
+            } else if (qrToken) {
                 returnUrl.searchParams.set('qr', qrToken);
             }
 
@@ -10811,11 +10976,7 @@
         }
 
         function initAirHockeyGame() {
-            if (typeof loopTimerInstance !== 'undefined' && loopTimerInstance) {
-                clearInterval(loopTimerInstance);
-                if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(loopTimerInstance);
-                loopTimerInstance = null;
-            }
+            stopArcadeLoop();
 
             const canvas = document.getElementById('hockeyCanvas');
             if (!canvas) return;
@@ -13012,7 +13173,9 @@
                 triggerRewardCoupon(discountPct);
             }
 
-            setTimeout(function () {
+            if (arrowLevelAdvanceTimer) clearTimeout(arrowLevelAdvanceTimer);
+            arrowLevelAdvanceTimer = setTimeout(function () {
+                arrowLevelAdvanceTimer = null;
                 if (activeGameMode !== 'ARROW') return;
                 var pack = ARROW_PACKS[arrowCurrentPackIdx];
                 if (arrowCurrentLevelIdx + 1 < pack.levels.length) {
@@ -13096,14 +13259,19 @@
         }
 
         function initArrowGame() {
-            if (typeof stopArcadeLoop === 'function') {
-                stopArcadeLoop();
+            if (arrowLevelAdvanceTimer) {
+                clearTimeout(arrowLevelAdvanceTimer);
+                arrowLevelAdvanceTimer = null;
             }
+            stopArcadeLoop();
 
             var canvas = document.getElementById('arrowCanvas');
             if (!canvas) return;
             arrowCanvasElement = canvas;
             arrowCtx = canvas.getContext('2d');
+            if (window.isGameQrValidated && typeof window.startArcadeGameRunSession === 'function' && (!window.currentArcadeRunToken || window.currentArcadeRunGameKey !== 'arrow')) {
+                window.startArcadeGameRunSession('arrow');
+            }
 
             var wrapper = document.getElementById('arrowGameWrapper');
             if (wrapper) wrapper.style.display = 'flex';
@@ -13143,6 +13311,10 @@
         }
 
         function stopArrowGame() {
+            if (arrowLevelAdvanceTimer) {
+                clearTimeout(arrowLevelAdvanceTimer);
+                arrowLevelAdvanceTimer = null;
+            }
             if (arrowCanvasElement && arrowPointerListenerAttached) {
                 arrowCanvasElement.removeEventListener('pointerdown', onArrowCanvasPointerDown);
                 arrowPointerListenerAttached = false;
@@ -14564,6 +14736,7 @@
                 // Cascade Tracking
                 cascadeChain: 0,
                 lastEscapeAt: 0,
+                clearedLevelIndices: new Set(),
 
                 // Visual Theme
                 theme: 'LIGHT_STUDIO',
@@ -14577,6 +14750,26 @@
                 boardShake: 0,
                 activePointerId: null
             };
+
+            var ringsEscapeEvalTimer = null;
+            var ringsLevelAdvanceTimer = null;
+            var ringsLevelRetryTimer = null;
+
+            function clearRingsTimers() {
+                if (ringsEscapeEvalTimer) {
+                    clearTimeout(ringsEscapeEvalTimer);
+                    ringsEscapeEvalTimer = null;
+                }
+                if (ringsLevelAdvanceTimer) {
+                    clearTimeout(ringsLevelAdvanceTimer);
+                    ringsLevelAdvanceTimer = null;
+                }
+                if (ringsLevelRetryTimer) {
+                    clearTimeout(ringsLevelRetryTimer);
+                    ringsLevelRetryTimer = null;
+                }
+            }
+            window.stopRingsTimers = clearRingsTimers;
 
             function computeRingsViewportMetrics() {
                 var wrap = (typeof document !== 'undefined') ? document.getElementById('ringsGameWrapper') : null;
@@ -15038,8 +15231,12 @@
 
                 checkIceThaw(piece);
 
-                setTimeout(function () {
-                    evaluateAllEscapes();
+                if (ringsEscapeEvalTimer) clearTimeout(ringsEscapeEvalTimer);
+                ringsEscapeEvalTimer = setTimeout(function () {
+                    ringsEscapeEvalTimer = null;
+                    if (!ringsState.isPaused && activeGameMode === 'RINGS') {
+                        evaluateAllEscapes();
+                    }
                 }, 120);
             }
 
@@ -15337,6 +15534,7 @@
 
             // --- LEVEL MANAGEMENT & WIN/LOSS ---
             function loadRingsLevel(idx) {
+                clearRingsTimers();
                 if (!ringsState.levels.length) {
                     ringsState.levels = generateClaspLevels(ringsViewport.w, ringsViewport.h);
                 }
@@ -15344,8 +15542,8 @@
                 ringsState.levelIdx = idx;
 
                 var blueprint = ringsState.levels[idx];
-                ringsState.pieces = JSON.parse(JSON.stringify(blueprint.pieces));
-                ringsState.clasps = JSON.parse(JSON.stringify(blueprint.clasps));
+                ringsState.pieces = safeJsonParse(JSON.stringify(blueprint.pieces), []);
+                ringsState.clasps = safeJsonParse(JSON.stringify(blueprint.clasps), []);
                 reprojectPiecesToViewport();
 
                 ringsState.movesLeft = blueprint.moveLimit || 20;
@@ -15393,6 +15591,9 @@
 
             window.resetCurrentRingsLevel = function () {
                 playRingsSound('click');
+                if (window.isGameQrValidated && typeof window.startArcadeGameRunSession === 'function' && (!window.currentArcadeRunToken || window.currentArcadeRunGameKey !== 'rings')) {
+                    window.startArcadeGameRunSession('rings');
+                }
                 loadRingsLevel(ringsState.levelIdx);
             };
 
@@ -15422,11 +15623,19 @@
                     vy: -40 * ringsViewport.scale
                 });
 
+                if (!(ringsState.clearedLevelIndices instanceof Set)) {
+                    ringsState.clearedLevelIndices = new Set();
+                }
+                ringsState.clearedLevelIndices.add(ringsState.levelIdx);
+                window.ringsClearedLevelsSet = ringsState.clearedLevelIndices;
+
                 checkRestroDiscountMilestone();
 
                 var wonLevelIdx = ringsState.levelIdx;
-                setTimeout(function () {
-                    if (ringsState.isWon && ringsState.levelIdx === wonLevelIdx && ringsState.levelIdx < ringsState.levels.length - 1) {
+                if (ringsLevelAdvanceTimer) clearTimeout(ringsLevelAdvanceTimer);
+                ringsLevelAdvanceTimer = setTimeout(function () {
+                    ringsLevelAdvanceTimer = null;
+                    if (!ringsState.isPaused && activeGameMode === 'RINGS' && ringsState.isWon && ringsState.levelIdx === wonLevelIdx && ringsState.levelIdx < ringsState.levels.length - 1) {
                         loadRingsLevel(ringsState.levelIdx + 1);
                     }
                 }, 1600);
@@ -15449,15 +15658,21 @@
                 });
 
                 var lostLevelIdx = ringsState.levelIdx;
-                setTimeout(function () {
-                    if (ringsState.isLost && ringsState.levelIdx === lostLevelIdx) {
+                if (ringsLevelRetryTimer) clearTimeout(ringsLevelRetryTimer);
+                ringsLevelRetryTimer = setTimeout(function () {
+                    ringsLevelRetryTimer = null;
+                    if (!ringsState.isPaused && activeGameMode === 'RINGS' && ringsState.isLost && ringsState.levelIdx === lostLevelIdx) {
                         loadRingsLevel(lostLevelIdx);
                     }
                 }, 1600);
             }
 
             function checkRestroDiscountMilestone() {
-                var completed = ringsState.levelIdx + 1;
+                if (!(ringsState.clearedLevelIndices instanceof Set)) {
+                    ringsState.clearedLevelIndices = new Set();
+                }
+                window.ringsClearedLevelsSet = ringsState.clearedLevelIndices;
+                var completed = ringsState.clearedLevelIndices.size;
                 var star1 = document.getElementById('starMilestone1');
                 var star2 = document.getElementById('starMilestone2');
                 var star3 = document.getElementById('starMilestone3');
@@ -15480,7 +15695,7 @@
                 var discountPct = Math.min(100, Math.max(0, parseFloat(rawDiscount) || 0));
                 if (completed >= targetLevels && discountPct > 0) {
                     if (typeof triggerRewardCoupon === 'function') {
-                        triggerRewardCoupon(discountPct);
+                        triggerRewardCoupon('rings', discountPct);
                     }
                 }
             }
@@ -16849,11 +17064,18 @@
             }
 
             function initRingsGame() {
+                clearRingsTimers();
                 ringsCanvas = document.getElementById('ringsCanvas');
                 if (!ringsCanvas) return;
 
                 resizeRingsViewport();
                 ringsCtx = ringsCanvas.getContext('2d');
+
+                ringsState.clearedLevelIndices = new Set();
+                window.ringsClearedLevelsSet = ringsState.clearedLevelIndices;
+                if (window.isGameQrValidated && typeof window.startArcadeGameRunSession === 'function' && (!window.currentArcadeRunToken || window.currentArcadeRunGameKey !== 'rings')) {
+                    window.startArcadeGameRunSession('rings');
+                }
 
                 loadSavedArcadeProgress();
                 loadRingsLevel(ringsState.levelIdx || 0);
@@ -16878,6 +17100,7 @@
             }
 
             function stopRingsGame() {
+                clearRingsTimers();
                 if (ringsAnimFrameId) {
                     cancelAnimationFrame(ringsAnimFrameId);
                     ringsAnimFrameId = null;
