@@ -2095,11 +2095,13 @@
         customPaymentQRData = window.customPaymentQRData;
 
         //SYSTEM ATOMIC RESET POINTERS (Zeba-crossing variables for manual wipe tracking)
-        //FIX 1: Compound key matches index.html exactly.
-        // index.html (line 4454): clientCurrentActiveTable = urlFloor ? `${urlFloor}_${urlTable.toUpperCase()}` : urlTable.toUpperCase()
-        const _rawTable = (urlParamsGame.get('table') || 'T1').toUpperCase();
-        const _rawFloor = urlParamsGame.get('floor') || '';
-        var clientCurrentActiveTable = _rawFloor ? `${_rawFloor}_${_rawTable}` : _rawTable;
+        //SECURITY FIX: Never trust plain ?table= / ?floor= URL overrides in arcade mode.
+        //Table identity is resolved strictly from ?qr= via resolve_table_by_qr_token().
+        var validatedGameQrToken = (urlParamsGame.get('qr') || '').trim();
+        window.validatedGameQrToken = validatedGameQrToken;
+        window.isGameQrValidated = false;
+        window.validatedGameSessionTableId = '';
+        var clientCurrentActiveTable = '';
         window.clientCurrentActiveTable = clientCurrentActiveTable;
         var localLiveRunningBill = window.localLiveRunningBill || [];
         window.localLiveRunningBill = localLiveRunningBill;
@@ -2599,18 +2601,20 @@
             const hkControls = document.getElementById('hockeyControls');
             if (hkControls) hkControls.style.display = 'none';
 
-            // 4. Resolve session identifiers (NO discount in URL â€” prevents tampering)
-            const targetTable = window.clientCurrentActiveTable || localStorage.getItem('restroflow_active_table') || 'T1';
+            // 4. Preserve ONLY validated hotel + qr token (never use raw ?table= or ?discount=)
             const targetHotel = window.hotelGlobalScopeID || localStorage.getItem('restaurantHotelClassificationID') || 'Default_HQ_Arena';
-            const urlFloorParam = urlParamsGame.get('floor') || '';
+            const qrToken = String(window.validatedGameQrToken || urlParamsGame.get('qr') || '').trim();
 
             // 5. ðŸ›¡ï¸ BULLETPROOF REDIRECT: No discount param â€” index.html reads from Supabase directly
             const isSubfolder = window.location.pathname.includes('/modules/');
             const homeRel = isSubfolder ? '../index.html' : 'index.html';
             const homeUrl = new URL(homeRel, window.location.href);
-            homeUrl.searchParams.set('table', targetTable);
-            homeUrl.searchParams.set('hotel', targetHotel);
-            if (urlFloorParam) homeUrl.searchParams.set('floor', urlFloorParam);
+            if (targetHotel && targetHotel !== 'Default_HQ_Arena') {
+                homeUrl.searchParams.set('hotel', targetHotel);
+            }
+            if (qrToken) {
+                homeUrl.searchParams.set('qr', qrToken);
+            }
 
             window.location.href = homeUrl.toString();
         }
@@ -2643,15 +2647,13 @@
             }
 
             // ===================================================================
-            //CLOUD BOOTSTRAP: Load rules + table discount from Supabase on page load
+            // CLOUD BOOTSTRAP: Resolve QR Token + Load Rules & Verified Discount
             // ===================================================================
-            (async function cloudBootstrap() {
+            window.resolveGameQrBootstrap = async function resolveGameQrBootstrap() {
                 try {
-                    // Wait briefly for Supabase client to be available (loaded via CDN)
-                    await new Promise(resolve => setTimeout(resolve, 800));
-
-                    const hotelId = window.hotelGlobalScopeID || localStorage.getItem('restaurantHotelClassificationID') || 'Default_HQ_Arena';
-                    const tableId = window.clientCurrentActiveTable || localStorage.getItem('restroflow_active_table') || 'T1';
+                    const urlHotel = (urlParamsGame.get('hotel') || '').trim();
+                    const hotelId = urlHotel || window.hotelGlobalScopeID || localStorage.getItem('restaurantHotelClassificationID') || 'Default_HQ_Arena';
+                    const qrToken = String(window.validatedGameQrToken || urlParamsGame.get('qr') || '').trim();
 
                     let client = window.supabaseClient;
                     if (!client && typeof supabase !== 'undefined') {
@@ -2660,12 +2662,84 @@
                         bindGameSupabaseAuthRealtimeSync(client);
                     }
 
-                    if (client) {
-                        // 1. Fetch game rules from hotel_config
+                    const statusEl = document.getElementById('gameScreenStatusMsg');
+
+                    if (!qrToken) {
+                        window.isGameQrValidated = false;
+                        window.validatedGameQrToken = '';
+                        window.validatedGameSessionTableId = '';
+                        window.clientCurrentActiveTable = '';
+                        clientCurrentActiveTable = '';
+                        if (statusEl) {
+                            statusEl.innerText = '📱 Please scan the QR code on your table to link bill discounts.';
+                            statusEl.style.display = 'block';
+                        }
+                        return false;
+                    }
+
+                    const isMockOffline = !client || (window.supabase && window.supabase._isOfflineMock);
+                    let resolvedPayload = null;
+
+                    if (isMockOffline) {
+                        try {
+                            const mockMap = JSON.parse(localStorage.getItem('rf_mock_qr_tokens_' + hotelId) || '{}') || {};
+                            const matched = Object.values(mockMap).find(item => item && item.qr_token === qrToken);
+                            if (matched) {
+                                resolvedPayload = {
+                                    success: true,
+                                    hotel_id: matched.hotel_id,
+                                    table_id: matched.table_id,
+                                    table_key: matched.floor_name ? `${matched.floor_name}_${matched.unit_id}` : matched.unit_id,
+                                    session: null
+                                };
+                            }
+                        } catch (e) { }
+                    } else {
+                        const { data: rpcRes, error: rpcErr } = await client.rpc('resolve_table_by_qr_token', {
+                            p_hotel_id: urlHotel || hotelId,
+                            p_qr_token: qrToken
+                        });
+                        if (!rpcErr && rpcRes) {
+                            resolvedPayload = rpcRes;
+                        }
+                    }
+
+                    if (!resolvedPayload || !resolvedPayload.success || !resolvedPayload.table_id) {
+                        window.isGameQrValidated = false;
+                        window.validatedGameQrToken = '';
+                        window.validatedGameSessionTableId = '';
+                        window.clientCurrentActiveTable = '';
+                        clientCurrentActiveTable = '';
+                        if (statusEl) {
+                            statusEl.innerText = '🔒 Invalid or expired table QR code. Please scan your table QR standee.';
+                            statusEl.style.display = 'block';
+                        }
+                        return false;
+                    }
+
+                    window.isGameQrValidated = true;
+                    window.validatedGameQrToken = qrToken;
+                    window.validatedGameSessionTableId = resolvedPayload.table_id;
+                    window.hotelGlobalScopeID = resolvedPayload.hotel_id;
+                    hotelGlobalScopeID = resolvedPayload.hotel_id;
+                    window.clientCurrentActiveTable = resolvedPayload.table_key;
+                    clientCurrentActiveTable = resolvedPayload.table_key;
+
+                    if (window.history && typeof window.history.replaceState === 'function') {
+                        const cleanUrl = new URL(window.location.href);
+                        cleanUrl.searchParams.delete('table');
+                        cleanUrl.searchParams.delete('floor');
+                        cleanUrl.searchParams.delete('discount');
+                        cleanUrl.searchParams.set('hotel', resolvedPayload.hotel_id);
+                        cleanUrl.searchParams.set('qr', qrToken);
+                        window.history.replaceState(null, '', cleanUrl.toString());
+                    }
+
+                    if (client && !isMockOffline) {
                         const { data: configRow } = await client
                             .from('hotel_config')
                             .select('rules_data')
-                            .eq('id', hotelId)
+                            .eq('id', resolvedPayload.hotel_id)
                             .maybeSingle();
 
                         if (configRow && configRow.rules_data) {
@@ -2678,41 +2752,48 @@
                             if (typeof refreshDiscountRulesUI === 'function') refreshDiscountRulesUI();
                             console.log('Cloud rules loaded into game.html');
                         }
+                    }
 
-                        // 2. Fetch current table's active discount from table_sessions (DB is source of truth)
-                        const compositeKey = `${hotelId}_${tableId}`;
-                        const { data: sessionRow } = await client
-                            .from('table_sessions')
-                            .select('discount_claimed')
-                            .eq('table_id', compositeKey)
-                            .maybeSingle();
-
-                        if (sessionRow) {
-                            let rawCloudDisc = parseInt(sessionRow.discount_claimed, 10);
-                            let cloudDiscount = Number.isFinite(rawCloudDisc) ? Math.min(100, Math.max(0, rawCloudDisc)) : 0;
-                            maximumClaimedDisc = cloudDiscount;
-                            window.maximumClaimedDisc = cloudDiscount;
-                            const badge = document.getElementById('liveCoinBadge');
-                            if (badge) badge.innerText = cloudDiscount + '%';
+                    if (resolvedPayload.session) {
+                        const compositeKey = resolvedPayload.table_id;
+                        let rawCloudDisc = parseInt(resolvedPayload.session.discount_claimed, 10);
+                        let cloudDiscount = Number.isFinite(rawCloudDisc) ? Math.min(100, Math.max(0, rawCloudDisc)) : 0;
+                        maximumClaimedDisc = cloudDiscount;
+                        window.maximumClaimedDisc = cloudDiscount;
+                        const badge = document.getElementById('liveCoinBadge');
+                        if (badge) badge.innerText = cloudDiscount + '%';
                             console.log(`ðŸ” Cloud discount loaded for ${compositeKey}: ${cloudDiscount}%`);
                         }
-                    }
+                        return true;
                 } catch (err) {
                     console.warn('Cloud bootstrap non-critical warning:', err);
+                    return false;
                 }
-            })();
+            };
+            window.resolveGameQrBootstrap();
         });
 
         // ===================================================================
-        //SAFE PARTIAL UPDATER: Only updates discount_claimed in Supabase
-        // NEVER touches live_bill so existing bill items are preserved.
-        // This replaces the old full-upsert which was wiping the bill.
+        // SAFE PARTIAL UPDATER: Updates discount_claimed ONLY with verified QR token
+        // NEVER trusts URL ?table= params or unverified table IDs.
         // ===================================================================
-        async function syncLiveSessionToSupabase(tableId, _unusedBill, discount, _unusedBell, _unusedPayStatus, gameKeyOverride) {
+        async function syncLiveSessionToSupabase(_unusedTableId, _unusedBill, discount, _unusedBell, _unusedPayStatus, gameKeyOverride) {
             try {
-                const scopeID = String(window.hotelGlobalScopeID || localStorage.getItem('restaurantHotelClassificationID') || "Default_HQ_Arena").trim();
-                const normTable = String(tableId || 'T1').trim().toUpperCase();
-                const compositeTableKey = `${scopeID}_${normTable}`;
+                const qrToken = String(window.validatedGameQrToken || urlParamsGame.get('qr') || '').trim();
+                if (!qrToken) {
+                    console.warn("🔒 Discount sync blocked: Missing table QR token.");
+                    return;
+                }
+                if (!window.isGameQrValidated && typeof window.resolveGameQrBootstrap === 'function') {
+                    await window.resolveGameQrBootstrap();
+                }
+                if (!window.isGameQrValidated || !window.validatedGameSessionTableId) {
+                    console.warn("🔒 Discount sync blocked: Invalid or unresolved table QR token.");
+                    return;
+                }
+
+                const scopeID = String(window.hotelGlobalScopeID || '').trim();
+                const compositeTableKey = String(window.validatedGameSessionTableId).trim();
                 const rawCleanDisc = parseInt(discount, 10);
                 const cleanDiscount = Number.isFinite(rawCleanDisc) ? Math.min(100, Math.max(0, rawCleanDisc)) : 0;
                 const resolvedGameKey = String(gameKeyOverride || window.activeGameMode || activeGameMode || '').trim().toLowerCase();
@@ -2724,10 +2805,18 @@
                         p_table_id: compositeTableKey,
                         p_hotel_id: scopeID,
                         p_requested_pct: cleanDiscount,
-                        p_game_key: resolvedGameKey
+                        p_game_key: resolvedGameKey,
+                        p_qr_token: qrToken
                     });
 
                     if (error || !rpcRes || !rpcRes.success) {
+                        if (rpcRes && rpcRes.code === 'INVALID_TABLE_TOKEN') {
+                            window.isGameQrValidated = false;
+                            window.validatedGameQrToken = '';
+                            if (typeof showOnScreenNotification === 'function') {
+                                showOnScreenNotification('🔒 Table QR expired/invalid. Please rescan your table QR.');
+                            }
+                        }
                         console.error("Discount RPC update failed:", (error && error.message) || (rpcRes && rpcRes.message));
                     } else {
                         const serverDisc = Math.min(100, Math.max(0, parseInt(rpcRes.discount_claimed, 10) || 0));
@@ -2743,7 +2832,6 @@
         window.syncLiveSessionToSupabase = syncLiveSessionToSupabase;
 
         //FIX 3: syncDiscountToCloud routes directly to the safe partial updater.
-        // No more full-payload passthrough that was carrying empty bill arrays.
         function syncDiscountToCloud(tableId, discountPercent) {
             syncLiveSessionToSupabase(tableId, null, discountPercent, null, null);
         }
@@ -2755,22 +2843,29 @@
             let earnedPercent = Number.isFinite(rawEarned) ? Math.min(100, Math.max(0, rawEarned)) : 0;
             let resolvedGameKey = String(explicitGameKey || window.activeGameMode || activeGameMode || '').trim().toLowerCase();
 
-            let hotelId = String(window.hotelGlobalScopeID || localStorage.getItem('restaurantHotelClassificationID') || "Default_HQ_Arena").trim();
-
-            // URL se exact table aur floor extract karein (normalized uppercase table unit matching clientCurrentActiveTable)
-            const urlParams = new URLSearchParams(window.location.search);
-            let floorParam = urlParams.get('floor') ? urlParams.get('floor').trim() : '';
-            let tableParam = (urlParams.get('table') || 'T1').trim().toUpperCase();
-
-            let cleanTableTarget = tableParam;
-            if (floorParam && !cleanTableTarget.toLowerCase().startsWith(floorParam.toLowerCase() + '_')) {
-                cleanTableTarget = `${floorParam}_${tableParam}`;
+            const qrToken = String(window.validatedGameQrToken || urlParamsGame.get('qr') || '').trim();
+            if (!qrToken) {
+                if (typeof showOnScreenNotification === 'function') {
+                    showOnScreenNotification('📱 Scan your table QR code first to apply discount rewards!');
+                }
+                return;
+            }
+            if (!window.isGameQrValidated && typeof window.resolveGameQrBootstrap === 'function') {
+                await window.resolveGameQrBootstrap();
+            }
+            if (!window.isGameQrValidated || !window.validatedGameSessionTableId) {
+                if (typeof showOnScreenNotification === 'function') {
+                    showOnScreenNotification('🔒 Table QR session is invalid or expired. Please rescan your table QR.');
+                }
+                return;
             }
 
-            const compositeTableKey = `${hotelId}_${cleanTableTarget}`;
+            let hotelId = String(window.hotelGlobalScopeID || '').trim();
+            let cleanTableTarget = String(window.clientCurrentActiveTable || '').trim();
+            const compositeTableKey = String(window.validatedGameSessionTableId).trim();
             let verifiedPercent = earnedPercent;
 
-            // Server-authoritative claim via claim_arcade_game_discount() RPC (matching supabase_security_migration.sql)
+            // Server-authoritative claim via claim_arcade_game_discount() RPC (verified with p_qr_token)
             try {
                 let client = window.supabaseClient;
                 if (!client && typeof supabase !== 'undefined') {
@@ -2786,10 +2881,15 @@
                         p_table_id: compositeTableKey,
                         p_hotel_id: hotelId,
                         p_requested_pct: earnedPercent,
-                        p_game_key: resolvedGameKey
+                        p_game_key: resolvedGameKey,
+                        p_qr_token: qrToken
                     });
 
                     if (rpcErr || !rpcRes || !rpcRes.success) {
+                        if (rpcRes && rpcRes.code === 'INVALID_TABLE_TOKEN') {
+                            window.isGameQrValidated = false;
+                            window.validatedGameQrToken = '';
+                        }
                         const errMsg = (rpcErr && rpcErr.message) || (rpcRes && rpcRes.message) || 'Could not record reward discount.';
                         console.error("Supabase discount RPC error:", errMsg);
                         if (typeof showOnScreenNotification === 'function') {
@@ -10424,16 +10524,16 @@
         function returnToCustomerMenu() {
             const currentParams = new URLSearchParams(window.location.search);
 
-            const hotelScope = currentParams.get('hotel') || localStorage.getItem('restaurantHotelClassificationID') || 'Default_HQ_Arena';
-            const floorName = currentParams.get('floor') || '';
-            const tableId = currentParams.get('table') || 'T1';
+            const hotelScope = window.hotelGlobalScopeID || currentParams.get('hotel') || localStorage.getItem('restaurantHotelClassificationID') || '';
+            const qrToken = String(window.validatedGameQrToken || currentParams.get('qr') || '').trim();
 
             const returnUrl = new URL('index.html', window.location.href);
-            returnUrl.searchParams.set('hotel', hotelScope);
-            if (floorName) {
-                returnUrl.searchParams.set('floor', floorName);
+            if (hotelScope && hotelScope !== 'Default_HQ_Arena') {
+                returnUrl.searchParams.set('hotel', hotelScope);
             }
-            returnUrl.searchParams.set('table', tableId);
+            if (qrToken) {
+                returnUrl.searchParams.set('qr', qrToken);
+            }
 
             window.location.href = returnUrl.toString();
         }

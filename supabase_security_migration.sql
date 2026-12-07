@@ -102,12 +102,488 @@ CREATE POLICY "Owner manage own blocked_order_devices"
     WITH CHECK (lower(hotel_id) = lower(coalesce(auth.jwt() ->> 'email', '')));
 
 -- ----------------------------------------------------------------------------
+-- 3B. Secret Per-Table QR Token Vault (Zero-Leak Design + 2-Layer IDOR Lock)
+--     Maps each hotel table/room to an unguessable secret qr_token.
+--     Anon cannot SELECT/enumerate tokens directly; resolution & mutations go
+--     strictly through SECURITY DEFINER RPCs validating p_qr_token.
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.table_qr_tokens (
+    table_id text PRIMARY KEY,
+    hotel_id text NOT NULL,
+    floor_name text NOT NULL DEFAULT '',
+    unit_id text NOT NULL DEFAULT '',
+    qr_token text NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT table_qr_tokens_token_nonempty CHECK (length(trim(qr_token)) >= 16)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_table_qr_tokens_hotel_token
+    ON public.table_qr_tokens (lower(hotel_id), qr_token);
+
+CREATE INDEX IF NOT EXISTS idx_table_qr_tokens_hotel_table
+    ON public.table_qr_tokens (lower(hotel_id), lower(table_id));
+
+ALTER TABLE public.table_qr_tokens ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.table_qr_tokens FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.table_qr_tokens TO authenticated;
+
+DROP POLICY IF EXISTS "Owner manage own table_qr_tokens" ON public.table_qr_tokens;
+CREATE POLICY "Owner manage own table_qr_tokens"
+    ON public.table_qr_tokens
+    FOR ALL
+    TO authenticated
+    USING (
+        coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'founder'
+        OR lower(hotel_id) = lower(coalesce(auth.jwt() ->> 'email', ''))
+    )
+    WITH CHECK (
+        coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'founder'
+        OR lower(hotel_id) = lower(coalesce(auth.jwt() ->> 'email', ''))
+    );
+
+-- Internal token check helper used by SECURITY DEFINER customer RPCs
+CREATE OR REPLACE FUNCTION public._verify_table_qr_token(
+    p_hotel_id text,
+    p_table_id text,
+    p_qr_token text
+)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_hotel text := trim(coalesce(p_hotel_id, ''));
+    v_table text := trim(coalesce(p_table_id, ''));
+    v_token text := trim(coalesce(p_qr_token, ''));
+    v_matched boolean := false;
+BEGIN
+    IF v_hotel = '' OR v_table = '' OR v_token = '' THEN
+        RETURN false;
+    END IF;
+
+    SELECT true
+    INTO v_matched
+    FROM public.table_qr_tokens t
+    WHERE lower(t.hotel_id) = lower(v_hotel)
+      AND t.qr_token = v_token
+      AND (
+          lower(t.table_id) = lower(v_table)
+          OR lower(replace(t.table_id, '-', '_')) = lower(replace(v_table, '-', '_'))
+      )
+    LIMIT 1;
+
+    RETURN coalesce(v_matched, false);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public._verify_table_qr_token(text, text, text) FROM PUBLIC, anon, authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 3C. Public RPC: resolve_table_by_qr_token
+--     Validates a secret table QR token and returns ONLY that single table's
+--     identity and active table_sessions state (never exposes other tables).
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.resolve_table_by_qr_token(
+    p_hotel_id text DEFAULT '',
+    p_qr_token text DEFAULT ''
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_clean_hotel text := trim(coalesce(p_hotel_id, ''));
+    v_clean_token text := trim(coalesce(p_qr_token, ''));
+    v_token_row record;
+    v_session record;
+    v_has_session boolean := false;
+    v_table_key text := '';
+BEGIN
+    IF v_clean_token = '' THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'code', 'INVALID_TABLE_TOKEN',
+            'message', 'Please scan the QR code on your table.'
+        );
+    END IF;
+
+    SELECT t.*
+    INTO v_token_row
+    FROM public.table_qr_tokens t
+    WHERE t.qr_token = v_clean_token
+      AND (v_clean_hotel = '' OR lower(t.hotel_id) = lower(v_clean_hotel))
+    LIMIT 1;
+
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'code', 'INVALID_TABLE_TOKEN',
+            'message', 'This QR code is invalid or expired. Please scan the QR code on your table.'
+        );
+    END IF;
+
+    SELECT *
+    INTO v_session
+    FROM public.table_sessions ts
+    WHERE lower(ts.table_id) = lower(v_token_row.table_id)
+       OR lower(replace(ts.table_id, '-', '_')) = lower(replace(v_token_row.table_id, '-', '_'))
+    LIMIT 1;
+    v_has_session := FOUND;
+
+    IF trim(coalesce(v_token_row.floor_name, '')) <> '' AND trim(coalesce(v_token_row.unit_id, '')) <> '' THEN
+        v_table_key := trim(v_token_row.floor_name) || '_' || trim(v_token_row.unit_id);
+    ELSE
+        v_table_key := substring(v_token_row.table_id FROM length(v_token_row.hotel_id) + 2);
+    END IF;
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'code', 'TOKEN_RESOLVED',
+        'hotel_id', v_token_row.hotel_id,
+        'table_id', CASE WHEN v_has_session THEN v_session.table_id ELSE v_token_row.table_id END,
+        'table_key', v_table_key,
+        'floor_name', coalesce(v_token_row.floor_name, ''),
+        'unit_id', coalesce(v_token_row.unit_id, ''),
+        'session', CASE WHEN v_has_session THEN to_jsonb(v_session) ELSE NULL END
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.resolve_table_by_qr_token(text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.resolve_table_by_qr_token(text, text) TO anon, authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 3D. Owner RPC: get_or_create_table_qr_token (Create or Rotate Secret QR)
+--     Authenticated owner/founder only. Rotates token anytime QR leaks.
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.get_or_create_table_qr_token(
+    p_hotel_id text,
+    p_table_id text,
+    p_floor_name text DEFAULT '',
+    p_unit_id text DEFAULT '',
+    p_force_rotate boolean DEFAULT false
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_clean_hotel text := trim(coalesce(p_hotel_id, ''));
+    v_clean_table text := trim(coalesce(p_table_id, ''));
+    v_clean_floor text := trim(coalesce(p_floor_name, ''));
+    v_clean_unit text := trim(coalesce(p_unit_id, ''));
+    v_caller_email text := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
+    v_is_founder boolean := coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'founder';
+    v_hotel_prefix text;
+    v_existing record;
+    v_new_token text;
+BEGIN
+    IF auth.role() <> 'authenticated' OR (NOT v_is_founder AND (v_caller_email = '' OR v_caller_email <> lower(v_clean_hotel))) THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'code', 'UNAUTHORIZED',
+            'message', 'Only the authenticated restaurant owner can manage table QR tokens.'
+        );
+    END IF;
+
+    IF v_clean_hotel = '' OR v_clean_table = '' THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'code', 'INVALID_INPUT',
+            'message', 'Hotel ID and Table ID are required.'
+        );
+    END IF;
+
+    v_hotel_prefix := replace(replace(replace(lower(v_clean_hotel), '\', '\\'), '%', '\%'), '_', '\_') || '\_%';
+    IF lower(v_clean_table) NOT LIKE v_hotel_prefix ESCAPE '\' THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'code', 'INVALID_TENANT_SCOPE',
+            'message', 'Table token ID must belong to your hotel.'
+        );
+    END IF;
+
+    PERFORM pg_advisory_xact_lock(hashtext('qr_' || lower(v_clean_table)));
+
+    SELECT *
+    INTO v_existing
+    FROM public.table_qr_tokens t
+    WHERE lower(t.table_id) = lower(v_clean_table)
+      AND lower(t.hotel_id) = lower(v_clean_hotel)
+    LIMIT 1
+    FOR UPDATE;
+
+    IF FOUND AND NOT coalesce(p_force_rotate, false) THEN
+        IF (v_clean_floor <> '' AND v_existing.floor_name IS DISTINCT FROM v_clean_floor)
+           OR (v_clean_unit <> '' AND v_existing.unit_id IS DISTINCT FROM v_clean_unit) THEN
+            UPDATE public.table_qr_tokens
+            SET floor_name = CASE WHEN v_clean_floor <> '' THEN v_clean_floor ELSE floor_name END,
+                unit_id = CASE WHEN v_clean_unit <> '' THEN v_clean_unit ELSE unit_id END
+            WHERE table_id = v_existing.table_id;
+        END IF;
+
+        RETURN jsonb_build_object(
+            'success', true,
+            'code', 'TOKEN_READY',
+            'hotel_id', v_existing.hotel_id,
+            'table_id', v_existing.table_id,
+            'floor_name', coalesce(NULLIF(v_clean_floor, ''), v_existing.floor_name),
+            'unit_id', coalesce(NULLIF(v_clean_unit, ''), v_existing.unit_id),
+            'qr_token', v_existing.qr_token,
+            'rotated', false,
+            'updated_at', v_existing.updated_at
+        );
+    END IF;
+
+    v_new_token := replace(gen_random_uuid()::text, '-', '')
+        || substring(md5(random()::text || clock_timestamp()::text || v_clean_table) FROM 1 FOR 16);
+
+    IF FOUND THEN
+        UPDATE public.table_qr_tokens
+        SET qr_token = v_new_token,
+            floor_name = CASE WHEN v_clean_floor <> '' THEN v_clean_floor ELSE floor_name END,
+            unit_id = CASE WHEN v_clean_unit <> '' THEN v_clean_unit ELSE unit_id END,
+            updated_at = now()
+        WHERE table_id = v_existing.table_id;
+
+        RETURN jsonb_build_object(
+            'success', true,
+            'code', 'TOKEN_ROTATED',
+            'hotel_id', v_existing.hotel_id,
+            'table_id', v_existing.table_id,
+            'floor_name', coalesce(NULLIF(v_clean_floor, ''), v_existing.floor_name),
+            'unit_id', coalesce(NULLIF(v_clean_unit, ''), v_existing.unit_id),
+            'qr_token', v_new_token,
+            'rotated', true,
+            'updated_at', now()
+        );
+    ELSE
+        INSERT INTO public.table_qr_tokens (table_id, hotel_id, floor_name, unit_id, qr_token, updated_at)
+        VALUES (v_clean_table, v_clean_hotel, v_clean_floor, v_clean_unit, v_new_token, now());
+
+        RETURN jsonb_build_object(
+            'success', true,
+            'code', 'TOKEN_CREATED',
+            'hotel_id', v_clean_hotel,
+            'table_id', v_clean_table,
+            'floor_name', v_clean_floor,
+            'unit_id', v_clean_unit,
+            'qr_token', v_new_token,
+            'rotated', coalesce(p_force_rotate, false),
+            'updated_at', now()
+        );
+    END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_or_create_table_qr_token(text, text, text, text, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_or_create_table_qr_token(text, text, text, text, boolean) TO authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 3E. Customer Invoice Reader RPC: get_customer_table_invoice
+--     Requires valid p_qr_token so anon can read ONLY its own verified table.
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.get_customer_table_invoice(
+    p_hotel_id text,
+    p_table_id text,
+    p_qr_token text DEFAULT ''
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_clean_hotel text := trim(coalesce(p_hotel_id, ''));
+    v_clean_session_id text := trim(coalesce(p_table_id, ''));
+    v_hotel_prefix text;
+    v_session record;
+    v_has_session boolean := false;
+    v_table_suffix text;
+    v_orders jsonb := '[]'::jsonb;
+BEGIN
+    IF v_clean_hotel = '' OR v_clean_session_id = '' THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'code', 'INVALID_INPUT',
+            'message', 'Hotel and table identifiers are required.'
+        );
+    END IF;
+
+    v_hotel_prefix := replace(replace(replace(lower(v_clean_hotel), '\', '\\'), '%', '\%'), '_', '\_') || '\_%';
+    IF lower(v_clean_session_id) NOT LIKE v_hotel_prefix ESCAPE '\' THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'code', 'INVALID_TENANT_SCOPE',
+            'message', 'Table session does not belong to this hotel.'
+        );
+    END IF;
+
+    IF NOT public._verify_table_qr_token(v_clean_hotel, v_clean_session_id, p_qr_token) THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'code', 'INVALID_TABLE_TOKEN',
+            'message', 'Please scan the QR code on your table.'
+        );
+    END IF;
+
+    SELECT *
+    INTO v_session
+    FROM public.table_sessions ts
+    WHERE lower(ts.table_id) = lower(v_clean_session_id)
+       OR lower(replace(ts.table_id, '-', '_')) = lower(replace(v_clean_session_id, '-', '_'))
+    LIMIT 1;
+    v_has_session := FOUND;
+
+    IF v_has_session THEN
+        v_clean_session_id := v_session.table_id;
+    END IF;
+
+    v_table_suffix := substring(v_clean_session_id FROM length(v_clean_hotel) + 2);
+
+    SELECT coalesce(
+        jsonb_agg(
+            jsonb_build_object(
+                'id', ao.id,
+                'status', ao.status,
+                'created_at', ao.created_at,
+                'table_id', ao.table_id,
+                'hotel_id', ao.hotel_id,
+                'order_items', coalesce((
+                    SELECT jsonb_agg(
+                        jsonb_build_object(
+                            'id', oi.id,
+                            'order_id', oi.order_id,
+                            'dish_name', oi.dish_name,
+                            'size', oi.size,
+                            'qty', oi.qty,
+                            'unit_price', oi.unit_price
+                        )
+                    )
+                    FROM public.order_items oi
+                    WHERE oi.order_id = ao.id
+                ), '[]'::jsonb)
+            )
+            ORDER BY ao.created_at ASC
+        ),
+        '[]'::jsonb
+    )
+    INTO v_orders
+    FROM public.active_orders ao
+    WHERE lower(coalesce(ao.hotel_id, '')) = lower(v_clean_hotel)
+      AND ao.status NOT IN ('CANCELLED', 'WAITING_APPROVAL')
+      AND (
+          lower(replace(coalesce(ao.table_id, ''), '-', '_')) = lower(replace(v_table_suffix, '-', '_'))
+          OR lower(replace(coalesce(ao.table_id, ''), '-', '_')) = lower(replace(v_clean_session_id, '-', '_'))
+      );
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'code', 'INVOICE_FETCHED',
+        'table_id', v_clean_session_id,
+        'session', CASE WHEN v_has_session THEN to_jsonb(v_session) ELSE NULL END,
+        'orders', v_orders
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_customer_table_invoice(text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_customer_table_invoice(text, text, text) TO anon, authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 3F. Customer Bell RPC: ring_table_waiter_bell
+--     Requires valid p_qr_token so anon can ring ONLY its own verified table.
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.ring_table_waiter_bell(
+    p_table_id text,
+    p_hotel_id text,
+    p_qr_token text DEFAULT '',
+    p_bell_state boolean DEFAULT true
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_clean_session_id text := trim(coalesce(p_table_id, ''));
+    v_clean_hotel text := trim(coalesce(p_hotel_id, ''));
+    v_hotel_prefix text;
+    v_session record;
+    v_bell boolean := coalesce(p_bell_state, true);
+BEGIN
+    IF v_clean_session_id = '' OR v_clean_hotel = '' THEN
+        RETURN jsonb_build_object('success', false, 'code', 'INVALID_INPUT', 'message', 'Missing table or hotel identifier.');
+    END IF;
+
+    v_hotel_prefix := replace(replace(replace(lower(v_clean_hotel), '\', '\\'), '%', '\%'), '_', '\_') || '\_%';
+    IF lower(v_clean_session_id) NOT LIKE v_hotel_prefix ESCAPE '\' THEN
+        RETURN jsonb_build_object('success', false, 'code', 'INVALID_TENANT_SCOPE', 'message', 'Invalid hotel table scope.');
+    END IF;
+
+    IF NOT public._verify_table_qr_token(v_clean_hotel, v_clean_session_id, p_qr_token) THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'code', 'INVALID_TABLE_TOKEN',
+            'message', 'Please scan the QR code on your table.'
+        );
+    END IF;
+
+    -- Anon callers can only trigger the waiter bell (staff dismisses via authenticated dashboard)
+    IF auth.role() = 'anon' THEN
+        v_bell := true;
+    END IF;
+
+    PERFORM pg_advisory_xact_lock(hashtext(lower(v_clean_session_id)));
+    PERFORM set_config('app.restroflow_rpc', '1', true);
+
+    SELECT *
+    INTO v_session
+    FROM public.table_sessions
+    WHERE lower(table_id) = lower(v_clean_session_id)
+       OR lower(replace(table_id, '-', '_')) = lower(replace(v_clean_session_id, '-', '_'))
+    FOR UPDATE;
+
+    IF FOUND THEN
+        UPDATE public.table_sessions
+        SET waiter_bell = v_bell
+        WHERE table_id = v_session.table_id;
+        v_clean_session_id := v_session.table_id;
+    ELSE
+        INSERT INTO public.table_sessions (
+            table_id, live_bill, discount_claimed, waiter_bell, payment_status
+        )
+        VALUES (
+            v_clean_session_id, '[]'::jsonb, 0, v_bell, 'PENDING'
+        );
+    END IF;
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'code', 'BELL_UPDATED',
+        'table_id', v_clean_session_id,
+        'waiter_bell', v_bell
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ring_table_waiter_bell(text, text, text, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ring_table_waiter_bell(text, text, text, boolean) TO anon, authenticated;
+
+-- ----------------------------------------------------------------------------
 -- 4. Server-Side RPC #1: submit_table_first_order
+--    - Checks table_qr_tokens (INVALID_TABLE_TOKEN guard against URL IDOR)
 --    - Checks blocked_order_devices
 --    - Race-condition guard using pg_advisory_xact_lock + WAITING_APPROVAL check
 --    - Inserts active_orders (status = 'WAITING_APPROVAL') + order_items
 --    - Updates table_sessions with pending_device_id + pending_expires_at
 -- ----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.submit_table_first_order(text, text, text, text, text, text, integer, numeric, integer);
 CREATE OR REPLACE FUNCTION public.submit_table_first_order(
     p_table_id text,
     p_hotel_id text,
@@ -117,7 +593,8 @@ CREATE OR REPLACE FUNCTION public.submit_table_first_order(
     p_size text,
     p_qty integer DEFAULT 1,
     p_unit_price numeric DEFAULT 0,
-    p_timeout_sec integer DEFAULT 90
+    p_timeout_sec integer DEFAULT 90,
+    p_qr_token text DEFAULT ''
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -166,6 +643,14 @@ BEGIN
             'success', false,
             'code', 'INVALID_TABLE_SCOPE',
             'message', 'Order table identifier does not match the active session.'
+        );
+    END IF;
+
+    IF NOT public._verify_table_qr_token(v_clean_hotel_id, v_clean_session_id, p_qr_token) THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'code', 'INVALID_TABLE_TOKEN',
+            'message', 'Please scan the QR code on your table.'
         );
     END IF;
 
@@ -320,19 +805,23 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.submit_table_first_order(text, text, text, text, text, text, integer, numeric, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.submit_table_first_order(text, text, text, text, text, text, integer, numeric, integer) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.submit_table_first_order(text, text, text, text, text, text, integer, numeric, integer, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.submit_table_first_order(text, text, text, text, text, text, integer, numeric, integer, text) TO anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 5. Server-Side RPC #2: verify_room_pin_and_claim_host
+--    - Validates p_qr_token against table_qr_tokens
 --    - Validates entered 4-digit PIN against private room_access_pins
 --    - Locks out for 5 minutes after 5 incorrect tries
 --    - On match, resets failed_attempts and locks host_device_id + HOST_LOCKED
 -- ----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.verify_room_pin_and_claim_host(text, text, text);
 CREATE OR REPLACE FUNCTION public.verify_room_pin_and_claim_host(
     p_table_id text,
     p_entered_pin text,
-    p_device_id text
+    p_device_id text,
+    p_qr_token text DEFAULT '',
+    p_hotel_id text DEFAULT ''
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -343,6 +832,9 @@ DECLARE
     v_clean_table_id text := trim(coalesce(p_table_id, ''));
     v_pin_input text := trim(coalesce(p_entered_pin, ''));
     v_clean_device_id text := trim(coalesce(p_device_id, ''));
+    v_clean_hotel_id text := trim(coalesce(p_hotel_id, ''));
+    v_clean_qr_token text := trim(coalesce(p_qr_token, ''));
+    v_token_row record;
     v_session record;
     v_pin_row record;
     v_block record;
@@ -356,6 +848,34 @@ BEGIN
             'message', 'Missing room or device identifier.'
         );
     END IF;
+
+    IF v_clean_qr_token = '' THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'code', 'INVALID_TABLE_TOKEN',
+            'message', 'Please scan the QR code in your room.'
+        );
+    END IF;
+
+    SELECT t.*
+    INTO v_token_row
+    FROM public.table_qr_tokens t
+    WHERE t.qr_token = v_clean_qr_token
+      AND (v_clean_hotel_id = '' OR lower(t.hotel_id) = lower(v_clean_hotel_id))
+      AND (
+          lower(t.table_id) = lower(v_clean_table_id)
+          OR lower(replace(t.table_id, '-', '_')) = lower(replace(v_clean_table_id, '-', '_'))
+      )
+    LIMIT 1;
+
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'code', 'INVALID_TABLE_TOKEN',
+            'message', 'Please scan the QR code in your room.'
+        );
+    END IF;
+    v_clean_table_id := v_token_row.table_id;
 
     PERFORM pg_advisory_xact_lock(hashtext(lower(v_clean_table_id)));
     PERFORM set_config('app.restroflow_rpc', '1', true);
@@ -487,8 +1007,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.verify_room_pin_and_claim_host(text, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.verify_room_pin_and_claim_host(text, text, text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.verify_room_pin_and_claim_host(text, text, text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.verify_room_pin_and_claim_host(text, text, text, text, text) TO anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 6. Server-Side RPC #3: approve_pending_first_order
@@ -717,10 +1237,12 @@ GRANT EXECUTE ON FUNCTION public.approve_pending_first_order(uuid, text) TO auth
 --    Used when Admin sets requireFirstOrderApproval = false (rush-hour fast mode).
 --    Checks blocklist and atomically claims host_device_id on first order.
 -- ----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.claim_table_host_direct(text, text, text);
 CREATE OR REPLACE FUNCTION public.claim_table_host_direct(
     p_table_id text,
     p_hotel_id text,
-    p_device_id text
+    p_device_id text,
+    p_qr_token text DEFAULT ''
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -742,6 +1264,10 @@ BEGIN
     v_hotel_prefix := replace(replace(replace(lower(v_clean_hotel_id), '\', '\\'), '%', '\%'), '_', '\_') || '\_%';
     IF lower(v_clean_session_id) NOT LIKE v_hotel_prefix ESCAPE '\' THEN
         RETURN jsonb_build_object('success', false, 'code', 'INVALID_TENANT_SCOPE', 'message', 'Invalid hotel table scope.');
+    END IF;
+
+    IF NOT public._verify_table_qr_token(v_clean_hotel_id, v_clean_session_id, p_qr_token) THEN
+        RETURN jsonb_build_object('success', false, 'code', 'INVALID_TABLE_TOKEN', 'message', 'Please scan the QR code on your table.');
     END IF;
 
     PERFORM pg_advisory_xact_lock(hashtext(lower(v_clean_session_id)));
@@ -806,18 +1332,20 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.claim_table_host_direct(text, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.claim_table_host_direct(text, text, text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.claim_table_host_direct(text, text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.claim_table_host_direct(text, text, text, text) TO anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 8. Companion Helper RPC: cancel_pending_first_order
---    Allows only the pending_device_id itself to cancel its own WAITING_APPROVAL request
+--    Allows only the pending_device_id itself (with valid QR token) to cancel its WAITING_APPROVAL request
 -- ----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.cancel_pending_first_order(text, text, text, text);
 CREATE OR REPLACE FUNCTION public.cancel_pending_first_order(
     p_table_id text,
     p_hotel_id text,
     p_order_table_id text,
-    p_device_id text
+    p_device_id text,
+    p_qr_token text DEFAULT ''
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -840,6 +1368,10 @@ BEGIN
     v_hotel_prefix := replace(replace(replace(lower(v_clean_hotel_id), '\', '\\'), '%', '\%'), '_', '\_') || '\_%';
     IF lower(v_clean_session_id) NOT LIKE v_hotel_prefix ESCAPE '\' THEN
         RETURN jsonb_build_object('success', false, 'code', 'INVALID_TENANT_SCOPE');
+    END IF;
+
+    IF NOT public._verify_table_qr_token(v_clean_hotel_id, v_clean_session_id, p_qr_token) THEN
+        RETURN jsonb_build_object('success', false, 'code', 'INVALID_TABLE_TOKEN', 'message', 'Please scan the QR code on your table.');
     END IF;
 
     PERFORM pg_advisory_xact_lock(hashtext(lower(v_clean_session_id)));
@@ -875,13 +1407,14 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.cancel_pending_first_order(text, text, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.cancel_pending_first_order(text, text, text, text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.cancel_pending_first_order(text, text, text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.cancel_pending_first_order(text, text, text, text, text) TO anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 9. Companion Helper RPC: submit_verified_host_order
---    Server-side verification for subsequent orders by a Verified Host (Table or Room)
+--    Server-side verification for subsequent orders by a Verified Host (with valid QR token)
 -- ----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.submit_verified_host_order(text, text, text, text, text, text, integer, numeric);
 CREATE OR REPLACE FUNCTION public.submit_verified_host_order(
     p_table_id text,
     p_hotel_id text,
@@ -890,7 +1423,8 @@ CREATE OR REPLACE FUNCTION public.submit_verified_host_order(
     p_dish_name text,
     p_size text,
     p_qty integer DEFAULT 1,
-    p_unit_price numeric DEFAULT 0
+    p_unit_price numeric DEFAULT 0,
+    p_qr_token text DEFAULT ''
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -931,6 +1465,10 @@ BEGIN
         v_clean_order_table := v_session_suffix;
     ELSIF lower(replace(v_clean_order_table, '-', '_')) <> lower(replace(v_session_suffix, '-', '_')) THEN
         RETURN jsonb_build_object('success', false, 'code', 'INVALID_TABLE_SCOPE', 'message', 'Order table does not match verified session.');
+    END IF;
+
+    IF NOT public._verify_table_qr_token(v_clean_hotel_id, v_clean_session_id, p_qr_token) THEN
+        RETURN jsonb_build_object('success', false, 'code', 'INVALID_TABLE_TOKEN', 'message', 'Please scan the QR code on your table.');
     END IF;
 
     PERFORM pg_advisory_xact_lock(hashtext(lower(v_clean_session_id)));
@@ -1047,8 +1585,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.submit_verified_host_order(text, text, text, text, text, text, integer, numeric) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.submit_verified_host_order(text, text, text, text, text, text, integer, numeric) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.submit_verified_host_order(text, text, text, text, text, text, integer, numeric, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.submit_verified_host_order(text, text, text, text, text, text, integer, numeric, text) TO anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 10. Anti-Spoof & Tenant-Isolation Trigger on table_sessions
@@ -1113,13 +1651,15 @@ CREATE TRIGGER trg_protect_table_sessions_security_columns
 --     Ensures anon cannot arbitrarily edit active_orders/live_bill outside
 --     server-verified PENDING items owned by the Verified Host.
 -- ----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.cancel_pending_invoice_item(text, text, text, text, text, text);
 CREATE OR REPLACE FUNCTION public.cancel_pending_invoice_item(
     p_table_id text,
     p_hotel_id text,
     p_order_table_id text,
     p_device_id text,
     p_dish_name text,
-    p_size text
+    p_size text,
+    p_qr_token text DEFAULT ''
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -1153,6 +1693,10 @@ BEGIN
     v_hotel_prefix := replace(replace(replace(lower(v_clean_hotel_id), '\', '\\'), '%', '\%'), '_', '\_') || '\_%';
     IF lower(v_clean_session_id) NOT LIKE v_hotel_prefix ESCAPE '\' THEN
         RETURN jsonb_build_object('success', false, 'code', 'INVALID_TENANT_SCOPE', 'message', 'Session does not belong to this hotel.');
+    END IF;
+
+    IF NOT public._verify_table_qr_token(v_clean_hotel_id, v_clean_session_id, p_qr_token) THEN
+        RETURN jsonb_build_object('success', false, 'code', 'INVALID_TABLE_TOKEN', 'message', 'Please scan the QR code on your table.');
     END IF;
 
     PERFORM pg_advisory_xact_lock(hashtext(lower(v_clean_session_id)));
@@ -1250,44 +1794,25 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.cancel_pending_invoice_item(text, text, text, text, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.cancel_pending_invoice_item(text, text, text, text, text, text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.cancel_pending_invoice_item(text, text, text, text, text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.cancel_pending_invoice_item(text, text, text, text, text, text, text) TO anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 12. Strict Tenant & Role RLS Policies on Sensitive Tables
 -- ----------------------------------------------------------------------------
 
--- table_sessions: anon can read & toggle waiter_bell (protect_table_sessions_security_columns
--- freezes live_bill, discount_claimed, payment_status, host_*, session_mode, is_room_checked_in);
--- authenticated owners manage only their own hotel_id-prefixed table_sessions
+-- table_sessions: anon direct access is revoked completely to prevent table enumeration,
+-- bell spoofing, or reading another table's bill. Customers resolve/read/ring ONLY via
+-- secret-token SECURITY DEFINER RPCs (resolve_table_by_qr_token, get_customer_table_invoice,
+-- ring_table_waiter_bell). Authenticated owners manage only their own hotel_id rows.
 ALTER TABLE public.table_sessions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.table_sessions FROM anon;
-GRANT SELECT, INSERT, UPDATE ON public.table_sessions TO anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.table_sessions TO authenticated;
 
 DROP POLICY IF EXISTS "Public read table_sessions" ON public.table_sessions;
 DROP POLICY IF EXISTS "Anon bell signal insert table_sessions" ON public.table_sessions;
 DROP POLICY IF EXISTS "Anon bell signal update table_sessions" ON public.table_sessions;
 DROP POLICY IF EXISTS "Owner manage own table_sessions" ON public.table_sessions;
-
-CREATE POLICY "Public read table_sessions"
-    ON public.table_sessions
-    FOR SELECT
-    TO anon, authenticated
-    USING (true);
-
-CREATE POLICY "Anon bell signal insert table_sessions"
-    ON public.table_sessions
-    FOR INSERT
-    TO anon
-    WITH CHECK (true);
-
-CREATE POLICY "Anon bell signal update table_sessions"
-    ON public.table_sessions
-    FOR UPDATE
-    TO anon
-    USING (true)
-    WITH CHECK (true);
 
 CREATE POLICY "Owner manage own table_sessions"
     ON public.table_sessions
@@ -1302,50 +1827,43 @@ CREATE POLICY "Owner manage own table_sessions"
         OR lower(table_id) LIKE replace(replace(replace(lower(coalesce(auth.jwt() ->> 'email', '')), '\', '\\'), '%', '\%'), '_', '\_') || '\_%' ESCAPE '\'
     );
 
--- active_orders: anon read-only (mutations go through SECURITY DEFINER RPCs);
--- authenticated owners can manage only their own hotel_id rows
+-- active_orders: revoke anon direct read to block cross-table KDS snooping;
+-- customers read own orders via get_customer_table_invoice RPC with p_qr_token
 ALTER TABLE public.active_orders ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.active_orders FROM anon;
-GRANT SELECT ON public.active_orders TO anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.active_orders TO authenticated;
 
 DROP POLICY IF EXISTS "Public read active_orders" ON public.active_orders;
 DROP POLICY IF EXISTS "Owner manage own active_orders" ON public.active_orders;
 
-CREATE POLICY "Public read active_orders"
-    ON public.active_orders
-    FOR SELECT
-    TO anon, authenticated
-    USING (true);
-
 CREATE POLICY "Owner manage own active_orders"
     ON public.active_orders
     FOR ALL
     TO authenticated
-    USING (lower(hotel_id) = lower(coalesce(auth.jwt() ->> 'email', '')))
-    WITH CHECK (lower(hotel_id) = lower(coalesce(auth.jwt() ->> 'email', '')));
+    USING (
+        coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'founder'
+        OR lower(hotel_id) = lower(coalesce(auth.jwt() ->> 'email', ''))
+    )
+    WITH CHECK (
+        coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'founder'
+        OR lower(hotel_id) = lower(coalesce(auth.jwt() ->> 'email', ''))
+    );
 
--- order_items: anon read-only; authenticated owners manage only items on own active_orders
+-- order_items: revoke anon direct read; authenticated owners manage only items on own active_orders
 ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.order_items FROM anon;
-GRANT SELECT ON public.order_items TO anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.order_items TO authenticated;
 
 DROP POLICY IF EXISTS "Public read order_items" ON public.order_items;
 DROP POLICY IF EXISTS "Owner manage own order_items" ON public.order_items;
-
-CREATE POLICY "Public read order_items"
-    ON public.order_items
-    FOR SELECT
-    TO anon, authenticated
-    USING (true);
 
 CREATE POLICY "Owner manage own order_items"
     ON public.order_items
     FOR ALL
     TO authenticated
     USING (
-        EXISTS (
+        coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'founder'
+        OR EXISTS (
             SELECT 1
             FROM public.active_orders ao
             WHERE ao.id = order_id
@@ -1353,7 +1871,8 @@ CREATE POLICY "Owner manage own order_items"
         )
     )
     WITH CHECK (
-        EXISTS (
+        coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'founder'
+        OR EXISTS (
             SELECT 1
             FROM public.active_orders ao
             WHERE ao.id = order_id
@@ -1437,11 +1956,13 @@ CREATE POLICY "Founder delete subscriptions"
 --     Allows arcade / customer flows to persist discount_claimed safely up to
 --     the hotel's configured game rule cap (clamped [0, 100]) with app.restroflow_rpc = '1'
 -- ----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.claim_arcade_game_discount(text, text, integer, text);
 CREATE OR REPLACE FUNCTION public.claim_arcade_game_discount(
     p_table_id text,
     p_hotel_id text,
     p_requested_pct integer DEFAULT 0,
-    p_game_key text DEFAULT ''
+    p_game_key text DEFAULT '',
+    p_qr_token text DEFAULT ''
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -1467,6 +1988,10 @@ BEGIN
     v_hotel_prefix := replace(replace(replace(lower(v_clean_hotel_id), '\', '\\'), '%', '\%'), '_', '\_') || '\_%';
     IF lower(v_clean_session_id) NOT LIKE v_hotel_prefix ESCAPE '\' THEN
         RETURN jsonb_build_object('success', false, 'code', 'INVALID_TENANT_SCOPE', 'message', 'Session does not belong to specified hotel.');
+    END IF;
+
+    IF NOT public._verify_table_qr_token(v_clean_hotel_id, v_clean_session_id, p_qr_token) THEN
+        RETURN jsonb_build_object('success', false, 'code', 'INVALID_TABLE_TOKEN', 'message', 'Please scan the QR code on your table.');
     END IF;
 
     PERFORM pg_advisory_xact_lock(hashtext(lower(v_clean_session_id)));
@@ -1546,8 +2071,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.claim_arcade_game_discount(text, text, integer, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.claim_arcade_game_discount(text, text, integer, text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.claim_arcade_game_discount(text, text, integer, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.claim_arcade_game_discount(text, text, integer, text, text) TO anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 14. Ensure Realtime publication includes security & order tables idempotently
