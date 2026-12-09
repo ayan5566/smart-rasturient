@@ -2304,8 +2304,6 @@
                 table.</p>
             <button class="action-btn" onclick="executeNativeBrowserPrintTrigger()"
                 style="background:var(--neon-green); margin-bottom:6px;">Print Label Card</button>
-            <button type="button" class="action-btn" id="regenerateQrTokenBtn" onclick="regenerateActiveTableQrToken()"
-                style="background:#e67e22; color:#fff; margin-bottom:6px;">🔄 Regenerate QR (Rotate Secret)</button>
             <button class="action-btn" onclick="document.getElementById('qrPrintPreviewModal').style.display='none'"
                 style="background:#333;">Dismiss</button>
         </div>
@@ -2543,6 +2541,10 @@
                     <input type="number" id="authPhoneInput" placeholder="Enter 10-digit mobile number..."
                         autocomplete="tel"
                         style="width:100%; padding:14px; margin-top:6px; margin-bottom:0; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 14px; background: #f8fafc; transition: all 0.2s; box-sizing: border-box;">
+                </div>
+
+                <div id="authLoginRateLimitBanner" role="alert"
+                    style="display:none; text-align:left; margin-bottom:14px; padding:10px 12px; border-radius:10px; font-size:12px; font-weight:700; line-height:1.4; background:#fff7ed; color:#9a3412; border:1px solid #fdba74;">
                 </div>
 
                 <button type="submit" class="action-btn" id="authPrimaryActionButton"
@@ -4730,8 +4732,6 @@
             }
 
             const { data: rpcRes, error: rpcErr } = await supabaseClient.rpc('get_customer_table_invoice', {
-                p_hotel_id: hotelGlobalScopeID,
-                p_table_id: targetSessionId,
                 p_qr_token: qrToken,
                 p_host_secret: getCustomerClaimSecret(targetSessionId)
             });
@@ -5003,8 +5003,6 @@
                 }
 
                 const { data: rpcRes, error: rpcErr } = await supabaseClient.rpc('ring_table_waiter_bell', {
-                    p_table_id: targetSessionId,
-                    p_hotel_id: hotelGlobalScopeID,
                     p_qr_token: qrToken,
                     p_bell_state: !!bellStatus
                 });
@@ -5062,18 +5060,214 @@
         let fBird = {}, fPipes = [], flappyScoreTracker = 0;
         let cosmicBackgroundStars = [];
         // ===================================================================
-        // FIXED: LOGIN ENGINE WITH AUTOMATIC URL QUERY PARAMS STRIPPER
+        // FIXED: LOGIN ENGINE WITH SERVER RATE-LIMIT GUARD & URL STRIPPER
         // ===================================================================
+        window.__rfLoginLockoutInterval = window.__rfLoginLockoutInterval || null;
+        window.__rfLoginLockoutUntilMs = 0;
+        window.__rfLoginLockedEmail = '';
+
+        function formatLoginLockCountdown(secondsRemaining) {
+            const total = Math.max(0, Math.ceil(Number(secondsRemaining) || 0));
+            const mins = Math.floor(total / 60);
+            const secs = total % 60;
+            return mins > 0 ? `${mins}m ${String(secs).padStart(2, '0')}s` : `${secs}s`;
+        }
+
+        function getLocalLoginRateKey(identifier) {
+            const clean = String(identifier || '').trim().toLowerCase();
+            let h = 2166136261;
+            for (let i = 0; i < clean.length; i++) {
+                h ^= clean.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return 'rf_login_rl_' + (h >>> 0).toString(16);
+        }
+
+        function getLocalLoginRateState(identifier) {
+            try {
+                const raw = sessionStorage.getItem(getLocalLoginRateKey(identifier));
+                const parsed = safeJsonParse(raw, null);
+                if (parsed && typeof parsed === 'object') return parsed;
+            } catch (e) { }
+            return { failed: 0, lockouts: 0, windowStart: Date.now(), lockedUntil: 0 };
+        }
+
+        function updateLocalLoginRateState(identifier, isSuccess) {
+            try {
+                const key = getLocalLoginRateKey(identifier);
+                if (isSuccess) {
+                    sessionStorage.removeItem(key);
+                    return { failed: 0, lockouts: 0, windowStart: Date.now(), lockedUntil: 0 };
+                }
+                const nowMs = Date.now();
+                const cur = getLocalLoginRateState(identifier);
+                if (cur.lockedUntil && cur.lockedUntil > nowMs) return cur;
+                const expiredWindow = !cur.windowStart || (nowMs - cur.windowStart > 15 * 60 * 1000) || (cur.lockedUntil && cur.lockedUntil <= nowMs);
+                const nextFailed = expiredWindow ? 1 : ((parseInt(cur.failed, 10) || 0) + 1);
+                const nextWinStart = expiredWindow ? nowMs : cur.windowStart;
+                let nextLockouts = parseInt(cur.lockouts, 10) || 0;
+                let nextLockedUntil = 0;
+                if (nextFailed >= 5) {
+                    nextLockouts += 1;
+                    const lockMins = nextLockouts >= 3 ? 60 : (nextLockouts === 2 ? 30 : 15);
+                    nextLockedUntil = nowMs + lockMins * 60 * 1000;
+                }
+                const nextState = { failed: nextFailed, lockouts: nextLockouts, windowStart: nextWinStart, lockedUntil: nextLockedUntil };
+                sessionStorage.setItem(key, JSON.stringify(nextState));
+                return nextState;
+            } catch (e) {
+                return { failed: 1, lockouts: 0, windowStart: Date.now(), lockedUntil: 0 };
+            }
+        }
+
+        function clearLoginRateLimitCountdown(hideBanner = false) {
+            if (window.__rfLoginLockoutInterval) {
+                clearInterval(window.__rfLoginLockoutInterval);
+                window.__rfLoginLockoutInterval = null;
+            }
+            window.__rfLoginLockoutUntilMs = 0;
+            window.__rfLoginLockedEmail = '';
+            const mainBtn = document.getElementById('authPrimaryActionButton');
+            if (mainBtn && !isAuthPortalInSignUpMode) {
+                mainBtn.disabled = false;
+                mainBtn.style.opacity = '1';
+                mainBtn.style.cursor = 'pointer';
+                mainBtn.innerText = '⚡ Authenticate & Boot System';
+            }
+            if (hideBanner) {
+                const banner = document.getElementById('authLoginRateLimitBanner');
+                if (banner) {
+                    banner.style.display = 'none';
+                    banner.innerText = '';
+                }
+            }
+        }
+
+        function showLoginBannerWarning(text, isSevereLock = false) {
+            const banner = document.getElementById('authLoginRateLimitBanner');
+            if (!banner) return;
+            if (!text) {
+                banner.style.display = 'none';
+                banner.innerText = '';
+                return;
+            }
+            banner.innerText = text;
+            banner.style.display = 'block';
+            if (isSevereLock) {
+                banner.style.background = '#fef2f2';
+                banner.style.color = '#991b1b';
+                banner.style.border = '1px solid #fca5a5';
+            } else {
+                banner.style.background = '#fff7ed';
+                banner.style.color = '#9a3412';
+                banner.style.border = '1px solid #fdba74';
+            }
+        }
+
+        function startLoginLockoutCountdown(lockedUntilInput, retryAfterSec = 900, lockedEmail = '') {
+            clearLoginRateLimitCountdown(false);
+            let targetMs = 0;
+            if (lockedUntilInput) {
+                const parsed = (typeof lockedUntilInput === 'number') ? lockedUntilInput : Date.parse(String(lockedUntilInput));
+                if (Number.isFinite(parsed) && parsed > Date.now()) {
+                    targetMs = parsed;
+                }
+            }
+            if (!targetMs) {
+                targetMs = Date.now() + Math.max(1, parseInt(retryAfterSec, 10) || 900) * 1000;
+            }
+            window.__rfLoginLockoutUntilMs = targetMs;
+            window.__rfLoginLockedEmail = String(lockedEmail || '').trim().toLowerCase();
+
+            const renderTick = () => {
+                if (isAuthPortalInSignUpMode) {
+                    clearLoginRateLimitCountdown(false);
+                    return;
+                }
+                const remainingSec = Math.ceil((window.__rfLoginLockoutUntilMs - Date.now()) / 1000);
+                const mainBtn = document.getElementById('authPrimaryActionButton');
+                if (remainingSec <= 0) {
+                    clearLoginRateLimitCountdown(true);
+                    return;
+                }
+                const formatted = formatLoginLockCountdown(remainingSec);
+                if (mainBtn) {
+                    mainBtn.disabled = true;
+                    mainBtn.style.opacity = '0.65';
+                    mainBtn.style.cursor = 'not-allowed';
+                    mainBtn.innerText = `🔒 Locked (${formatted})`;
+                }
+                showLoginBannerWarning(`⏳ Too many failed attempts. Try again in ${formatted}.`, true);
+            };
+
+            renderTick();
+            window.__rfLoginLockoutInterval = setInterval(renderTick, 1000);
+        }
+
         async function executeRealCloudLoginSequence() {
             const email = document.getElementById('authEmailInput').value.trim();
             const password = document.getElementById('authPasswordInput').value;
 
             if (!email || !password) {
-                alert("⚠️ Please enter both Email and Password!");
+                showLoginBannerWarning('⚠️ Please enter both Email and Password!', false);
+                showOnScreenNotification('⚠️ Please enter both Email and Password!', true);
                 return;
             }
 
+            if (window.__rfLoginLockoutUntilMs && window.__rfLoginLockoutUntilMs > Date.now()
+                && (!window.__rfLoginLockedEmail || window.__rfLoginLockedEmail === email.toLowerCase())) {
+                const rem = formatLoginLockCountdown(Math.ceil((window.__rfLoginLockoutUntilMs - Date.now()) / 1000));
+                showLoginBannerWarning(`⏳ Too many failed attempts. Try again in ${rem}.`, true);
+                showOnScreenNotification(`⚠️ Login temporarily locked. Try again in ${rem}.`, true);
+                return;
+            }
+            if (window.__rfLoginLockedEmail && window.__rfLoginLockedEmail !== email.toLowerCase()) {
+                clearLoginRateLimitCountdown(true);
+            }
+
+            const deviceId = getOrCreateDeviceId();
+            const isMockOffline = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
+            const mainBtn = document.getElementById('authPrimaryActionButton');
+
             try {
+                // 1. Authoritative server rate-limit check BEFORE attempting signInWithPassword
+                let preCheckBlocked = false;
+                let serverCheckReachable = false;
+                if (!isMockOffline) {
+                    try {
+                        const { data: rlCheck, error: rlCheckErr } = await supabaseClient.rpc('check_login_rate_limit', {
+                            p_identifier: email,
+                            p_device_id: deviceId
+                        });
+                        if (!rlCheckErr && rlCheck) {
+                            serverCheckReachable = true;
+                            if (rlCheck.is_locked || rlCheck.allowed === false) {
+                                preCheckBlocked = true;
+                                startLoginLockoutCountdown(rlCheck.locked_until, rlCheck.retry_after_sec || 900, email);
+                                showOnScreenNotification('🔒 Too many failed login attempts. Account login temporarily locked.', true);
+                                return;
+                            }
+                        }
+                    } catch (rlEx) {
+                        console.warn('Login rate-limit check fallback engaged:', rlEx);
+                    }
+                }
+
+                if (!serverCheckReachable) {
+                    const localState = getLocalLoginRateState(email);
+                    if (localState.lockedUntil && localState.lockedUntil > Date.now()) {
+                        startLoginLockoutCountdown(localState.lockedUntil, Math.ceil((localState.lockedUntil - Date.now()) / 1000), email);
+                        showOnScreenNotification('🔒 Too many failed login attempts. Try again later.', true);
+                        return;
+                    }
+                }
+                if (preCheckBlocked) return;
+
+                if (mainBtn) {
+                    mainBtn.disabled = true;
+                    mainBtn.innerText = '⏳ Authenticating...';
+                }
+                showLoginBannerWarning('', false);
                 showOnScreenNotification("🔒 Authenticating workspace credentials...", false);
 
                 const { data, error } = await supabaseClient.auth.signInWithPassword({
@@ -5083,28 +5277,89 @@
 
                 if (error) {
                     console.error("Supabase Login Error Payload:", error);
-                    const errMsg = error.message.toLowerCase();
+                    const errMsg = String(error.message || '').toLowerCase();
+                    let rlFail = null;
+                    let recordedOnServer = false;
+
+                    if (!isMockOffline) {
+                        try {
+                            const { data: recData, error: recErr } = await supabaseClient.rpc('record_login_attempt', {
+                                p_identifier: email,
+                                p_device_id: deviceId,
+                                p_success: false
+                            });
+                            if (!recErr && recData) {
+                                rlFail = recData;
+                                recordedOnServer = true;
+                            }
+                        } catch (recEx) {
+                            console.warn('record_login_attempt warning:', recEx);
+                        }
+                    }
+
+                    const localAfterFail = updateLocalLoginRateState(email, false);
+
+                    if (recordedOnServer && rlFail && rlFail.is_locked) {
+                        startLoginLockoutCountdown(rlFail.locked_until, rlFail.retry_after_sec || 900, email);
+                        showOnScreenNotification('🔒 Too many failed login attempts. Login locked for ' + formatLoginLockCountdown(rlFail.retry_after_sec || 900) + '.', true);
+                        return;
+                    }
+                    if (!recordedOnServer && localAfterFail.lockedUntil && localAfterFail.lockedUntil > Date.now()) {
+                        startLoginLockoutCountdown(localAfterFail.lockedUntil, Math.ceil((localAfterFail.lockedUntil - Date.now()) / 1000), email);
+                        showOnScreenNotification('🔒 Too many failed login attempts. Please wait before trying again.', true);
+                        return;
+                    }
+
+                    const remaining = recordedOnServer
+                        ? Math.max(0, parseInt(rlFail && rlFail.remaining_attempts, 10) || 0)
+                        : Math.max(0, 5 - (parseInt(localAfterFail.failed, 10) || 1));
+
+                    if (mainBtn && !isAuthPortalInSignUpMode) {
+                        mainBtn.disabled = false;
+                        mainBtn.innerText = '⚡ Authenticate & Boot System';
+                    }
 
                     if (errMsg.includes("confirm") || errMsg.includes("verified")) {
-                        alert(`❌ Login Denied: ${error.message}\n\n💡 Solution: Apne Supabase Dashboard -> Authentication -> Providers -> Email mein jaakar "Confirm email" ko OFF kar do, phir naya account banakar login karo!`);
-                    } else if (errMsg.includes("credentials") || errMsg.includes("invalid")) {
-                        alert("❌ Login Denied: Wrong Email or Password! Kripya check karke dubara sahi credentials dalein.");
+                        const hint = `❌ Login Denied: ${error.message} (${remaining} attempt(s) remaining). Verify email or disable Confirm Email in Supabase Auth.`;
+                        showLoginBannerWarning(hint, false);
+                        showOnScreenNotification(hint, true);
                     } else {
-                        alert("❌ Login Denied: " + error.message);
+                        const hint = `❌ Wrong Email or Password — ${remaining} attempt(s) remaining before temporary lockout.`;
+                        showLoginBannerWarning(hint, false);
+                        showOnScreenNotification(hint, true);
                     }
                     return;
                 }
 
-                alert("🚀 Workspace Authenticated successfully!");
+                // Valid login -> reset server + local rate-limit counters
+                if (!isMockOffline) {
+                    try {
+                        await supabaseClient.rpc('record_login_attempt', {
+                            p_identifier: email,
+                            p_device_id: deviceId,
+                            p_success: true
+                        });
+                    } catch (resetErr) {
+                        console.warn('Login rate-limit reset warning:', resetErr);
+                    }
+                }
+                updateLocalLoginRateState(email, true);
+                clearLoginRateLimitCountdown(true);
+
+                showOnScreenNotification("🚀 Workspace Authenticated successfully!", false);
                 closeLoginConsoleOverlay();
 
-                // 🔥 THE FIX: location.reload() ki jagah URL ke saare customer query parameters (?hotel aur ?table) 
-                // ko automatic permanent strip/saaf karke clean reload karega taaki admin panel instantly unlock ho sake!
+                // Clean URL query params on admin boot
                 window.location.href = window.location.origin + window.location.pathname;
 
             } catch (err) {
                 console.error("🚨 Login Route Crash:", err);
-                alert("System Exception: Unable to complete authentication handshakes.");
+                if (mainBtn && !isAuthPortalInSignUpMode && (!window.__rfLoginLockoutUntilMs || window.__rfLoginLockoutUntilMs <= Date.now())) {
+                    mainBtn.disabled = false;
+                    mainBtn.innerText = '⚡ Authenticate & Boot System';
+                }
+                showLoginBannerWarning('⚠️ System Exception: Unable to complete authentication handshake.', false);
+                showOnScreenNotification("⚠️ Unable to complete authentication right now.", true);
             }
         }
 
@@ -5117,15 +5372,20 @@
             const phoneContainer = document.getElementById('authPhoneInputContainer'); // Naya Phone Dabba
 
             if (!isAuthPortalInSignUpMode) {
+                isAuthPortalInSignUpMode = true;
+                clearLoginRateLimitCountdown(true);
                 title.innerText = "Create Account";
                 subTitle.innerText = "Register New Workspace Node";
                 mainBtn.innerText = "✨ Register & Create Workspace";
+                mainBtn.disabled = false;
+                mainBtn.style.opacity = '1';
+                mainBtn.style.cursor = 'pointer';
                 mainBtn.removeAttribute("onclick");
                 toggleLabel.innerText = "Already registered?";
                 toggleLink.innerText = "Login Instead";
                 if (phoneContainer) phoneContainer.style.display = 'block'; // Phone Box Show karein
-                isAuthPortalInSignUpMode = true;
             } else {
+                isAuthPortalInSignUpMode = false;
                 title.innerText = "RestroFlow";
                 subTitle.innerText = "Workspace Gateway Terminal";
                 mainBtn.innerText = "⚡ Authenticate & Boot System";
@@ -5133,7 +5393,11 @@
                 toggleLabel.innerText = "New to RestroFlow?";
                 toggleLink.innerText = "Create Account";
                 if (phoneContainer) phoneContainer.style.display = 'none'; // Phone Box Hide karein
-                isAuthPortalInSignUpMode = false;
+                if (window.__rfLoginLockoutUntilMs && window.__rfLoginLockoutUntilMs > Date.now()) {
+                    startLoginLockoutCountdown(window.__rfLoginLockoutUntilMs, Math.ceil((window.__rfLoginLockoutUntilMs - Date.now()) / 1000), window.__rfLoginLockedEmail);
+                } else {
+                    clearLoginRateLimitCountdown(true);
+                }
             }
         }
         // ===================================================================
@@ -6181,11 +6445,9 @@
                 const myDeviceId = getOrCreateDeviceId();
 
                 const { data: rpcRes, error } = await supabaseClient.rpc('verify_room_pin_and_claim_host', {
-                    p_table_id: targetSessionId,
-                    p_entered_pin: pin,
-                    p_device_id: myDeviceId,
                     p_qr_token: getCustomerQrToken(),
-                    p_hotel_id: hotelGlobalScopeID
+                    p_entered_pin: pin,
+                    p_device_id: myDeviceId
                 });
 
                 if (error) {
@@ -6392,11 +6654,8 @@
                 }
 
                 const { data: cancelRes } = await supabaseClient.rpc('cancel_pending_first_order', {
-                    p_table_id: targetSessionId,
-                    p_hotel_id: hotelGlobalScopeID,
-                    p_order_table_id: orderTableId,
-                    p_device_id: myDeviceId,
                     p_qr_token: qrToken,
+                    p_device_id: myDeviceId,
                     p_host_secret: getCustomerClaimSecret(targetSessionId)
                 });
                 if (cancelRes && cancelRes.code === 'INVALID_TABLE_TOKEN') {
@@ -6512,16 +6771,11 @@
                 if (!accessState.isRoom && !accessState.hostId && sec.requireFirstOrderApproval) {
                     window.lastSubmittedFirstOrderDraft = { ...draft };
                     const { data: rpcRes, error } = await supabaseClient.rpc('submit_table_first_order', {
-                        p_table_id: targetSessionId,
-                        p_hotel_id: hotelGlobalScopeID,
-                        p_order_table_id: orderTableId,
+                        p_qr_token: getCustomerQrToken(),
                         p_device_id: myDeviceId,
                         p_dish_name: draft.dishName,
                         p_size: String(draft.size || 'M').toUpperCase(),
                         p_qty: parseInt(draft.qty) || 1,
-                        p_unit_price: parseFloat(draft.price) || 0,
-                        p_timeout_sec: sec.approvalTimeoutSec,
-                        p_qr_token: getCustomerQrToken(),
                         p_host_secret: getCustomerClaimSecret(targetSessionId)
                     });
 
@@ -6631,10 +6885,8 @@
                 // Dining Table First Order when Admin Approval toggle is OFF -> claim host atomically
                 if (!accessState.isRoom && !accessState.hostId && !sec.requireFirstOrderApproval) {
                     const { data: claimRes, error: claimErr } = await supabaseClient.rpc('claim_table_host_direct', {
-                        p_table_id: targetSessionId,
-                        p_hotel_id: hotelGlobalScopeID,
-                        p_device_id: myDeviceId,
                         p_qr_token: getCustomerQrToken(),
+                        p_device_id: myDeviceId,
                         p_host_secret: getCustomerClaimSecret(targetSessionId)
                     });
                     if (claimErr) {
@@ -6677,15 +6929,11 @@
 
                 // Verified Host (Table or Room): Submit atomically through server RPC
                 const { data: orderRes, error: orderRpcErr } = await supabaseClient.rpc('submit_verified_host_order', {
-                    p_table_id: targetSessionId,
-                    p_hotel_id: hotelGlobalScopeID,
-                    p_order_table_id: orderTableId,
+                    p_qr_token: getCustomerQrToken(),
                     p_device_id: myDeviceId,
                     p_dish_name: draft.dishName,
                     p_size: String(draft.size || 'M').toUpperCase(),
                     p_qty: parseInt(draft.qty) || 1,
-                    p_unit_price: parseFloat(draft.price) || 0,
-                    p_qr_token: getCustomerQrToken(),
                     p_host_secret: getCustomerClaimSecret(targetSessionId)
                 });
 
@@ -7442,210 +7690,6 @@
             }
         }
 
-        // 🔍 Extra KDS Verification Handler (Aapke confirmation ke liye)
-        function confirmKdsVisibilityStatus() {
-            let selectedTable = document.getElementById('waiterTableSelect').value;
-            let cleanTableId = normalizeTableKeyParts(selectedTable).unit || selectedTable;
-            alert(`🟢 KDS REALTIME STATUS:\n\nHotel Scope: ${hotelGlobalScopeID}\nTarget Table: ${cleanTableId}\n\nAny item injected from here will immediately trigger the Kitchen Siren and display on the KDS screen.`);
-        }
-
-        async function executeTableManualResetSequence(tableKey) {
-            if (!(await ensureAdminAuthenticatedForSecurityWrite())) return;
-            let targetTable = tableKey || clientCurrentActiveTable;
-            const normTarget = normalizeTableKeyParts(targetTable);
-            floorData.forEach(floor => {
-                if (floor && floor.tables) {
-                    floor.tables.forEach(t => {
-                        let localKeyStr = `${String(floor.floorName || '').trim()}_${String(t.id || '').trim()}`;
-                        if (localKeyStr.toLowerCase() === normTarget.normKey || (!normTarget.normFloor && String(t.id || '').trim().toLowerCase() === normTarget.normUnit && isUnitUniqueAcrossFloors(normTarget.normUnit))) {
-                            t.state = 0;
-                            t.paymentStatus = 'PENDING';
-                            t.waiterBell = false;
-                            delete t.custom_color;
-                        }
-                    });
-                }
-            });
-
-            localStorage.setItem(getScopedStorageKey('restaurantFloors'), JSON.stringify(floorData));
-
-            if (document.getElementById('mobilePaymentSimulatorModal')) document.getElementById('mobilePaymentSimulatorModal').style.display = 'none';
-            if (document.getElementById('invoiceBillModal')) document.getElementById('invoiceBillModal').style.display = 'none';
-
-            // Sync clear state parameters directly to cloud engine database corridors
-            syncLiveSessionToSupabase(targetTable, [], 0, false, 'PENDING');
-
-            saveAdminConfig();
-            generateAdminTableGrid();
-
-            showOnScreenNotification(`💳 Payment captured successfully! Table ${targetTable} is now automatically Empty.`);
-        }
-        function renderAnalyticsDashboard() {
-            let outputGrid = document.getElementById('adminAnalyticsLiveOutputGrid');
-            if (!outputGrid) return;
-
-            outputGrid.innerHTML = '';
-            let globalAnalyticsData = safeJsonParse(localStorage.getItem('restaurant_order_analytics_map'), {});
-            if (!globalAnalyticsData || typeof globalAnalyticsData !== 'object' || Array.isArray(globalAnalyticsData)) globalAnalyticsData = {};
-            let activeOutletRecords = globalAnalyticsData[hotelGlobalScopeID] || {};
-            let itemKeysArray = Object.keys(activeOutletRecords);
-
-            if (itemKeysArray.length === 0) {
-                outputGrid.innerHTML = `<span style="color:#999; font-style:italic; font-size:12px;">No sales metrics history tracked yet for outlet.</span>`;
-                return; // ✅ Ab yeh return cleanly function ke andar hi hai!
-            }
-
-            itemKeysArray.forEach(dishName => {
-                const orderCount = Math.max(0, parseInt(activeOutletRecords[dishName], 10) || 0);
-                const safeBarWidth = Math.min(orderCount * 8, 100);
-                outputGrid.innerHTML += `
-            <div style="margin-bottom: 10px; border-bottom: 1px dashed #eee; padding-bottom: 6px;">
-                <div style="display:flex; justify-content:space-between; font-weight:bold; color:var(--dark-charcoal);">
-                    <span>🍔 ${escapeHtml(dishName)}</span> <span style="color:var(--tbl-orange);">Count: ${escapeHtml(orderCount)} times</span>
-                </div>
-                <div style="background:#eef2f7; width:100%; height:8px; border-radius:4px; margin-top:4px; overflow:hidden;">
-                    <div style="background:linear-gradient(90deg, #3498db, #2980b9); height:100%; width: ${safeBarWidth}%;"></div>
-                </div>
-            </div>`;
-            });
-        }
-        // ===================================================================
-        // 📊 FIXED: ADMIN BILL SETTLEMENT MASTER (WIPES DISHES, PRICES & DISCOUNTS)
-        // ===================================================================
-        async function executeAdminManualBillWipeSettlement() {
-            if (!(await ensureAdminAuthenticatedForSecurityWrite())) return;
-            let activeOwnerAuditTable = document.getElementById('adminBillingViewerTableSelect').value;
-
-            if (!activeOwnerAuditTable) {
-                alert("❌ No table selected for settlement audit.");
-                return;
-            }
-
-            if (confirm(`⚠️ CRITICAL COMMAND: Wipe/Clear all archived items, live orders, and payment tokens for Table ${activeOwnerAuditTable}? This will reset the table to a brand-new state.`)) {
-
-                try {
-                    // 🔥 DECLARE THE MISSING KEYS AT THE TOP OF TRY BLOCK
-                    const normAudit = normalizeTableKeyParts(activeOwnerAuditTable);
-                    let cleanTableId = normAudit.unit;
-                    const compositeTableKey = `${hotelGlobalScopeID}_${normAudit.key}`;
-
-                    // STEP 1: FORCE-PURGE FRONTEND MEMORY POINTERS IMMEDIATELY
-                    [activeOwnerAuditTable, normAudit.key, cleanTableId].forEach(k => {
-                        if (!k) return;
-                        localStorage.removeItem('bill_map_' + k);
-                        localStorage.removeItem('discount_map_' + k);
-                        localStorage.removeItem('payment_status_map_' + k);
-                        localStorage.removeItem('bill_map_' + hotelGlobalScopeID + '_' + k);
-                        localStorage.removeItem('discount_map_' + hotelGlobalScopeID + '_' + k);
-                        localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + k);
-                    });
-                    localStorage.removeItem('restroflow_max_discount');
-
-                    // STEP 2: HARD DELETE ALL MATCHING TABLE SESSION VARIANTS FROM CLOUD
-                    const hotelSessions = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
-                    const matchedSessions = hotelSessions ? findMatchingCloudSessionRowsAll(hotelSessions, hotelGlobalScopeID, normAudit.key) : [];
-                    const sessionIdsToDelete = Array.from(new Set([
-                        compositeTableKey,
-                        `${hotelGlobalScopeID}_${activeOwnerAuditTable.trim()}`,
-                        ...matchedSessions.map(s => s.table_id)
-                    ].filter(Boolean)));
-
-                    if (sessionIdsToDelete.length > 0) {
-                        const { error: delSessErr } = await supabaseClient
-                            .from('table_sessions')
-                            .delete()
-                            .in('table_id', sessionIdsToDelete);
-                        if (delSessErr) console.warn("⚠️ Table session delete warning:", delSessErr.message);
-
-                        const { error: delPinErr } = await supabaseClient
-                            .from('room_access_pins')
-                            .delete()
-                            .in('table_id', sessionIdsToDelete);
-                        if (delPinErr) console.warn("⚠️ Room access PIN delete warning:", delPinErr.message);
-
-                        sessionIdsToDelete.forEach(sid => {
-                            setAdminConsecutiveRejects(sid, 0);
-                            clearCustomerClaimSecret(sid);
-                        });
-                    }
-
-                    // STEP 3: DELETE ALL MATCHING ACTIVE ORDERS FROM KITCHEN (KDS)
-                    const normScope = String(hotelGlobalScopeID || '').trim().toLowerCase();
-                    const escapedScopeLike = String(hotelGlobalScopeID || '').trim().replace(/[\\%_]/g, '\\$&');
-                    const { data: allHotelOrders } = await supabaseClient
-                        .from('active_orders')
-                        .select('id, hotel_id, table_id')
-                        .ilike('hotel_id', escapedScopeLike);
-
-                    const ordersToClear = Array.isArray(allHotelOrders)
-                        ? allHotelOrders.filter(o =>
-                            String(o.hotel_id || '').trim().toLowerCase() === normScope &&
-                            isMatchingActiveOrderTable(o.table_id, hotelGlobalScopeID, normAudit.key)
-                        )
-                        : [];
-
-                    if (ordersToClear.length > 0) {
-                        const orderIds = ordersToClear.map(o => o.id);
-                        const { error: delItemsErr } = await supabaseClient.from('order_items').delete().in('order_id', orderIds);
-                        if (delItemsErr) console.warn("⚠️ Order items delete warning:", delItemsErr.message);
-                        const { error: delOrdersErr } = await supabaseClient.from('active_orders').delete().in('id', orderIds);
-                        if (delOrdersErr) console.warn("⚠️ Active orders delete warning:", delOrdersErr.message);
-                    }
-
-                    // STEP 4: UPDATE UI STATE TO EMPTY (ORANGE) & FLUSH ALL PAYMENT TOKENS
-                    floorData.forEach(floor => {
-                        if (floor && floor.tables) {
-                            floor.tables.forEach(t => {
-                                let currentCompoundKey = `${String(floor.floorName || '').trim()}_${String(t.id || '').trim()}`;
-                                let isMatchedUnit = currentCompoundKey.toLowerCase() === normAudit.normKey ||
-                                    (!normAudit.normFloor && String(t.id || '').trim().toLowerCase() === normAudit.normUnit && isUnitUniqueAcrossFloors(normAudit.normUnit));
-
-                                if (isMatchedUnit) {
-                                    t.state = 0;
-                                    t.paymentStatus = 'PENDING';
-                                    t.waiterBell = false;
-                                    t.isRoomCheckedIn = false;
-                                    t.hasWaitingApproval = false;
-                                    t.hostDeviceId = null;
-                                    t.sessionMode = 'IDLE';
-                                    t.isPinLocked = false;
-                                    t.guestName = '';
-                                    delete t.custom_color;
-
-                                    localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + currentCompoundKey);
-                                    localStorage.removeItem('payment_status_map_' + currentCompoundKey);
-                                    localStorage.removeItem('payment_status_map_' + t.id.trim());
-                                    localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + t.id.trim());
-                                }
-                            });
-                        }
-                    });
-
-                    // Local memory variables reset
-                    localLiveRunningBill = [];
-                    maximumClaimedDisc = 0;
-                    globalRunningInvoiceSumTotal = 0;
-
-                    let badge = document.getElementById('liveCoinBadge');
-                    if (badge) badge.innerText = "0%";
-
-                    // STEP 5: SAVE & RE-RENDER
-                    localStorage.setItem(getScopedStorageKey('restaurantFloors'), JSON.stringify(floorData));
-
-                    saveAdminConfig();
-                    generateAdminTableGrid();
-                    auditSelectedTableBillInvoiceLive();
-
-                    showOnScreenNotification(`🧹 Table ${activeOwnerAuditTable} has been fully reset to 0%!`, false);
-                    alert(`🧹 Success! Table session, kitchen tickets, and discounts COMPLETELY DELETED from Supabase Cloud.`);
-
-                } catch (err) {
-                    console.error("🚨 CRITICAL CORE WIPEOUT FAILURE:", err);
-                    alert("An architectural error occurred during full database wipe sequences.");
-                }
-            }
-        }
-
 
         function generateCryptographicMockQrToken() {
             const bytes = new Uint8Array(24);
@@ -7727,34 +7771,13 @@
             }
 
             let routingRawLinkURL = window.location.origin + window.location.pathname
-                + `?hotel=${encodeURIComponent(hotelGlobalScopeID)}&qr=${encodeURIComponent(tokenRes.qr_token)}`;
+                + `?qr=${encodeURIComponent(tokenRes.qr_token)}`;
 
             qrCanvasFrame.innerHTML = '';
             new QRCode(qrCanvasFrame, { text: routingRawLinkURL, width: 150, height: 150, colorDark: "#2c3e50", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
             if (statusMetaEl) {
                 const suffix = String(tokenRes.qr_token).slice(-6).toUpperCase();
-                statusMetaEl.innerText = `🔐 Active Secret Key: ••••${suffix}${tokenRes.rotated ? ' (Rotated Just Now)' : ''}`;
-            }
-            if (forceRotate) {
-                showOnScreenNotification(`🔄 QR rotated for ${unitPrefixQR} ${tableUnitID}! Old QR screenshots are now invalid.`, false);
-            }
-        }
-
-        async function regenerateActiveTableQrToken() {
-            const target = window.activeQrModalTarget;
-            if (!target) return;
-            const btn = document.getElementById('regenerateQrTokenBtn');
-            if (btn) {
-                btn.disabled = true;
-                btn.innerText = '⏳ Rotating QR Secret...';
-            }
-            try {
-                await executeTriggerNativeQRGenCardWindow(target.floorName, target.tableUnitID, true);
-            } finally {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerText = '🔄 Regenerate QR (Rotate Secret)';
-                }
+                statusMetaEl.innerText = `🔐 Active Secret Key: ••••${suffix}`;
             }
         }
 
@@ -8509,13 +8532,10 @@
                     }
 
                     const { data: rpcRes, error: rpcErr } = await supabaseClient.rpc('cancel_pending_invoice_item', {
-                        p_table_id: targetSessionId,
-                        p_hotel_id: hotelGlobalScopeID,
-                        p_order_table_id: orderTableId,
+                        p_qr_token: getCustomerQrToken(),
                         p_device_id: myDeviceId,
                         p_dish_name: String(dishName || '').trim(),
                         p_size: String(size || 'M').toUpperCase(),
-                        p_qr_token: getCustomerQrToken(),
                         p_host_secret: getCustomerClaimSecret(targetSessionId)
                     });
 
@@ -8676,11 +8696,9 @@
                         appliedVal = earnedVal;
                     } else {
                         const { data: rpcRes, error: rpcErr } = await supabaseClient.rpc('claim_arcade_game_discount', {
-                            p_table_id: targetCompositeKey,
-                            p_hotel_id: hotelId,
+                            p_qr_token: qrToken,
                             p_requested_pct: earnedVal,
                             p_game_key: String(gameKey || '').trim().toLowerCase(),
-                            p_qr_token: qrToken,
                             p_run_token: String(runToken || '').trim()
                         });
                         if (rpcErr || !rpcRes || !rpcRes.success) {
@@ -9660,7 +9678,6 @@
                 if (isMockOffline) return;
                 try {
                     const { data: rpcCfg, error: rpcErr } = await supabaseClient.rpc('get_customer_hotel_config', {
-                        p_hotel_id: hotelGlobalScopeID,
                         p_qr_token: getCustomerQrToken()
                     });
                     if (rpcErr || !rpcCfg) return;
@@ -9769,7 +9786,6 @@
 
                 const targetUrl = new URL('game.html', window.location.href);
                 targetUrl.searchParams.set('mode', selectedTargetMode);
-                targetUrl.searchParams.set('hotel', hotelScope);
                 targetUrl.searchParams.set('qr', qrToken);
 
                 window.location.href = targetUrl.toString();
@@ -9788,15 +9804,15 @@
                 const urlFloor = urlParams.get('floor');
                 const hasCustomerRoutingParams = !!(urlQr || urlTable || urlHotel || urlFloor);
 
-                const stripForgedCustomerUrlParams = (validatedHotel = '', validatedQr = '') => {
+                const stripForgedCustomerUrlParams = (validatedQr = '') => {
                     if (!window.history || typeof window.history.replaceState !== 'function') return;
                     try {
                         const cleanUrl = new URL(window.location.href);
+                        cleanUrl.searchParams.delete('hotel');
                         cleanUrl.searchParams.delete('table');
                         cleanUrl.searchParams.delete('floor');
                         cleanUrl.searchParams.delete('discount');
-                        if (validatedHotel && validatedQr) {
-                            cleanUrl.searchParams.set('hotel', validatedHotel);
+                        if (validatedQr) {
                             cleanUrl.searchParams.set('qr', validatedQr);
                         }
                         window.history.replaceState(null, '', cleanUrl.toString());
@@ -9864,17 +9880,23 @@
                     let knownSessId = '';
                     try { knownSessId = sessionStorage.getItem('rf_qr_sess_' + urlQr) || ''; } catch (e) { }
                     if (isMockOffline) {
-                        const cleanHotel = urlHotel || '';
                         try {
-                            const parsedMockMap = cleanHotel ? safeJsonParse(localStorage.getItem('rf_mock_qr_tokens_' + cleanHotel), {}) : {};
-                            const mockMap = (parsedMockMap && typeof parsedMockMap === 'object' && !Array.isArray(parsedMockMap)) ? parsedMockMap : {};
-                            const matched = Object.values(mockMap).find(item => item && item.qr_token === urlQr);
+                            let matched = null;
+                            const mockKeys = Object.keys(localStorage).filter(k => k.startsWith('rf_mock_qr_tokens_'));
+                            for (const mk of mockKeys) {
+                                const parsedMockMap = safeJsonParse(localStorage.getItem(mk), {});
+                                const mockMap = (parsedMockMap && typeof parsedMockMap === 'object' && !Array.isArray(parsedMockMap)) ? parsedMockMap : {};
+                                const hit = Object.values(mockMap).find(item => item && item.qr_token === urlQr);
+                                if (hit) { matched = hit; break; }
+                            }
                             if (matched) {
+                                const pubScope = 'rfh_mock_' + String(matched.qr_token).slice(0, 16);
+                                const pubKey = matched.floor_name ? `${matched.floor_name}_${matched.unit_id}` : matched.unit_id;
                                 resolvedPayload = {
                                     success: true,
-                                    hotel_id: matched.hotel_id,
-                                    table_id: matched.table_id,
-                                    table_key: matched.floor_name ? `${matched.floor_name}_${matched.unit_id}` : matched.unit_id,
+                                    hotel_id: pubScope,
+                                    table_id: `${pubScope}_${pubKey}`,
+                                    table_key: pubKey,
                                     floor_name: matched.floor_name || '',
                                     unit_id: matched.unit_id || '',
                                     session: null
@@ -9883,7 +9905,6 @@
                         } catch (e) { }
                     } else {
                         const { data: rpcRes, error: rpcErr } = await supabaseClient.rpc('resolve_table_by_qr_token', {
-                            p_hotel_id: urlHotel,
                             p_qr_token: urlQr,
                             p_host_secret: knownSessId ? getCustomerClaimSecret(knownSessId) : ''
                         });
@@ -9909,8 +9930,8 @@
                         return;
                     }
 
+                    // Keep customer hotelGlobalScopeID strictly in memory (opaque public hash; never persist owner email to localStorage)
                     hotelGlobalScopeID = resolvedPayload.hotel_id;
-                    localStorage.setItem('restaurantHotelClassificationID', hotelGlobalScopeID);
                     window.hotelGlobalScopeID = hotelGlobalScopeID;
                     try {
                         if (resolvedPayload.table_id) {
@@ -9927,7 +9948,7 @@
                     window.isCustomerQrValidated = true;
                     setCustomerQrLockState(false);
 
-                    stripForgedCustomerUrlParams(hotelGlobalScopeID, urlQr);
+                    stripForgedCustomerUrlParams(urlQr);
 
                     if (resolvedPayload.session) {
                         if (resolvedPayload.session.table_id && ((!resolvedPayload.session.has_host && !resolvedPayload.session.has_pending) || String(resolvedPayload.session.payment_status || '').toUpperCase() === 'SUCCESS_PAID')) {
@@ -9950,7 +9971,6 @@
 
                     if (!isOwnerWorkspaceActive() && !isMockOfflineCfg) {
                         const { data: rpcCfg, error: rpcCfgErr } = await supabaseClient.rpc('get_customer_hotel_config', {
-                            p_hotel_id: hotelGlobalScopeID,
                             p_qr_token: getCustomerQrToken()
                         });
                         if (!rpcCfgErr && rpcCfg && rpcCfg.success) {
@@ -11559,6 +11579,19 @@
                 if (loginModal) {
                     loginModal.style.display = 'flex';
                 }
+                const emailInput = document.getElementById('authEmailInput');
+                if (emailInput && !emailInput.__rfRateEmailBound) {
+                    emailInput.__rfRateEmailBound = true;
+                    emailInput.addEventListener('input', () => {
+                        const typed = emailInput.value.trim().toLowerCase();
+                        if (window.__rfLoginLockedEmail && typed !== window.__rfLoginLockedEmail) {
+                            clearLoginRateLimitCountdown(true);
+                        }
+                    });
+                }
+                if (!isAuthPortalInSignUpMode && window.__rfLoginLockoutUntilMs && window.__rfLoginLockoutUntilMs > Date.now()) {
+                    startLoginLockoutCountdown(window.__rfLoginLockoutUntilMs, Math.ceil((window.__rfLoginLockoutUntilMs - Date.now()) / 1000), window.__rfLoginLockedEmail);
+                }
             }
             // ⚡ DIRECT REGISTRATION ROUTER: Opens modal directly in SignUp view mode
             function launchSleekSignUpOverlay() {
@@ -11577,6 +11610,10 @@
             }
 
             function closeLoginConsoleOverlay() {
+                if (window.__rfLoginLockoutInterval) {
+                    clearInterval(window.__rfLoginLockoutInterval);
+                    window.__rfLoginLockoutInterval = null;
+                }
                 const loginModal = document.getElementById('restroflowLoginModal');
                 if (loginModal) {
                     loginModal.style.display = 'none';
