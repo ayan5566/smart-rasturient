@@ -7690,6 +7690,213 @@
             }
         }
 
+        // 🔍 Extra KDS Verification Handler
+        function confirmKdsVisibilityStatus() {
+            let selectedTable = document.getElementById('waiterTableSelect').value;
+            let cleanTableId = normalizeTableKeyParts(selectedTable).unit || selectedTable;
+            alert(`🟢 KDS REALTIME STATUS:\n\nHotel Scope: ${hotelGlobalScopeID}\nTarget Table: ${cleanTableId}\n\nAny item injected from here will immediately trigger the Kitchen Siren and display on the KDS screen.`);
+        }
+
+        async function executeTableManualResetSequence(tableKey) {
+            if (!(await ensureAdminAuthenticatedForSecurityWrite())) return;
+            let targetTable = tableKey || clientCurrentActiveTable;
+            const normTarget = normalizeTableKeyParts(targetTable);
+            floorData.forEach(floor => {
+                if (floor && floor.tables) {
+                    floor.tables.forEach(t => {
+                        let localKeyStr = `${String(floor.floorName || '').trim()}_${String(t.id || '').trim()}`;
+                        if (localKeyStr.toLowerCase() === normTarget.normKey || (!normTarget.normFloor && String(t.id || '').trim().toLowerCase() === normTarget.normUnit && isUnitUniqueAcrossFloors(normTarget.normUnit))) {
+                            t.state = 0;
+                            t.paymentStatus = 'PENDING';
+                            t.waiterBell = false;
+                            delete t.custom_color;
+                        }
+                    });
+                }
+            });
+
+            localStorage.setItem(getScopedStorageKey('restaurantFloors'), JSON.stringify(floorData));
+
+            if (document.getElementById('mobilePaymentSimulatorModal')) document.getElementById('mobilePaymentSimulatorModal').style.display = 'none';
+            if (document.getElementById('invoiceBillModal')) document.getElementById('invoiceBillModal').style.display = 'none';
+
+            // Sync clear state parameters directly to cloud engine database corridors (preserves static table_qr_tokens)
+            syncLiveSessionToSupabase(targetTable, [], 0, false, 'PENDING');
+
+            saveAdminConfig();
+            generateAdminTableGrid();
+
+            showOnScreenNotification(`💳 Payment captured successfully! Table ${targetTable} is now automatically Empty.`);
+        }
+
+        function renderAnalyticsDashboard() {
+            let outputGrid = document.getElementById('adminAnalyticsLiveOutputGrid');
+            if (!outputGrid) return;
+
+            outputGrid.innerHTML = '';
+            let globalAnalyticsData = safeJsonParse(localStorage.getItem('restaurant_order_analytics_map'), {});
+            if (!globalAnalyticsData || typeof globalAnalyticsData !== 'object' || Array.isArray(globalAnalyticsData)) globalAnalyticsData = {};
+            let activeOutletRecords = globalAnalyticsData[hotelGlobalScopeID] || {};
+            let itemKeysArray = Object.keys(activeOutletRecords);
+
+            if (itemKeysArray.length === 0) {
+                outputGrid.innerHTML = `<span style="color:#999; font-style:italic; font-size:12px;">No sales metrics history tracked yet for outlet.</span>`;
+                return;
+            }
+
+            itemKeysArray.forEach(dishName => {
+                const orderCount = Math.max(0, parseInt(activeOutletRecords[dishName], 10) || 0);
+                const safeBarWidth = Math.min(orderCount * 8, 100);
+                outputGrid.innerHTML += `
+            <div style="margin-bottom: 10px; border-bottom: 1px dashed #eee; padding-bottom: 6px;">
+                <div style="display:flex; justify-content:space-between; font-weight:bold; color:var(--dark-charcoal);">
+                    <span>🍔 ${escapeHtml(dishName)}</span> <span style="color:var(--tbl-orange);">Count: ${escapeHtml(orderCount)} times</span>
+                </div>
+                <div style="background:#eef2f7; width:100%; height:8px; border-radius:4px; margin-top:4px; overflow:hidden;">
+                    <div style="background:linear-gradient(90deg, #3498db, #2980b9); height:100%; width: ${safeBarWidth}%;"></div>
+                </div>
+            </div>`;
+            });
+        }
+        window.renderAnalyticsDashboard = renderAnalyticsDashboard;
+
+        // ===================================================================
+        // 📊 FIXED: ADMIN BILL SETTLEMENT MASTER (WIPES DISHES, PRICES & DISCOUNTS)
+        // ===================================================================
+        async function executeAdminManualBillWipeSettlement() {
+            if (!(await ensureAdminAuthenticatedForSecurityWrite())) return;
+            let activeOwnerAuditTable = document.getElementById('adminBillingViewerTableSelect').value;
+
+            if (!activeOwnerAuditTable) {
+                alert("❌ No table selected for settlement audit.");
+                return;
+            }
+
+            if (confirm(`⚠️ CRITICAL COMMAND: Wipe/Clear all archived items, live orders, and payment tokens for Table ${activeOwnerAuditTable}? This will reset the table to a brand-new state.`)) {
+
+                try {
+                    const normAudit = normalizeTableKeyParts(activeOwnerAuditTable);
+                    let cleanTableId = normAudit.unit;
+                    const compositeTableKey = `${hotelGlobalScopeID}_${normAudit.key}`;
+
+                    // STEP 1: FORCE-PURGE FRONTEND MEMORY POINTERS IMMEDIATELY
+                    [activeOwnerAuditTable, normAudit.key, cleanTableId].forEach(k => {
+                        if (!k) return;
+                        localStorage.removeItem('bill_map_' + k);
+                        localStorage.removeItem('discount_map_' + k);
+                        localStorage.removeItem('payment_status_map_' + k);
+                        localStorage.removeItem('bill_map_' + hotelGlobalScopeID + '_' + k);
+                        localStorage.removeItem('discount_map_' + hotelGlobalScopeID + '_' + k);
+                        localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + k);
+                    });
+                    localStorage.removeItem('restroflow_max_discount');
+
+                    // STEP 2: HARD DELETE ALL MATCHING TABLE SESSION VARIANTS FROM CLOUD (keeps static table_qr_tokens)
+                    const hotelSessions = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
+                    const matchedSessions = hotelSessions ? findMatchingCloudSessionRowsAll(hotelSessions, hotelGlobalScopeID, normAudit.key) : [];
+                    const sessionIdsToDelete = Array.from(new Set([
+                        compositeTableKey,
+                        `${hotelGlobalScopeID}_${activeOwnerAuditTable.trim()}`,
+                        ...matchedSessions.map(s => s.table_id)
+                    ].filter(Boolean)));
+
+                    if (sessionIdsToDelete.length > 0) {
+                        const { error: delSessErr } = await supabaseClient
+                            .from('table_sessions')
+                            .delete()
+                            .in('table_id', sessionIdsToDelete);
+                        if (delSessErr) console.warn("⚠️ Table session delete warning:", delSessErr.message);
+
+                        const { error: delPinErr } = await supabaseClient
+                            .from('room_access_pins')
+                            .delete()
+                            .in('table_id', sessionIdsToDelete);
+                        if (delPinErr) console.warn("⚠️ Room access PIN delete warning:", delPinErr.message);
+
+                        sessionIdsToDelete.forEach(sid => {
+                            setAdminConsecutiveRejects(sid, 0);
+                            clearCustomerClaimSecret(sid);
+                        });
+                    }
+
+                    // STEP 3: DELETE ALL MATCHING ACTIVE ORDERS FROM KITCHEN (KDS)
+                    const normScope = String(hotelGlobalScopeID || '').trim().toLowerCase();
+                    const escapedScopeLike = String(hotelGlobalScopeID || '').trim().replace(/[\\%_]/g, '\\$&');
+                    const { data: allHotelOrders } = await supabaseClient
+                        .from('active_orders')
+                        .select('id, hotel_id, table_id')
+                        .ilike('hotel_id', escapedScopeLike);
+
+                    const ordersToClear = Array.isArray(allHotelOrders)
+                        ? allHotelOrders.filter(o =>
+                            String(o.hotel_id || '').trim().toLowerCase() === normScope &&
+                            isMatchingActiveOrderTable(o.table_id, hotelGlobalScopeID, normAudit.key)
+                        )
+                        : [];
+
+                    if (ordersToClear.length > 0) {
+                        const orderIds = ordersToClear.map(o => o.id);
+                        const { error: delItemsErr } = await supabaseClient.from('order_items').delete().in('order_id', orderIds);
+                        if (delItemsErr) console.warn("⚠️ Order items delete warning:", delItemsErr.message);
+                        const { error: delOrdersErr } = await supabaseClient.from('active_orders').delete().in('id', orderIds);
+                        if (delOrdersErr) console.warn("⚠️ Active orders delete warning:", delOrdersErr.message);
+                    }
+
+                    // STEP 4: UPDATE UI STATE TO EMPTY (ORANGE) & FLUSH ALL PAYMENT TOKENS
+                    floorData.forEach(floor => {
+                        if (floor && floor.tables) {
+                            floor.tables.forEach(t => {
+                                let currentCompoundKey = `${String(floor.floorName || '').trim()}_${String(t.id || '').trim()}`;
+                                let isMatchedUnit = currentCompoundKey.toLowerCase() === normAudit.normKey ||
+                                    (!normAudit.normFloor && String(t.id || '').trim().toLowerCase() === normAudit.normUnit && isUnitUniqueAcrossFloors(normAudit.normUnit));
+
+                                if (isMatchedUnit) {
+                                    t.state = 0;
+                                    t.paymentStatus = 'PENDING';
+                                    t.waiterBell = false;
+                                    t.isRoomCheckedIn = false;
+                                    t.hasWaitingApproval = false;
+                                    t.hostDeviceId = null;
+                                    t.sessionMode = 'IDLE';
+                                    t.isPinLocked = false;
+                                    t.guestName = '';
+                                    delete t.custom_color;
+
+                                    localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + currentCompoundKey);
+                                    localStorage.removeItem('payment_status_map_' + currentCompoundKey);
+                                    localStorage.removeItem('payment_status_map_' + t.id.trim());
+                                    localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + t.id.trim());
+                                }
+                            });
+                        }
+                    });
+
+                    // Local memory variables reset
+                    localLiveRunningBill = [];
+                    maximumClaimedDisc = 0;
+                    globalRunningInvoiceSumTotal = 0;
+
+                    let badge = document.getElementById('liveCoinBadge');
+                    if (badge) badge.innerText = "0%";
+
+                    // STEP 5: SAVE & RE-RENDER
+                    localStorage.setItem(getScopedStorageKey('restaurantFloors'), JSON.stringify(floorData));
+
+                    saveAdminConfig();
+                    generateAdminTableGrid();
+                    auditSelectedTableBillInvoiceLive();
+
+                    showOnScreenNotification(`🧹 Table ${activeOwnerAuditTable} has been fully reset to 0%!`, false);
+                    alert(`🧹 Success! Table session, kitchen tickets, and discounts COMPLETELY DELETED from Supabase Cloud.`);
+
+                } catch (err) {
+                    console.error("🚨 CRITICAL CORE WIPEOUT FAILURE:", err);
+                    alert("An architectural error occurred during full database wipe sequences.");
+                }
+            }
+        }
+        window.executeAdminManualBillWipeSettlement = executeAdminManualBillWipeSettlement;
+
 
         function generateCryptographicMockQrToken() {
             const bytes = new Uint8Array(24);
@@ -9115,6 +9322,10 @@
                 }
             } catch (err) { console.error(err); }
         }
+        function toggleAuthenticatedOwnerVpaEditor() {
+            return requestRemoteFounderVpaUnlockToken();
+        }
+        window.toggleAuthenticatedOwnerVpaEditor = toggleAuthenticatedOwnerVpaEditor;
 
         // ===================================================================
         // 👑 FOUNDER CENTER: GRANT OR REVOKE VPA ACCESS VIA ONE-CLICK COMMAND
