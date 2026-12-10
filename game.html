@@ -2428,10 +2428,8 @@
             window.__arcadeRunStartPromise = (async () => {
                 try {
                     const { data: runRes, error: runErr } = await client.rpc('start_arcade_session', {
-                        p_table_id: tableId,
-                        p_hotel_id: hotelId,
-                        p_game_key: gameKey,
-                        p_qr_token: qrToken
+                        p_qr_token: qrToken,
+                        p_game_key: gameKey
                     });
                     if (!runErr && runRes && runRes.success && runRes.run_token) {
                         if (window.__arcadeRunStartKey === gameKey) {
@@ -2673,20 +2671,16 @@
             const hkControls = document.getElementById('hockeyControls');
             if (hkControls) hkControls.style.display = 'none';
 
-            // 4. Preserve ONLY validated hotel + qr token (never use raw ?table=, ?hotel=, or ?discount=)
-            const targetHotel = (window.isGameQrValidated && window.hotelGlobalScopeID && window.hotelGlobalScopeID !== 'Default_HQ_Arena')
-                ? String(window.hotelGlobalScopeID).trim()
+            // 4. Preserve ONLY validated qr token (never expose ?hotel=, ?table=, or ?discount=)
+            const qrToken = (window.isGameQrValidated && window.validatedGameQrToken)
+                ? String(window.validatedGameQrToken).trim()
                 : '';
-            const qrToken = String(window.validatedGameQrToken || '').trim();
 
-            // 5. 🛡️ BULLETPROOF REDIRECT: No discount param — index.html reads from Supabase directly
+            // 5. Redirect back to customer menu strictly with ?qr= only
             const isSubfolder = window.location.pathname.includes('/modules/');
             const homeRel = isSubfolder ? '../index.html' : 'index.html';
             const homeUrl = new URL(homeRel, window.location.href);
-            if (targetHotel && qrToken) {
-                homeUrl.searchParams.set('hotel', targetHotel);
-                homeUrl.searchParams.set('qr', qrToken);
-            } else if (qrToken) {
+            if (qrToken) {
                 homeUrl.searchParams.set('qr', qrToken);
             }
 
@@ -2724,15 +2718,15 @@
             // CLOUD BOOTSTRAP: Resolve QR Token + Load Rules & Verified Discount
             // ===================================================================
             window.resolveGameQrBootstrap = async function resolveGameQrBootstrap() {
-                const stripGameForgedParams = (validatedHotel = '', validatedQr = '') => {
+                const stripGameForgedParams = (validatedQr = '') => {
                     if (!window.history || typeof window.history.replaceState !== 'function') return;
                     try {
                         const cleanUrl = new URL(window.location.href);
+                        cleanUrl.searchParams.delete('hotel');
                         cleanUrl.searchParams.delete('table');
                         cleanUrl.searchParams.delete('floor');
                         cleanUrl.searchParams.delete('discount');
-                        if (validatedHotel && validatedQr) {
-                            cleanUrl.searchParams.set('hotel', validatedHotel);
+                        if (validatedQr) {
                             cleanUrl.searchParams.set('qr', validatedQr);
                         }
                         window.history.replaceState(null, '', cleanUrl.toString());
@@ -2760,7 +2754,6 @@
                 };
 
                 try {
-                    const urlHotel = (urlParamsGame.get('hotel') || '').trim();
                     const qrToken = String(window.validatedGameQrToken || urlParamsGame.get('qr') || '').trim();
                     stripGameForgedParams();
 
@@ -2780,21 +2773,27 @@
                     let resolvedPayload = null;
 
                     if (isMockOffline) {
-                        const parsedMockMap = urlHotel ? safeJsonParse(localStorage.getItem('rf_mock_qr_tokens_' + urlHotel), {}) : {};
-                        const mockMap = (parsedMockMap && typeof parsedMockMap === 'object' && !Array.isArray(parsedMockMap)) ? parsedMockMap : {};
-                        const matched = Object.values(mockMap).find(item => item && item.qr_token === qrToken);
+                        let matched = null;
+                        const mockKeys = Object.keys(localStorage).filter(k => k.startsWith('rf_mock_qr_tokens_'));
+                        for (const mk of mockKeys) {
+                            const parsedMockMap = safeJsonParse(localStorage.getItem(mk), {});
+                            const mockMap = (parsedMockMap && typeof parsedMockMap === 'object' && !Array.isArray(parsedMockMap)) ? parsedMockMap : {};
+                            const hit = Object.values(mockMap).find(item => item && item.qr_token === qrToken);
+                            if (hit) { matched = hit; break; }
+                        }
                         if (matched) {
+                            const pubScope = 'rfh_mock_' + String(matched.qr_token).slice(0, 16);
+                            const pubKey = matched.floor_name ? `${matched.floor_name}_${matched.unit_id}` : matched.unit_id;
                             resolvedPayload = {
                                 success: true,
-                                hotel_id: matched.hotel_id,
-                                table_id: matched.table_id,
-                                table_key: matched.floor_name ? `${matched.floor_name}_${matched.unit_id}` : matched.unit_id,
+                                hotel_id: pubScope,
+                                table_id: `${pubScope}_${pubKey}`,
+                                table_key: pubKey,
                                 session: null
                             };
                         }
                     } else {
                         const { data: rpcRes, error: rpcErr } = await client.rpc('resolve_table_by_qr_token', {
-                            p_hotel_id: urlHotel,
                             p_qr_token: qrToken
                         });
                         if (!rpcErr && rpcRes) {
@@ -2812,19 +2811,15 @@
                     window.validatedGameSessionTableId = resolvedPayload.table_id;
                     window.hotelGlobalScopeID = resolvedPayload.hotel_id;
                     hotelGlobalScopeID = resolvedPayload.hotel_id;
-                    try {
-                        localStorage.setItem('restaurantHotelClassificationID', resolvedPayload.hotel_id);
-                    } catch (e) { }
                     window.clientCurrentActiveTable = resolvedPayload.table_key;
                     clientCurrentActiveTable = resolvedPayload.table_key;
 
-                    stripGameForgedParams(resolvedPayload.hotel_id, qrToken);
+                    stripGameForgedParams(qrToken);
 
                     const refreshGameRulesViaRpc = async () => {
                         if (!client || isMockOffline || !window.isGameQrValidated || !window.validatedGameQrToken || !window.hotelGlobalScopeID) return;
                         try {
                             const { data: rpcCfg, error: rpcCfgErr } = await client.rpc('get_customer_hotel_config', {
-                                p_hotel_id: window.hotelGlobalScopeID,
                                 p_qr_token: window.validatedGameQrToken
                             });
                             if (rpcCfgErr || !rpcCfg) return;
@@ -2935,11 +2930,9 @@
                         return;
                     }
                     const { data: rpcRes, error } = await client.rpc('claim_arcade_game_discount', {
-                        p_table_id: compositeTableKey,
-                        p_hotel_id: scopeID,
+                        p_qr_token: qrToken,
                         p_requested_pct: cleanDiscount,
                         p_game_key: resolvedGameKey,
-                        p_qr_token: qrToken,
                         p_run_token: runToken
                     });
 
@@ -3028,11 +3021,9 @@
                         runToken = String(await window.startArcadeGameRunSession(resolvedGameKey) || '').trim();
                     }
                     const { data: rpcRes, error: rpcErr } = await client.rpc('claim_arcade_game_discount', {
-                        p_table_id: compositeTableKey,
-                        p_hotel_id: hotelId,
+                        p_qr_token: qrToken,
                         p_requested_pct: earnedPercent,
                         p_game_key: resolvedGameKey,
-                        p_qr_token: qrToken,
                         p_run_token: runToken
                     });
 
@@ -10687,16 +10678,10 @@
         //RETURN TO EXACT RESTAURANT & TABLE ON INDEX.HTML
         // ===================================================================
         function returnToCustomerMenu() {
-            const hotelScope = (window.isGameQrValidated && window.hotelGlobalScopeID && window.hotelGlobalScopeID !== 'Default_HQ_Arena')
-                ? String(window.hotelGlobalScopeID).trim()
-                : '';
             const qrToken = String(window.validatedGameQrToken || '').trim();
 
             const returnUrl = new URL('index.html', window.location.href);
-            if (hotelScope && qrToken) {
-                returnUrl.searchParams.set('hotel', hotelScope);
-                returnUrl.searchParams.set('qr', qrToken);
-            } else if (qrToken) {
+            if (qrToken) {
                 returnUrl.searchParams.set('qr', qrToken);
             }
 

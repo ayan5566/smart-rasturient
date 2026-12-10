@@ -965,6 +965,11 @@
                 border-top: 1px dashed #000 !important;
                 margin: 5px 0 !important;
             }
+
+            .rf-public-footer,
+            .no-print {
+                display: none !important;
+            }
         }
 
         /* ================================================================= */
@@ -2321,16 +2326,25 @@
         <div class="modal-content"
             style="max-width:390px; width:90%; padding:30px; border-radius:24px; text-align:center; background:#ffffff; box-shadow: 0 25px 60px rgba(0,0,0,0.25); border: 1px solid rgba(0,0,0,0.05); box-sizing: border-box; margin: auto;">
 
-            <div
+            <div id="paywallStatusIcon"
                 style="background: #fff5f5; color: var(--danger-red); width: 65px; height: 65px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; margin: 0 auto 20px auto; border: 2px solid var(--danger-red);">
                 ⚠️</div>
 
-            <h2
+            <h2 id="paywallModalHeading"
                 style="color: var(--danger-red); font-weight: 900; margin-bottom: 6px; font-size: 26px; letter-spacing: 0.5px;">
                 YOUR PLAN HAS EXPIRED</h2>
-            <p
-                style="color: #7f8c8d; font-size: 13px; font-weight: 600; margin-top: 0; margin-bottom: 25px; line-height: 1.4;">
+            <p id="paywallModalSubtext"
+                style="color: #7f8c8d; font-size: 13px; font-weight: 600; margin-top: 0; margin-bottom: 20px; line-height: 1.4;">
                 Your RestroFlow workspace account is created.</p>
+
+            <div id="paywallSuspendedSupportLink"
+                style="display: none; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 14px; border-radius: 14px; margin-bottom: 16px; font-size: 13px; line-height: 1.5; font-weight: 600;">
+                Please reach out to our support team to resolve your account status.<br>
+                <a href="contact.html"
+                    style="display: inline-block; margin-top: 8px; color: #ffffff; background: var(--dark-charcoal); padding: 8px 14px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 12px;">
+                    📞 Contact RestroFlow Support
+                </a>
+            </div>
 
             <button class="action-btn" id="activatePlanTriggerBtn" onclick="revealSaaSPricingTiersMatrix()"
                 style="background: var(--neon-green); color: white; padding: 14px; font-size: 15px; font-weight: bold; border-radius: 12px; border: none; cursor: pointer; width: 100%; box-shadow: 0 6px 15px rgba(46,204,113,0.3); margin-bottom: 12px;">
@@ -2338,38 +2352,47 @@
             </button>
 
             <div id="saasPricingTiersContainer"
-                style="display: none; background: #f8fafc; border: 1px solid #e2e8f0; padding: 15px; border-radius: 16px; margin-top: 15px; text-align: left; box-sizing: border-box;">
+                style="display: none; background: #f8fafc; border: 1px solid #e2e8f0; padding: 15px; border-radius: 16px; margin-top: 15px; margin-bottom: 14px; text-align: left; box-sizing: border-box;">
                 <h4
                     style="margin: 0 0 12px 0; color: var(--dark-charcoal); font-weight: 800; text-align: center; border-bottom: 1px dashed #cbd5e1; padding-bottom: 6px; font-size: 14px;">
                     Enterprise Subscription Packages</h4>
 
-                <div
+                <div id="paywallMonthlyCard"
                     style="background: white; padding: 12px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                         <span style="font-size: 13px; color: #475569;">📅 <b>Monthly Pack:</b></span>
                         <span style="color: var(--neon-green); font-weight: 800; font-size: 16px;"
-                            id="paywallMonthlyPriceDisplay">₹499</span>
+                            id="paywallMonthlyPriceDisplay">—</span>
                     </div>
-                    <button class="action-btn" onclick="initializeHostedCheckout('monthly')"
+                    <button class="action-btn" id="paywallMonthlyPayBtn" onclick="initializeHostedCheckout('monthly', this)"
                         style="background: var(--neon-green); color: white; padding: 8px; font-size: 12px; border-radius: 8px; font-weight: bold; border: none; cursor: pointer; width: 100%;">💳
                         Pay Monthly Rate</button>
                 </div>
 
-                <div
+                <div id="paywallYearlyCard"
                     style="background: white; padding: 12px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                         <span style="font-size: 13px; color: #475569;">👑 <b>Yearly Enterprise:</b></span>
                         <span style="color: var(--accent-gold); font-weight: 800; font-size: 16px;"
-                            id="paywallYearlyPriceDisplay">₹5000</span>
+                            id="paywallYearlyPriceDisplay">—</span>
                     </div>
-                    <button class="action-btn" onclick="initializeHostedCheckout('yearly')"
+                    <button class="action-btn" id="paywallYearlyPayBtn" onclick="initializeHostedCheckout('yearly', this)"
                         style="background: var(--accent-gold); color: black; padding: 8px; font-size: 12px; border-radius: 8px; font-weight: bold; border: none; cursor: pointer; width: 100%;">💎
                         Pay Yearly Rate</button>
                 </div>
 
+                <div id="paywallNoPricingNotice"
+                    style="display: none; background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; padding: 12px; border-radius: 10px; font-size: 12px; font-weight: 700; text-align: center; line-height: 1.5; margin-bottom: 8px;">
+                    Custom Deal Pricing Pending — Contact RestroFlow Support.<br>
+                    <a href="contact.html"
+                        style="display: inline-block; margin-top: 8px; color: #ffffff; background: var(--dark-charcoal); padding: 7px 12px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 11px;">
+                        📞 View Support Details
+                    </a>
+                </div>
+
                 <p
                     style="font-size: 10px; color: #94a3b8; text-align: center; margin: 4px 0 0 0; font-weight: bold; letter-spacing: 0.3px;">
-                    🔒 Payment redirects are processed over secure 256-bit SSL nodes.</p>
+                    🔒 Payments are processed via verified Razorpay hosted checkout.</p>
             </div>
 
             <button class="action-btn" onclick="closePaywallAndExitToHub()"
@@ -2497,6 +2520,25 @@
                 🚀 Open RestroFlow Workspace Portal
             </button>
         </div>
+
+        <footer class="rf-public-footer no-print"
+            style="width: 100%; margin-top: 18px; padding: 14px 14px 12px 14px; background: rgba(255, 255, 255, 0.85); border: 1px solid #e2e8f0; border-radius: 14px; text-align: center; box-sizing: border-box;">
+            <p style="margin: 0 0 10px 0; font-size: 12px; line-height: 1.5; color: #475569;">
+                <strong style="color: var(--dark-charcoal);">RestroFlow B2B SaaS</strong> — Cloud QR digital menus,
+                Kitchen Display System (KDS), and live table/room billing software for restaurants &amp; hotels.
+            </p>
+            <nav aria-label="Legal and Policies"
+                style="display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; font-size: 12px; font-weight: 600;">
+                <a href="privacy.html" style="color: var(--dark-charcoal); text-decoration: none;">Privacy Policy</a>
+                <a href="terms.html" style="color: var(--dark-charcoal); text-decoration: none;">Terms &amp; Conditions</a>
+                <a href="refund.html" style="color: var(--dark-charcoal); text-decoration: none;">Refund Policy</a>
+                <a href="delivery.html" style="color: var(--dark-charcoal); text-decoration: none;">Service Delivery</a>
+                <a href="contact.html" style="color: var(--dark-charcoal); text-decoration: none;">Contact Us</a>
+            </nav>
+            <div style="margin-top: 8px; font-size: 11px; color: #64748b;">
+                Operated by [YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]
+            </div>
+        </footer>
     </div>
     <div class="modal-overlay" id="restroflowLoginModal" style="display:none;">
         <div class="modal-content"
@@ -3150,26 +3192,15 @@
         <div id="superAdminClientsListWrapper"
             style="background: #1f2833; border-radius: 12px; padding: 15px; max-height: 250px; overflow-y: auto; margin-bottom: 25px; text-align: left;">
         </div>
-        <!-- SaaS Model UI: Global Base Tier Rate Modifier Fields Group -->
-        <h3 style="color: #ffd700; margin-top: 25px;">🌐 Global Baseline Default Package Rates</h3>
+        <!-- SaaS Model Info: Per-Hotel Custom Pricing Notice -->
+        <h3 style="color: #ffd700; margin-top: 25px;">💳 Per-Hotel Custom Pricing (Authoritative DB)</h3>
         <div
             style="background: #1f2833; padding: 15px; border-radius: 12px; text-align: left; border: 1px solid #ffd700; margin-bottom: 20px;">
-            <p style="font-size: 11px; color: #bdc3c7; margin-top: 0;">Yeh pricing tab kaam aayegi jab kisi individual
-                restaurant account identity par rate ₹0 set hoga.</p>
-            <div style="display: flex; gap: 10px;">
-                <div style="flex: 1;">
-                    <label style="font-size: 11px; font-weight: bold; color: #c5a059;">Default Monthly (₹):</label>
-                    <input type="number" id="saGlobalDefaultMonthlyInput" value="499"
-                        style="background: #0b0c10; color: #fff; border: 1px solid #c5a059;"
-                        oninput="dynamicGlobalSaaSDefaults.monthly = parseInt(this.value) || 0;">
-                </div>
-                <div style="flex: 1;">
-                    <label style="font-size: 11px; font-weight: bold; color: #c5a059;">Default Yearly (₹):</label>
-                    <input type="number" id="saGlobalDefaultYearlyInput" value="4999"
-                        style="background: #0b0c10; color: #fff; border: 1px solid #c5a059;"
-                        oninput="dynamicGlobalSaaSDefaults.yearly = parseInt(this.value) || 0;">
-                </div>
-            </div>
+            <p style="font-size: 12px; color: #e2e8f0; margin: 0; line-height: 1.5;">
+                Each restaurant/hotel's exact Razorpay subscription rate is stored <strong>per hotel in Supabase</strong>
+                (<code>subscriptions.monthly_price</code> and <code>subscriptions.yearly_price</code>). Select any hotel above
+                to set or update its custom deal pricing below—there are no global default fallback rates.
+            </p>
         </div>
 
         <h3 style="color: #ffd700;">⚡ Force Inject Subscription Rights</h3>
@@ -3432,67 +3463,67 @@
         })();
 
 
-        // Helper: Target hotel ke verified deal prices resolve karein
+        // Helper: Target hotel ke strict DB per-hotel deal prices resolve karein (zero fallback rates)
         async function resolveHotelSubscriptionPricing(hotelScopeId) {
-            let resolvedMonthly = (window.dynamicGlobalSaaSDefaults && window.dynamicGlobalSaaSDefaults.monthly) ? window.dynamicGlobalSaaSDefaults.monthly : 499;
-            let resolvedYearly = (window.dynamicGlobalSaaSDefaults && window.dynamicGlobalSaaSDefaults.yearly) ? window.dynamicGlobalSaaSDefaults.yearly : 4999;
+            let resolvedMonthly = 0;
+            let resolvedYearly = 0;
+            let resolvedStatus = 'expired';
 
             try {
+                if (!hotelScopeId || hotelScopeId === 'Default_HQ_Arena') {
+                    return { monthlyPrice: 0, yearlyPrice: 0, status: resolvedStatus };
+                }
                 const { data: subData, error } = await supabaseClient
                     .from('subscriptions')
-                    .select('monthly_price, yearly_price')
+                    .select('status, monthly_price, yearly_price')
                     .eq('id', hotelScopeId)
                     .maybeSingle();
 
                 if (!error && subData) {
-                    let mVal = parseInt(subData.monthly_price);
-                    let yVal = parseInt(subData.yearly_price);
-
+                    const mVal = parseInt(subData.monthly_price, 10);
+                    const yVal = parseInt(subData.yearly_price, 10);
                     if (!isNaN(mVal) && mVal > 0) resolvedMonthly = mVal;
                     if (!isNaN(yVal) && yVal > 0) resolvedYearly = yVal;
+                    resolvedStatus = String(subData.status || 'expired').trim().toLowerCase();
                 }
             } catch (err) {
-                console.error("Pricing resolution fallback triggered:", err);
+                console.error("Pricing resolution warning:", err);
             }
 
-            return { monthlyPrice: resolvedMonthly, yearlyPrice: resolvedYearly };
+            return { monthlyPrice: resolvedMonthly, yearlyPrice: resolvedYearly, status: resolvedStatus };
         }
 
-        // 1. Paywall Modal me exact deal price display karein (Button Trigger)
+        // 1. Paywall Modal me exact per-hotel deal price display karein (Button Trigger)
         async function revealSaaSPricingTiersMatrix() {
             try {
-                const targetScope = window.hotelGlobalScopeID || localStorage.getItem('restaurantHotelClassificationID') || "Default_HQ_Arena";
+                const targetScope = window.hotelGlobalScopeID || localStorage.getItem('restaurantHotelClassificationID') || "";
                 const pricing = await resolveHotelSubscriptionPricing(targetScope);
 
-                const monthlyDisplay = document.getElementById('paywallMonthlyPriceDisplay');
-                const yearlyDisplay = document.getElementById('paywallYearlyPriceDisplay');
+                displaySubscriptionExpiredPaywallModal(pricing.monthlyPrice, pricing.yearlyPrice, pricing.status);
 
-                if (monthlyDisplay) monthlyDisplay.innerText = "₹" + pricing.monthlyPrice;
-                if (yearlyDisplay) yearlyDisplay.innerText = "₹" + pricing.yearlyPrice;
-
-                const tiersContainer = document.getElementById('saasPricingTiersContainer');
-                const triggerBtn = document.getElementById('activatePlanTriggerBtn');
-
-                if (tiersContainer) tiersContainer.style.display = 'block';
-                if (triggerBtn) triggerBtn.style.display = 'none';
+                if (pricing.status !== 'suspended' && (pricing.monthlyPrice > 0 || pricing.yearlyPrice > 0)) {
+                    const tiersContainer = document.getElementById('saasPricingTiersContainer');
+                    const triggerBtn = document.getElementById('activatePlanTriggerBtn');
+                    if (tiersContainer) tiersContainer.style.display = 'block';
+                    if (triggerBtn) triggerBtn.style.display = 'none';
+                }
             } catch (err) {
                 console.error("Pricing Fetch Error:", err);
+                showOnScreenNotification("⚠️ Unable to fetch custom plan pricing. Please try again.", true);
             }
         }
         window.revealSaaSPricingTiersMatrix = revealSaaSPricingTiersMatrix;
         // ===================================================================
         // 👑 UNIFIED SAAS SUBSCRIPTION PRICING & PAYWALL GATEKEEPER ENGINE
         // ===================================================================
-        // 🛡️ DEDUP FIX: resolveHotelSubscriptionPricing is already defined above — no duplicate needed here.
-
-        // 2. Gatekeeper: Expiry check karein aur custom deal price ke sath paywall show karein (fail-closed)
+        // 2. Gatekeeper: Expiry + suspended check karein aur exact DB per-hotel price show karein (fail-closed)
         async function verifySubscriptionGatekeeper(ownerEmail) {
-            let mPrice = (window.dynamicGlobalSaaSDefaults && window.dynamicGlobalSaaSDefaults.monthly) ? window.dynamicGlobalSaaSDefaults.monthly : 499;
-            let yPrice = (window.dynamicGlobalSaaSDefaults && window.dynamicGlobalSaaSDefaults.yearly) ? window.dynamicGlobalSaaSDefaults.yearly : 4999;
+            let mPrice = 0;
+            let yPrice = 0;
 
             try {
                 if (!ownerEmail) {
-                    displaySubscriptionExpiredPaywallModal(mPrice, yPrice);
+                    displaySubscriptionExpiredPaywallModal(0, 0, 'expired');
                     return false;
                 }
 
@@ -3508,69 +3539,142 @@
 
                 if (error || !subData) {
                     if (error) console.warn("verifySubscriptionGatekeeper warning:", error.message);
-                    displaySubscriptionExpiredPaywallModal(mPrice, yPrice);
+                    displaySubscriptionExpiredPaywallModal(0, 0, 'expired');
                     return false;
                 }
 
-                let mVal = parseInt(subData.monthly_price, 10);
-                let yVal = parseInt(subData.yearly_price, 10);
-
+                const mVal = parseInt(subData.monthly_price, 10);
+                const yVal = parseInt(subData.yearly_price, 10);
                 if (!isNaN(mVal) && mVal > 0) mPrice = mVal;
                 if (!isNaN(yVal) && yVal > 0) yPrice = yVal;
 
                 const normalizedStatus = String(subData.status || '').trim().toLowerCase();
-                let today = new Date();
-                let expiryDate = subData.current_period_end ? new Date(subData.current_period_end) : null;
+                if (normalizedStatus === 'suspended') {
+                    displaySubscriptionExpiredPaywallModal(0, 0, 'suspended');
+                    return false;
+                }
+
+                const today = new Date();
+                const expiryDate = subData.current_period_end ? new Date(subData.current_period_end) : null;
                 const isExpiredDate = !expiryDate || isNaN(expiryDate.getTime()) || today > expiryDate;
 
                 if ((normalizedStatus !== 'active' && normalizedStatus !== 'trialing') || isExpiredDate) {
-                    displaySubscriptionExpiredPaywallModal(mPrice, yPrice);
+                    displaySubscriptionExpiredPaywallModal(mPrice, yPrice, normalizedStatus || 'expired');
                     return false;
                 }
 
                 return true;
             } catch (err) {
                 console.error("verifySubscriptionGatekeeper error:", err);
-                displaySubscriptionExpiredPaywallModal(mPrice, yPrice);
+                displaySubscriptionExpiredPaywallModal(0, 0, 'expired');
                 return false;
             }
         }
         window.verifySubscriptionGatekeeper = verifySubscriptionGatekeeper;
         // ===================================================================
-        // 💳 BROADCAST INTEGRATION: HOSTED GATEWAY ROUTER (STRIPE/RAZORPAY READY)
+        // 💳 RAZORPAY EDGE-FUNCTION SUBSCRIPTION CHECKOUT ROUTER
         // ===================================================================
-        function initializeHostedCheckout(planType) {
-            // Identity safe-check
-            if (!hotelGlobalScopeID || hotelGlobalScopeID === "Default_HQ_Arena") {
-                alert("❌ Identity Mismatch: Active workspace email scope not resolved.");
+        async function initializeHostedCheckout(planType, triggerBtn = null) {
+            if (window.__rzpCheckoutInFlight) return;
+            const cleanPlan = String(planType || '').trim().toLowerCase();
+            if (cleanPlan !== 'monthly' && cleanPlan !== 'yearly') {
+                showOnScreenNotification("❌ Invalid subscription plan selected.", true);
                 return;
             }
 
-            showOnScreenNotification("🔒 Launching secure gateway server tunnels...", false);
-            console.log(`🚀 Gateway Spooler: Starting ${planType.toUpperCase()} token assembly for:`, hotelGlobalScopeID);
-
-            // 💡 SYSTEM ARCHITECTURE METRIC: 
-            // Stripe Checkout ya Razorpay Payment Links par user ka email reference bhejte hain (client_reference_id)
-            // taaki payment hotey hi tumhaara Webhook background mein Supabase table automatic upgrade kar de.
-
-            let basePaymentGatewayURL = "";
-
-            if (planType === 'monthly') {
-                // Apne Razorpay/Stripe Monthly Payment Link ka URL yahan daalna bhai
-                basePaymentGatewayURL = "https://checkout.yourgateway.com/pay/monthly_pack_link";
-            } else if (planType === 'yearly') {
-                // Apne Razorpay/Stripe Yearly Payment Link ka URL yahan daalna bhai
-                basePaymentGatewayURL = "https://checkout.yourgateway.com/pay/yearly_pack_link";
+            if (!hotelGlobalScopeID || hotelGlobalScopeID === "Default_HQ_Arena") {
+                showOnScreenNotification("❌ Active workspace email scope not resolved. Please sign in again.", true);
+                return;
             }
 
-            // Dynamic Tracking query string parameters inject karo
-            const structuredSecureCheckoutRoute = `${basePaymentGatewayURL}?client_reference_id=${encodeURIComponent(hotelGlobalScopeID)}&customer_email=${encodeURIComponent(hotelGlobalScopeID)}`;
+            const btn = triggerBtn || document.getElementById(cleanPlan === 'yearly' ? 'paywallYearlyPayBtn' : 'paywallMonthlyPayBtn');
+            const origBtnText = btn ? btn.innerText : '';
+            window.__rzpCheckoutInFlight = true;
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = '⏳ Preparing Secure Razorpay Link...';
+            }
 
-            // Real redirection handshake trigger karo
-            setTimeout(() => {
-                window.location.href = structuredSecureCheckoutRoute;
-            }, 800);
+            try {
+                showOnScreenNotification("🔒 Preparing secure Razorpay checkout session...", false);
+
+                let { data: { session }, error: sessErr } = await supabaseClient.auth.getSession();
+                if (sessErr || !session || !session.access_token) {
+                    showOnScreenNotification("🔒 Session expired. Please sign in again to continue.", true);
+                    return;
+                }
+
+                const nowEpochSec = Math.floor(Date.now() / 1000);
+                if (session.expires_at && (session.expires_at - nowEpochSec) <= 120) {
+                    const { data: refreshed, error: refreshErr } = await supabaseClient.auth.refreshSession();
+                    if (refreshErr || !refreshed || !refreshed.session || !refreshed.session.access_token) {
+                        showOnScreenNotification("🔒 Could not refresh session. Please log in again.", true);
+                        return;
+                    }
+                    session = refreshed.session;
+                }
+
+                const response = await fetch(`${SUPABASE_URL}/functions/v1/create-razorpay-payment`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${session.access_token}`,
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        plan_type: cleanPlan,
+                        return_url: window.location.origin + window.location.pathname
+                    })
+                });
+
+                const payload = await response.json().catch(() => null);
+                if (!response.ok || !payload || !payload.success || !payload.short_url) {
+                    const errCode = payload && payload.code ? payload.code : '';
+                    let errMsg = (payload && payload.message) || `Unable to open Razorpay checkout (HTTP ${response.status}).`;
+                    if (errCode === 'ACCOUNT_SUSPENDED') {
+                        displaySubscriptionExpiredPaywallModal(0, 0, 'suspended');
+                    } else if (errCode === 'PRICE_NOT_CONFIGURED') {
+                        errMsg = 'Custom deal pricing is not set for your account yet. Please contact RestroFlow support.';
+                    } else if (errCode === 'RATE_LIMITED') {
+                        errMsg = 'Too many payment links generated. Please wait a bit before trying again.';
+                    }
+                    showOnScreenNotification('⚠️ ' + errMsg, true);
+                    return;
+                }
+
+                let validatedShortUrl;
+                try {
+                    validatedShortUrl = new URL(String(payload.short_url).trim());
+                } catch (urlErr) {
+                    showOnScreenNotification('❌ Received invalid payment redirect URL.', true);
+                    return;
+                }
+
+                const host = validatedShortUrl.hostname.toLowerCase();
+                const isSafeRazorpayHost = validatedShortUrl.protocol === 'https:' && (
+                    host === 'rzp.io' ||
+                    host === 'razorpay.com' ||
+                    host.endsWith('.razorpay.com')
+                );
+                if (!isSafeRazorpayHost) {
+                    console.error('Blocked unexpected checkout redirect host:', validatedShortUrl.toString());
+                    showOnScreenNotification('❌ Blocked unsafe payment redirect URL.', true);
+                    return;
+                }
+
+                window.location.href = validatedShortUrl.toString();
+            } catch (err) {
+                console.error("Razorpay checkout initiation error:", err);
+                showOnScreenNotification("❌ Network error connecting to payment gateway. Please try again.", true);
+            } finally {
+                window.__rzpCheckoutInFlight = false;
+                if (btn) {
+                    btn.disabled = false;
+                    if (origBtnText) btn.innerText = origBtnText;
+                }
+            }
         }
+        window.initializeHostedCheckout = initializeHostedCheckout;
 
 
         // ===================================================================
@@ -4123,27 +4227,8 @@
             let allocatedMonthlyPrice = parseInt(document.getElementById('saCustomMonthlyRate').value) || 0;
             let allocatedYearlyPrice = parseInt(document.getElementById('saCustomYearlyRate').value) || 0;
 
-            // 🔥 🔥 THE FIX: Agar aap individual details nahi bhar rahe ho, toh checks ko bypass karke sidhe global defaults save karo!
             if (!targetId || targetId.length < 10) {
-                // Super Admin dashboard ke inputs se live default variables sync karo
-                let gMonthlyInput = document.getElementById('saGlobalDefaultMonthlyInput');
-                let gYearlyInput = document.getElementById('saGlobalDefaultYearlyInput');
-
-                if (gMonthlyInput && gYearlyInput) {
-                    dynamicGlobalSaaSDefaults.monthly = parseInt(gMonthlyInput.value) || 499;
-                    dynamicGlobalSaaSDefaults.yearly = parseInt(gYearlyInput.value) || 4999;
-
-                    // Local disk backup update
-                    localStorage.setItem('saas_global_default_monthly', dynamicGlobalSaaSDefaults.monthly);
-                    localStorage.setItem('saas_global_default_yearly', dynamicGlobalSaaSDefaults.yearly);
-
-                    showOnScreenNotification("🌐 Global Default Package Rates Saved Successfully!");
-                    alert("🌐 Success! Global Baseline Rates updated across the network. Jin templates par ₹0 set hai, wahan ab ye rates lagenge.");
-                    fetchGlobalSaaSAccountNetworkList();
-                    return; // Execution block safe return
-                }
-
-                alert("❌ Invalid user classification identifier code string pattern.");
+                alert("❌ Please select a specific restaurant account from the list above to configure its custom per-hotel pricing or status.");
                 return;
             }
 
@@ -4259,10 +4344,10 @@
         if (!rules.approvalTimeoutSec) rules.approvalTimeoutSec = 90;
         if (rules.roomReceptionPhone === undefined) rules.roomReceptionPhone = "";
 
-        // Baseline SaaS packages defaults
+        // Per-hotel SaaS pricing is stored strictly in DB (no global fallback rates)
         let dynamicGlobalSaaSDefaults = {
-            monthly: 499,
-            yearly: 4999
+            monthly: 0,
+            yearly: 0
         };
 
         // ... Iske neeche aapka baki ka code (fallbackMenu, defaultFloors, etc.) jaisa hai waisa hi rahega
@@ -10013,6 +10098,16 @@
             const urlTable = urlParams.get('table');
             const urlHotel = (urlParams.get('hotel') || '').trim();
             const urlFloor = urlParams.get('floor');
+            const urlPayment = (urlParams.get('payment') || '').trim().toLowerCase();
+            const urlRzpStatus = (urlParams.get('razorpay_payment_link_status') || '').trim().toLowerCase();
+            const hasRazorpayReturnParams = !!(
+                urlPayment === 'success' ||
+                urlRzpStatus === 'paid' ||
+                urlParams.has('razorpay_payment_id') ||
+                urlParams.has('razorpay_payment_link_id') ||
+                urlParams.has('razorpay_payment_link_reference_id') ||
+                urlParams.has('razorpay_signature')
+            );
             const hasCustomerRoutingParams = !!(urlQr || urlTable || urlHotel || urlFloor);
 
             const stripForgedCustomerUrlParams = (validatedQr = '') => {
@@ -10023,6 +10118,12 @@
                     cleanUrl.searchParams.delete('table');
                     cleanUrl.searchParams.delete('floor');
                     cleanUrl.searchParams.delete('discount');
+                    cleanUrl.searchParams.delete('payment');
+                    cleanUrl.searchParams.delete('razorpay_payment_id');
+                    cleanUrl.searchParams.delete('razorpay_payment_link_id');
+                    cleanUrl.searchParams.delete('razorpay_payment_link_reference_id');
+                    cleanUrl.searchParams.delete('razorpay_payment_link_status');
+                    cleanUrl.searchParams.delete('razorpay_signature');
                     if (validatedQr) {
                         cleanUrl.searchParams.set('qr', validatedQr);
                     }
@@ -10060,10 +10161,28 @@
                 window.customerActiveTableIdentifier = clientCurrentActiveTable;
                 initializeAdminRealtimeBillingTracker();
 
-                const isPlanValid = await verifySubscriptionGatekeeper(ownerEmail);
+                let isPlanValid = await verifySubscriptionGatekeeper(ownerEmail);
+                if (!isPlanValid && hasRazorpayReturnParams) {
+                    showOnScreenNotification("⏳ Verifying Razorpay payment...", false);
+                    for (let attempt = 0; attempt < 5 && !isPlanValid; attempt++) {
+                        await new Promise(resolve => setTimeout(resolve, 2000));
+                        isPlanValid = await verifySubscriptionGatekeeper(ownerEmail);
+                    }
+                    if (isPlanValid) {
+                        const paywallEl = document.getElementById('subscriptionExpiredPaywallModal');
+                        if (paywallEl) paywallEl.style.display = 'none';
+                        const tiersEl = document.getElementById('saasPricingTiersContainer');
+                        if (tiersEl) tiersEl.style.display = 'none';
+                        showOnScreenNotification("✅ Razorpay payment verified! Workspace unlocked.", false);
+                    } else {
+                        showOnScreenNotification("⏳ Payment confirmation is still syncing. Refresh shortly or check Support if deducted.", true);
+                    }
+                }
                 if (!isPlanValid) {
                     console.log("⏳ SaaS Notice: Inactive profile routed to paywall.");
                 } else {
+                    const paywallEl = document.getElementById('subscriptionExpiredPaywallModal');
+                    if (paywallEl) paywallEl.style.display = 'none';
                     document.getElementById('customerView').style.display = 'none';
                     document.getElementById('adminDashboard').style.display = 'block';
                     console.log("✅ RestroFlow: Active Owner email verified successfully!");
@@ -11844,11 +11963,59 @@
         // ===================================================================
         // 👑 INTERACTIVE PAYWALL LIFE-CYCLE CONTROLLERS
         // ===================================================================
-        function displaySubscriptionExpiredPaywallModal(monthlyRate, yearlyRate) {
+        function displaySubscriptionExpiredPaywallModal(monthlyRate, yearlyRate, accountStatus = 'expired') {
+            const m = Math.max(0, parseInt(monthlyRate, 10) || 0);
+            const y = Math.max(0, parseInt(yearlyRate, 10) || 0);
+            const isSuspended = String(accountStatus || '').trim().toLowerCase() === 'suspended';
+
+            const iconEl = document.getElementById('paywallStatusIcon');
+            const headingEl = document.getElementById('paywallModalHeading');
+            const subtextEl = document.getElementById('paywallModalSubtext');
+            const suspendedSupportEl = document.getElementById('paywallSuspendedSupportLink');
+            const actBtnEl = document.getElementById('activatePlanTriggerBtn');
+            const tiersEl = document.getElementById('saasPricingTiersContainer');
+            const monthlyCardEl = document.getElementById('paywallMonthlyCard');
+            const yearlyCardEl = document.getElementById('paywallYearlyCard');
+            const noPricingEl = document.getElementById('paywallNoPricingNotice');
             const monthlyEl = document.getElementById('paywallMonthlyPriceDisplay');
-            if (monthlyEl) monthlyEl.innerText = "₹" + monthlyRate;
             const yearlyEl = document.getElementById('paywallYearlyPriceDisplay');
-            if (yearlyEl) yearlyEl.innerText = "₹" + yearlyRate;
+
+            if (monthlyEl) monthlyEl.innerText = m > 0 ? ("₹" + m) : "—";
+            if (yearlyEl) yearlyEl.innerText = y > 0 ? ("₹" + y) : "—";
+
+            if (isSuspended) {
+                if (iconEl) iconEl.innerText = "🚫";
+                if (headingEl) headingEl.innerText = "ACCOUNT SUSPENDED";
+                if (subtextEl) subtextEl.innerText = "Your workspace account is suspended. Please contact RestroFlow support.";
+                if (suspendedSupportEl) suspendedSupportEl.style.display = 'block';
+                if (actBtnEl) actBtnEl.style.display = 'none';
+                if (tiersEl) tiersEl.style.display = 'none';
+                if (monthlyCardEl) monthlyCardEl.style.display = 'none';
+                if (yearlyCardEl) yearlyCardEl.style.display = 'none';
+                if (noPricingEl) noPricingEl.style.display = 'none';
+            } else {
+                if (iconEl) iconEl.innerText = "⚠️";
+                if (headingEl) headingEl.innerText = "YOUR PLAN HAS EXPIRED";
+                if (subtextEl) subtextEl.innerText = "Your RestroFlow workspace account is created.";
+                if (suspendedSupportEl) suspendedSupportEl.style.display = 'none';
+
+                if (monthlyCardEl) monthlyCardEl.style.display = m > 0 ? 'flex' : 'none';
+                if (yearlyCardEl) yearlyCardEl.style.display = y > 0 ? 'flex' : 'none';
+
+                if (m <= 0 && y <= 0) {
+                    if (actBtnEl) actBtnEl.style.display = 'none';
+                    if (tiersEl) tiersEl.style.display = 'block';
+                    if (noPricingEl) noPricingEl.style.display = 'block';
+                } else {
+                    if (noPricingEl) noPricingEl.style.display = 'none';
+                    if (tiersEl && tiersEl.style.display === 'block') {
+                        if (actBtnEl) actBtnEl.style.display = 'none';
+                    } else {
+                        if (actBtnEl) actBtnEl.style.display = 'block';
+                        if (tiersEl) tiersEl.style.display = 'none';
+                    }
+                }
+            }
 
             const adminEl = document.getElementById('adminDashboard');
             if (adminEl) adminEl.style.display = 'none';
@@ -11858,6 +12025,7 @@
             const paywallEl = document.getElementById('subscriptionExpiredPaywallModal');
             if (paywallEl) paywallEl.style.display = 'flex';
         }
+        window.displaySubscriptionExpiredPaywallModal = displaySubscriptionExpiredPaywallModal;
         async function closePaywallAndExitToHub() {
             const paywallEl = document.getElementById('subscriptionExpiredPaywallModal');
             if (paywallEl) paywallEl.style.display = 'none';
