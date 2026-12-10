@@ -3240,11 +3240,23 @@
                 <button class="action-btn" onclick="executeSuperAdminManualActivationSequence('suspended')"
                     style="background: var(--danger-red); color: #fff; flex: 1;">🚫 Immediate Block</button>
             </div>
+            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                <button type="button" class="action-btn" id="saGrantVpaEditBtn" onclick="grantSingleVPAEditToken()"
+                    style="background: #f59e0b; color: #0b0c10; font-weight: bold; flex: 1;">🔓 Grant 1-Time VPA Edit</button>
+                <button type="button" class="action-btn" id="saRevokeVpaEditBtn" onclick="revokeSingleVPAEditToken()"
+                    style="background: #334155; color: #fff; font-weight: bold; flex: 1;">🔒 Lock VPA Edit</button>
+            </div>
+        </div>
+
+        <h3 style="color: #ffd700; margin-top: 25px;">💳 Recent Razorpay Payments Audit</h3>
+        <div id="superAdminPaymentsAuditWrapper"
+            style="background: #1f2833; border-radius: 12px; padding: 15px; max-height: 220px; overflow-y: auto; margin-bottom: 10px; text-align: left; border: 1px solid #334155;">
+            <span style="color:#7f8c8d; font-style:italic; font-size:12px;">Loading recent Razorpay payment logs...</span>
         </div>
 
         <button class="action-btn" onclick="exitSuperAdminDashboardConsole()"
             style="background: var(--dark-charcoal); color: #fff; margin-top: 20px; font-weight: bold; border: 1px solid #c5a059;">🚪
-            Return to Login Hub</button>
+            Return to Workspace / Hub</button>
     </div>
     <script>
         // ===================================================================
@@ -4127,6 +4139,10 @@
                 alert("🔒 Founder access requires a verified server-side founder session.");
                 return;
             }
+            const loginModal = document.getElementById('restroflowLoginModal');
+            if (loginModal) loginModal.style.display = 'none';
+            const paywallModal = document.getElementById('subscriptionExpiredPaywallModal');
+            if (paywallModal) paywallModal.style.display = 'none';
             document.getElementById('customerView').style.display = 'none';
             document.getElementById('adminDashboard').style.display = 'none';
             document.getElementById('superAdminDashboard').style.display = 'block';
@@ -4139,21 +4155,36 @@
 
         async function fetchGlobalSaaSAccountNetworkList() {
             const listWrapper = document.getElementById('superAdminClientsListWrapper');
+            const payAuditWrapper = document.getElementById('superAdminPaymentsAuditWrapper');
             if (!listWrapper) return;
             if (!(await isVerifiedFounderSession())) {
                 listWrapper.innerHTML = `<span style="color:var(--danger-red); font-size:12px;">🔒 Founder authorization required.</span>`;
+                if (payAuditWrapper) payAuditWrapper.innerHTML = `<span style="color:var(--danger-red); font-size:12px;">🔒 Founder authorization required.</span>`;
                 return;
             }
             listWrapper.innerHTML = `<span style="color:#7f8c8d; font-style:italic; font-size:12px;">Linking target grid database matrices stream...</span>`;
 
             try {
-                // 🔥 FIX: select query ke andar 'founder_label' ko bhi add kiya
-                const { data: subList, error } = await supabaseClient
-                    .from('subscriptions')
-                    .select('id, user_phone, status, current_period_end, monthly_price, yearly_price, founder_label')
-                    .order('current_period_end', { ascending: false });
+                let subList = null;
+                let subErr = null;
+                {
+                    const res = await supabaseClient
+                        .from('subscriptions')
+                        .select('id, user_phone, status, current_period_end, monthly_price, yearly_price, founder_label, vpa_edit_permission')
+                        .order('current_period_end', { ascending: false });
+                    subList = res.data;
+                    subErr = res.error;
+                }
+                if (subErr && String(subErr.message || '').toLowerCase().includes('vpa_edit_permission')) {
+                    const fallbackRes = await supabaseClient
+                        .from('subscriptions')
+                        .select('id, user_phone, status, current_period_end, monthly_price, yearly_price, founder_label')
+                        .order('current_period_end', { ascending: false });
+                    subList = fallbackRes.data;
+                    subErr = fallbackRes.error;
+                }
 
-                if (error) throw error;
+                if (subErr) throw subErr;
 
                 const { data: configList } = await supabaseClient
                     .from('hotel_config')
@@ -4161,42 +4192,94 @@
 
                 if (!subList || subList.length === 0) {
                     listWrapper.innerHTML = `<span style="color:#999; font-style:italic; font-size:12px;">Zero active hotel user registrations tracked on cloud.</span>`;
-                    return;
-                }
+                } else {
+                    listWrapper.innerHTML = '';
+                    subList.forEach(sub => {
+                        const normStatus = String(sub.status || 'unknown').trim().toLowerCase();
+                        let statusBadgeColor = normStatus === 'active' ? '#2ecc71' : (normStatus === 'trialing' ? '#3498db' : '#e74c3c');
+                        let formattedExpiry = sub.current_period_end ? new Date(sub.current_period_end).toLocaleDateString() : 'Not set';
 
-                listWrapper.innerHTML = '';
-                subList.forEach(sub => {
-                    let statusBadgeColor = sub.status === 'active' ? '#2ecc71' : '#e74c3c';
-                    let formattedExpiry = new Date(sub.current_period_end).toLocaleDateString();
+                        let matchingConfig = configList ? configList.find(c => String(c.id || '').toLowerCase() === String(sub.id || '').toLowerCase()) : null;
+                        let hotelDisplayName = (matchingConfig && matchingConfig.hotel_name) ? String(matchingConfig.hotel_name).trim() : "Unnamed Outlet Space";
 
-                    let matchingConfig = configList ? configList.find(c => c.id === sub.id) : null;
-                    let hotelDisplayName = (matchingConfig && matchingConfig.hotel_name) ? matchingConfig.hotel_name : "Unnamed Outlet Space";
+                        let rawFounderLabel = String(sub.founder_label || '').trim();
+                        if (rawFounderLabel === 'VPA_EDIT_GRANTED' || rawFounderLabel === 'VPA_EDIT_LOCKED') {
+                            rawFounderLabel = '';
+                        }
+                        let administrativeTitle = rawFounderLabel || hotelDisplayName;
+                        let formPrefillName = rawFounderLabel || ((matchingConfig && matchingConfig.hotel_name) ? String(matchingConfig.hotel_name).trim() : '');
 
-                    // 🔥 FIX: Agar founder ne koi custom label diya hai toh display ke liye vahi use hoga, warna original name
-                    let administrativeTitle = sub.founder_label || hotelDisplayName;
+                        const vpaPerm = String(
+                            sub.vpa_edit_permission
+                            || (sub.founder_label === 'VPA_EDIT_GRANTED' ? 'GRANTED' : 'LOCKED')
+                        ).trim().toUpperCase();
+                        const vpaBadgeColor = vpaPerm === 'GRANTED' ? '#f59e0b' : '#475569';
+                        const vpaBadgeText = vpaPerm === 'GRANTED' ? '🔓 VPA Open' : '🔒 VPA Locked';
 
-                    let currentMonthlyPrice = parseInt(sub.monthly_price, 10) || 0;
-                    let currentYearlyPrice = parseInt(sub.yearly_price, 10) || 0;
-                    let clientPhone = sub.user_phone || "No Mobile Logged";
-                    let clientEmail = sub.id;
+                        let currentMonthlyPrice = parseInt(sub.monthly_price, 10) || 0;
+                        let currentYearlyPrice = parseInt(sub.yearly_price, 10) || 0;
+                        let clientPhone = sub.user_phone || "No Mobile Logged";
+                        let clientEmail = sub.id;
 
-                    let safeEmailJs = escapeJsSingleQuote(clientEmail);
-                    let safeAdminTitleJs = escapeJsSingleQuote(administrativeTitle);
-                    let safeStatusBadge = escapeHtml(String(sub.status || 'unknown').toUpperCase());
+                        let safeEmailJs = escapeJsSingleQuote(clientEmail);
+                        let safeFormPrefillJs = escapeJsSingleQuote(formPrefillName);
+                        let safeStatusBadge = escapeHtml(normStatus.toUpperCase());
 
-                    listWrapper.innerHTML += `
+                        listWrapper.innerHTML += `
                 <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #2d323f; padding:10px 0; font-size:12px; color:#fff; cursor:pointer;"
-                     onclick="populateSuperAdminFormFields('${safeEmailJs}', '${safeAdminTitleJs}', ${currentMonthlyPrice}, ${currentYearlyPrice});">
+                     onclick="populateSuperAdminFormFields('${safeEmailJs}', '${safeFormPrefillJs}', ${currentMonthlyPrice}, ${currentYearlyPrice});">
                     <div>
-                        <span style="font-weight:bold; color:#ffd700; font-size:13px;">🏢 Hotel: ${escapeHtml(administrativeTitle)}</span> ${sub.founder_label ? `<small style="color:#7f8c8d; font-style:italic;">(${escapeHtml(hotelDisplayName)})</small>` : ''}<br>
+                        <span style="font-weight:bold; color:#ffd700; font-size:13px;">🏢 Hotel: ${escapeHtml(administrativeTitle)}</span> ${rawFounderLabel ? `<small style="color:#7f8c8d; font-style:italic;">(${escapeHtml(hotelDisplayName)})</small>` : ''}<br>
                         <span style="font-weight:bold; color:#3498db; font-size:11px;">📱 Contact Mobile Number: ${escapeHtml(clientPhone)}</span><br>
                         <span style="font-family:monospace; color:#bdc3c7; font-size:10px;">📩 Identity Email: ${escapeHtml(clientEmail)}</span><br>
                         <span style="color:#7f8c8d; font-size:11px;">Expires on: ${escapeHtml(formattedExpiry)}</span><br>
                         <span style="background:rgba(255,255,255,0.05); color:#2ecc71; padding:2px 4px; border-radius:4px; display:inline-block; margin-top:2px; font-size:10px;">💰 M: ₹${currentMonthlyPrice} | Y: ₹${currentYearlyPrice}</span>
+                        <span style="background:${vpaBadgeColor}; color:#fff; padding:2px 6px; border-radius:4px; display:inline-block; margin-top:2px; margin-left:4px; font-size:10px; font-weight:bold;">${vpaBadgeText}</span>
                     </div>
                     <span style="background:${statusBadgeColor}; padding:3px 8px; border-radius:4px; font-weight:bold; font-size:10px; color:#fff;">${safeStatusBadge}</span>
                 </div>`;
-                });
+                    });
+                }
+
+                // Audit Razorpay payment logs via Founder SELECT RLS policy
+                if (payAuditWrapper) {
+                    payAuditWrapper.innerHTML = `<span style="color:#7f8c8d; font-style:italic; font-size:12px;">Loading recent Razorpay payment logs...</span>`;
+                    const { data: payRows, error: payErr } = await supabaseClient
+                        .from('subscription_payments')
+                        .select('hotel_id, plan_type, expected_amount_paise, paid_amount_paise, status, razorpay_payment_link_id, razorpay_payment_id, created_at, paid_at')
+                        .order('created_at', { ascending: false })
+                        .limit(15);
+
+                    if (payErr) {
+                        payAuditWrapper.innerHTML = `<span style="color:#94a3b8; font-size:11px;">ℹ️ Payment ledger unavailable yet (${escapeHtml(payErr.message)}). Run latest SQL migration.</span>`;
+                    } else if (!payRows || payRows.length === 0) {
+                        payAuditWrapper.innerHTML = `<span style="color:#94a3b8; font-style:italic; font-size:12px;">No Razorpay subscription payment links recorded yet.</span>`;
+                    } else {
+                        payAuditWrapper.innerHTML = '';
+                        payRows.forEach(p => {
+                            const pStatus = String(p.status || 'created').trim().toLowerCase();
+                            const badgeColor = pStatus === 'paid'
+                                ? '#2ecc71'
+                                : (pStatus === 'amount_mismatch' || pStatus === 'manual_review_suspended' ? '#e74c3c' : (pStatus === 'created' ? '#3498db' : '#64748b'));
+                            const expInr = Math.round((Number(p.expected_amount_paise) || 0) / 100);
+                            const paidInr = p.paid_amount_paise != null ? Math.round((Number(p.paid_amount_paise) || 0) / 100) : null;
+                            const whenStr = p.paid_at
+                                ? new Date(p.paid_at).toLocaleString()
+                                : (p.created_at ? new Date(p.created_at).toLocaleString() : '—');
+                            payAuditWrapper.innerHTML += `
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:1px solid #2d323f; padding:8px 0; font-size:11px; color:#e2e8f0; gap:8px;">
+                        <div>
+                            <strong style="color:#ffd700;">${escapeHtml(p.hotel_id || '')}</strong>
+                            <span style="color:#94a3b8;"> (${escapeHtml(String(p.plan_type || '').toUpperCase())})</span><br>
+                            <span>Expected: ₹${expInr}${paidInr !== null ? ` | Paid: ₹${paidInr}` : ''}</span><br>
+                            <span style="font-family:monospace; color:#94a3b8; font-size:10px;">Link: ${escapeHtml(p.razorpay_payment_link_id || '')}${p.razorpay_payment_id ? ` | Pay: ${escapeHtml(p.razorpay_payment_id)}` : ''}</span><br>
+                            <span style="color:#64748b; font-size:10px;">${escapeHtml(whenStr)}</span>
+                        </div>
+                        <span style="background:${badgeColor}; color:#fff; padding:3px 7px; border-radius:4px; font-weight:bold; font-size:10px; white-space:nowrap;">${escapeHtml(pStatus.toUpperCase())}</span>
+                    </div>`;
+                        });
+                    }
+                }
 
             } catch (err) {
                 console.error("Super Admin Interface Mapping Failure:", err);
@@ -4207,70 +4290,111 @@
         function populateSuperAdminFormFields(userId, hotelName, mRate, yRate) {
             if (document.getElementById('saTargetUserUUID')) document.getElementById('saTargetUserUUID').value = userId || '';
             if (document.getElementById('saTargetHotelName')) document.getElementById('saTargetHotelName').value = hotelName || '';
-            if (document.getElementById('saCustomMonthlyRate')) document.getElementById('saCustomMonthlyRate').value = (mRate && parseInt(mRate) > 0) ? mRate : '';
-            if (document.getElementById('saCustomYearlyRate')) document.getElementById('saCustomYearlyRate').value = (yRate && parseInt(yRate) > 0) ? yRate : '';
+            if (document.getElementById('saCustomMonthlyRate')) document.getElementById('saCustomMonthlyRate').value = (mRate && parseInt(mRate, 10) > 0) ? mRate : '';
+            if (document.getElementById('saCustomYearlyRate')) document.getElementById('saCustomYearlyRate').value = (yRate && parseInt(yRate, 10) > 0) ? yRate : '';
             showOnScreenNotification("📋 Loaded: " + (hotelName || userId));
         }
         window.populateSuperAdminFormFields = populateSuperAdminFormFields;
 
         // ===================================================================
-        // 👑 UPGRADED SUPER ADMIN SEQUENCE: RECOGNIZES GLOBAL BASE DEFAULTS
+        // 👑 UPGRADED SUPER ADMIN SEQUENCE: SAFE PARTIAL UPDATES + PER-HOTEL PRICING
         // ===================================================================
         async function executeSuperAdminManualActivationSequence(targetStatusState) {
             if (!(await isVerifiedFounderSession())) {
                 alert("🔒 Founder authorization required.");
                 return;
             }
-            let targetId = document.getElementById('saTargetUserUUID').value.trim();
-            let updatedHotelName = document.getElementById('saTargetHotelName').value.trim();
-            let validityDays = parseInt(document.getElementById('saPlanValidityDays').value) || 0;
-            let allocatedMonthlyPrice = parseInt(document.getElementById('saCustomMonthlyRate').value) || 0;
-            let allocatedYearlyPrice = parseInt(document.getElementById('saCustomYearlyRate').value) || 0;
+            const targetId = document.getElementById('saTargetUserUUID').value.trim();
+            const updatedHotelName = document.getElementById('saTargetHotelName').value.trim();
+            const rawDays = document.getElementById('saPlanValidityDays').value.trim();
+            const rawMonthly = document.getElementById('saCustomMonthlyRate').value.trim();
+            const rawYearly = document.getElementById('saCustomYearlyRate').value.trim();
+            const validityDays = parseInt(rawDays, 10) || 0;
 
-            if (!targetId || targetId.length < 10) {
-                alert("❌ Please select a specific restaurant account from the list above to configure its custom per-hotel pricing or status.");
+            if (!targetId || targetId.length < 5 || !targetId.includes('@')) {
+                alert("❌ Please select a specific restaurant account (email) from the list above.");
                 return;
             }
 
-            // Individual Restaurant activation sequence logic below (Untouched and Safe)
             try {
                 showOnScreenNotification("⚡ Processing security write override data...", false);
 
-                const { data: existingRecord } = await supabaseClient
+                const { data: existingRecord, error: fetchErr } = await supabaseClient
                     .from('subscriptions')
-                    .select('id')
+                    .select('id, status, monthly_price, yearly_price, founder_label, current_period_end')
                     .eq('id', targetId)
                     .maybeSingle();
 
-                let syncOperationError = null;
+                if (fetchErr) throw fetchErr;
 
+                let syncOperationError = null;
                 let subscriptionPayload = {
-                    status: targetStatusState,
-                    monthly_price: allocatedMonthlyPrice,
-                    yearly_price: allocatedYearlyPrice,
-                    founder_label: updatedHotelName
+                    status: targetStatusState
                 };
 
-                if (validityDays > 0) {
-                    let startTime = new Date();
-                    let endTime = new Date();
-                    endTime.setDate(startTime.getDate() + validityDays);
-                    subscriptionPayload.current_period_start = startTime.toISOString();
-                    subscriptionPayload.current_period_end = endTime.toISOString();
-                }
-
                 if (existingRecord) {
+                    if (targetStatusState !== 'suspended') {
+                        if (rawMonthly !== '') {
+                            const mParsed = parseInt(rawMonthly, 10);
+                            if (isNaN(mParsed) || mParsed < 0) {
+                                alert("⚠️ Monthly price must be 0 or a positive integer.");
+                                return;
+                            }
+                            subscriptionPayload.monthly_price = mParsed;
+                        }
+                        if (rawYearly !== '') {
+                            const yParsed = parseInt(rawYearly, 10);
+                            if (isNaN(yParsed) || yParsed < 0) {
+                                alert("⚠️ Yearly price must be 0 or a positive integer.");
+                                return;
+                            }
+                            subscriptionPayload.yearly_price = yParsed;
+                        }
+                        if (updatedHotelName !== '') {
+                            subscriptionPayload.founder_label = updatedHotelName;
+                        }
+                        if (validityDays > 0) {
+                            const startTime = new Date();
+                            const endTime = new Date();
+                            endTime.setDate(startTime.getDate() + validityDays);
+                            subscriptionPayload.current_period_start = startTime.toISOString();
+                            subscriptionPayload.current_period_end = endTime.toISOString();
+                        }
+                    }
+
                     const { error } = await supabaseClient
                         .from('subscriptions')
                         .update(subscriptionPayload)
-                        .eq('id', targetId);
+                        .eq('id', existingRecord.id);
                     syncOperationError = error;
                 } else {
+                    const mNew = rawMonthly !== '' ? Math.max(0, parseInt(rawMonthly, 10) || 0) : 0;
+                    const yNew = rawYearly !== '' ? Math.max(0, parseInt(rawYearly, 10) || 0) : 0;
                     subscriptionPayload.id = targetId;
-                    const { error } = await supabaseClient
+                    subscriptionPayload.monthly_price = mNew;
+                    subscriptionPayload.yearly_price = yNew;
+                    subscriptionPayload.vpa_edit_permission = 'LOCKED';
+                    if (updatedHotelName !== '') {
+                        subscriptionPayload.founder_label = updatedHotelName;
+                    }
+                    const startTime = new Date();
+                    const endTime = new Date();
+                    if (validityDays > 0) {
+                        endTime.setDate(startTime.getDate() + validityDays);
+                    }
+                    subscriptionPayload.current_period_start = startTime.toISOString();
+                    subscriptionPayload.current_period_end = endTime.toISOString();
+
+                    let insertRes = await supabaseClient
                         .from('subscriptions')
                         .insert(subscriptionPayload);
-                    syncOperationError = error;
+                    if (insertRes.error && String(insertRes.error.message || '').toLowerCase().includes('vpa_edit_permission')) {
+                        delete subscriptionPayload.vpa_edit_permission;
+                        insertRes = await supabaseClient
+                            .from('subscriptions')
+                            .insert(subscriptionPayload);
+                    }
+                    syncOperationError = insertRes.error;
                 }
 
                 if (syncOperationError) {
@@ -4289,12 +4413,42 @@
 
             } catch (err) {
                 console.error("Super Admin Operation Exception:", err);
+                showOnScreenNotification("❌ Failed updating account settings: " + (err && err.message ? err.message : 'Unknown error'), true);
             }
         }
-        function exitSuperAdminDashboardConsole() {
-            document.getElementById('superAdminDashboard').style.display = 'none';
-            document.getElementById('customerView').style.display = 'block';
+        window.executeSuperAdminManualActivationSequence = executeSuperAdminManualActivationSequence;
+
+        async function exitSuperAdminDashboardConsole() {
+            const superDash = document.getElementById('superAdminDashboard');
+            if (superDash) superDash.style.display = 'none';
+
+            try {
+                const { data: { session } } = await supabaseClient.auth.getSession();
+                const ownerEmail = session && session.user && session.user.email ? String(session.user.email).trim() : '';
+                if (ownerEmail && !window.isCustomerQrValidated) {
+                    hotelGlobalScopeID = ownerEmail;
+                    window.hotelGlobalScopeID = ownerEmail;
+                    const isValid = await verifySubscriptionGatekeeper(ownerEmail);
+                    if (isValid) {
+                        const custEl = document.getElementById('customerView');
+                        const adminEl = document.getElementById('adminDashboard');
+                        if (custEl) custEl.style.display = 'none';
+                        if (adminEl) adminEl.style.display = 'block';
+                        if (typeof populateAdminForms === 'function') populateAdminForms();
+                        if (typeof generateAdminTableGrid === 'function') generateAdminTableGrid();
+                    }
+                    return;
+                }
+            } catch (e) {
+                console.warn('Exit Founder Console session check warning:', e);
+            }
+
+            const adminEl = document.getElementById('adminDashboard');
+            const custEl = document.getElementById('customerView');
+            if (adminEl) adminEl.style.display = 'none';
+            if (custEl) custEl.style.display = 'block';
         }
+        window.exitSuperAdminDashboardConsole = exitSuperAdminDashboardConsole;
         // =================================================================
         // ⚙️ UNIFIED INITIALIZATION MATRIX CONTEXT: TOP-LEVEL SCOPE (FIXED)
         // =================================================================
@@ -9368,7 +9522,7 @@
                     try {
                         await supabaseClient
                             .from('subscriptions')
-                            .update({ founder_label: 'VPA_EDIT_LOCKED' })
+                            .update({ vpa_edit_permission: 'LOCKED' })
                             .eq('id', hotelGlobalScopeID);
                     } catch (err) { console.error(err); }
                 }
@@ -9381,14 +9535,28 @@
             try {
                 showOnScreenNotification("📡 Syncing tokens with RestroFlow Cloud...", false);
 
-                const { data: subData } = await supabaseClient
-                    .from('subscriptions')
-                    .select('founder_label')
-                    .eq('id', hotelGlobalScopeID)
-                    .maybeSingle();
+                let vpaSub = null;
+                {
+                    const res = await supabaseClient
+                        .from('subscriptions')
+                        .select('vpa_edit_permission, founder_label')
+                        .eq('id', hotelGlobalScopeID)
+                        .maybeSingle();
+                    if (res.error && String(res.error.message || '').toLowerCase().includes('vpa_edit_permission')) {
+                        const fb = await supabaseClient
+                            .from('subscriptions')
+                            .select('founder_label')
+                            .eq('id', hotelGlobalScopeID)
+                            .maybeSingle();
+                        vpaSub = fb.data;
+                    } else {
+                        vpaSub = res.data;
+                    }
+                }
 
                 // STEP 5 RE-START INITIALIZER HANDSHAKE MATRIX
-                if (subData && subData.founder_label === 'VPA_EDIT_GRANTED') {
+                const isVpaUnlocked = !!(vpaSub && (vpaSub.vpa_edit_permission === 'GRANTED' || vpaSub.founder_label === 'VPA_EDIT_GRANTED'));
+                if (isVpaUnlocked) {
                     vpaContainer.style.styleWithJS = "block"; // Safe tracking variable
                     vpaContainer.style.display = 'block'; // 🔥 Core visibility trigger: Dabba samne laye!
 
@@ -9421,24 +9589,31 @@
                 return;
             }
             let targetId = document.getElementById('saTargetUserUUID').value.trim();
-            if (!targetId || targetId.length < 10) {
+            if (!targetId || targetId.length < 5 || !targetId.includes('@')) {
                 alert("❌ Target Verification Error: Please select/click a valid restaurant account row from the network list first!");
                 return;
             }
 
             try {
                 showOnScreenNotification("⏳ Syncing remote authorization parameters...", false);
-                let tokenFlag = (permissionState === 'granted') ? 'VPA_EDIT_GRANTED' : 'VPA_EDIT_LOCKED';
+                let tokenFlag = (permissionState === 'granted') ? 'GRANTED' : 'LOCKED';
 
-                const { error } = await supabaseClient
+                let res = await supabaseClient
                     .from('subscriptions')
-                    .update({ founder_label: tokenFlag })
+                    .update({ vpa_edit_permission: tokenFlag })
                     .eq('id', targetId);
 
-                if (error) {
-                    alert("❌ Cloud Write Violation: " + error.message);
+                if (res.error && String(res.error.message || '').toLowerCase().includes('vpa_edit_permission')) {
+                    res = await supabaseClient
+                        .from('subscriptions')
+                        .update({ founder_label: permissionState === 'granted' ? 'VPA_EDIT_GRANTED' : 'VPA_EDIT_LOCKED' })
+                        .eq('id', targetId);
+                }
+
+                if (res.error) {
+                    alert("❌ Cloud Write Violation: " + res.error.message);
                 } else {
-                    showOnScreenNotification(`👑 Token access state updated to: ${tokenFlag.toUpperCase()}`);
+                    showOnScreenNotification(`👑 1-Time VPA Edit Permission set to: ${tokenFlag}`);
                     fetchGlobalSaaSAccountNetworkList();
                 }
             } catch (err) { console.error(err); }
