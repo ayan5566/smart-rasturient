@@ -1376,7 +1376,7 @@
 
         .brick-toolbar-group.level-group {
             flex: 1 1 auto;
-            justify-content: flex-end;
+            justify-content: center;
         }
 
         .brick-pack-label {
@@ -1630,7 +1630,7 @@
                 <!-- Sleek RestroFlow Toolbar -->
                 <div id="arrowControls"
                     style="display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: 100%; margin-top: 8px; padding: 2px; box-sizing: border-box;">
-                    <div style="display: flex; align-items: center; gap: 4px;">
+                    <div id="arrowPackSelectorGroup" style="display: none; align-items: center; gap: 4px;">
                         <span style="font-size: 11px; font-weight: 700; color: #94a3b8;">PACK:</span>
                         <select id="arrowPackSelect" onchange="selectArrowPack(this.value)"
                             style="background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; font-size: 11px; padding: 4px 6px; font-weight: 600; cursor: pointer;">
@@ -1824,7 +1824,7 @@
                         ▶</button>
                 </div>
                 <div class="brick-level-toolbar">
-                    <div class="brick-toolbar-group">
+                    <div id="brickPackSelectorGroup" class="brick-toolbar-group" style="display: none;">
                         <span class="brick-pack-label">PACK:</span>
                         <select id="brickPackSelect" class="brick-select pack-select"
                             onchange="selectBrickPack(this.value)">
@@ -2878,9 +2878,9 @@
                         window.maximumClaimedDisc = cloudDiscount;
                         const badge = document.getElementById('liveCoinBadge');
                         if (badge) badge.innerText = cloudDiscount + '%';
-                            console.log(`🔐 Cloud discount loaded for ${compositeKey}: ${cloudDiscount}%`);
-                        }
-                        return true;
+                        console.log(`🔐 Cloud discount loaded for ${compositeKey}: ${cloudDiscount}%`);
+                    }
+                    return true;
                 } catch (err) {
                     console.warn('Cloud bootstrap non-critical warning:', err);
                     return false;
