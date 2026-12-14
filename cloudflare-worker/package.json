@@ -1,0 +1,14 @@
+{
+  "name": "restroflow-edge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker edge cache, admin purge endpoint, and dish image CDN proxy for RestroFlow.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^3.99.0"
+  }
+}

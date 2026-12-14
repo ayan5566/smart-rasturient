@@ -715,10 +715,14 @@
                         };
                         document.head.appendChild(s);
                     } else {
-                        if (typeof initializeAdminRealtimeBillingTracker === 'function') {
-                            initializeAdminRealtimeBillingTracker();
-                        }
-                        if (typeof initializeCustomerRealtimeTracker === 'function') {
+                        if (typeof isOwnerWorkspaceActive === 'function' && isOwnerWorkspaceActive()) {
+                            if (typeof initializeAdminRealtimeBillingTracker === 'function') {
+                                initializeAdminRealtimeBillingTracker();
+                            }
+                            if (typeof isKDSActive !== 'undefined' && isKDSActive && typeof subscribeKdsRealtimeChannel === 'function') {
+                                subscribeKdsRealtimeChannel();
+                            }
+                        } else if (typeof initializeCustomerRealtimeTracker === 'function') {
                             initializeCustomerRealtimeTracker();
                         }
                     }
@@ -2072,6 +2076,54 @@
             color: #ffffff !important;
         }
 
+        .menu-item.menu-item-timed-unavailable {
+            opacity: 0.78;
+            background: #f8fafc !important;
+            border: 1px dashed #cbd5e1 !important;
+        }
+
+        .menu-item.menu-item-flagged-stale {
+            border: 2px solid #ef4444 !important;
+            background: #fef2f2 !important;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.16) !important;
+        }
+
+        .rf-timed-badge {
+            display: inline-block;
+            margin-top: 5px;
+            padding: 3px 8px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #b45309;
+            background: #fef3c7;
+            border: 1px solid #fde68a;
+            border-radius: 6px;
+        }
+
+        .rf-stale-flag-badge {
+            display: inline-block;
+            margin-top: 5px;
+            padding: 3px 8px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #b91c1c;
+            background: #fee2e2;
+            border: 1px solid #fecaca;
+            border-radius: 6px;
+        }
+
+        .rf-upload-status-badge {
+            display: inline-block;
+            margin-top: 4px;
+            padding: 2px 7px;
+            font-size: 10px;
+            font-weight: 700;
+            border-radius: 6px;
+            background: #e0f2fe;
+            color: #0369a1;
+            border: 1px solid #bae6fd;
+        }
+
         @keyframes rfWaitingPulse {
 
             0%,
@@ -2679,6 +2731,9 @@
                     <strong id="confirmOrderTotalPrice">₹0</strong>
                 </div>
             </div>
+            <div id="confirmOrderTimedWarning"
+                style="display:none; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; border-radius:10px; padding:10px; font-size:12px; font-weight:700; margin-bottom:12px; text-align:left; line-height:1.4;">
+            </div>
             <button type="button" class="action-btn" id="confirmOrderSubmitBtn" onclick="confirmPendingOrderDispatch()"
                 style="background: var(--neon-green); color: #fff; margin-bottom: 8px; font-weight: 800;">
                 ✅ Confirm Order
@@ -3285,11 +3340,78 @@
         }
         window.getScopedStorageKey = getScopedStorageKey;
 
+        window.RF_DEBUG = false;
+        window.RF_EDGE_BASE_URL = "";
+        function getRfEdgeBaseUrl() {
+            return String(window.RF_EDGE_BASE_URL || '').trim().replace(/\/+$/, '');
+        }
+        window.getRfEdgeBaseUrl = getRfEdgeBaseUrl;
+        function rfDebugLog(...args) {
+            if (window.RF_DEBUG) {
+                console.log('[RestroFlow]', ...args);
+            }
+        }
+        window.rfDebugLog = rfDebugLog;
+
+        const RF_MENU_CACHE_TTL_MS = 15 * 60 * 1000;
+        const RF_POLL_APPROVAL_MS = 2500;
+        const RF_POLL_ACTIVE_MS = 8000;
+        const RF_POLL_IDLE_MS = 15000;
+        window.rfServerTimeOffsetMs = Number.isFinite(window.rfServerTimeOffsetMs) ? window.rfServerTimeOffsetMs : 0;
+
+        function updateServerTimeOffsetFromPayload(payload, responseHeaders = null) {
+            try {
+                if (payload && payload.server_time !== undefined && payload.server_time !== null && payload.server_time !== '') {
+                    const parsedServerMs = typeof payload.server_time === 'number'
+                        ? payload.server_time
+                        : Date.parse(String(payload.server_time));
+                    if (Number.isFinite(parsedServerMs) && parsedServerMs > 0) {
+                        window.rfServerTimeOffsetMs = parsedServerMs - Date.now();
+                        rfDebugLog('Synced server clock offset from server_time (ms):', window.rfServerTimeOffsetMs);
+                        return window.rfServerTimeOffsetMs;
+                    }
+                }
+                if (responseHeaders && typeof responseHeaders.get === 'function') {
+                    const dateHdr = responseHeaders.get('date') || responseHeaders.get('Date');
+                    if (dateHdr) {
+                        const parsedHdrMs = Date.parse(dateHdr);
+                        if (Number.isFinite(parsedHdrMs) && parsedHdrMs > 0) {
+                            window.rfServerTimeOffsetMs = parsedHdrMs - Date.now();
+                            rfDebugLog('Synced server clock offset from HTTP Date header (ms):', window.rfServerTimeOffsetMs);
+                            return window.rfServerTimeOffsetMs;
+                        }
+                    }
+                }
+            } catch (e) { }
+            return Number.isFinite(window.rfServerTimeOffsetMs) ? window.rfServerTimeOffsetMs : 0;
+        }
+        window.updateServerTimeOffsetFromPayload = updateServerTimeOffsetFromPayload;
+
         const SUPABASE_URL = "https://dintuoiiaynpcxzwjxhf.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRpbnR1b2lpYXlucGN4endqeGhmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxMzAwNzAsImV4cCI6MjA5NTcwNjA3MH0.C3SSyuVl303mt77c3ZU57HPTZMAcDZGorXBe3Ep99Yw";
 
         // 🔥 1. SUPABASE CLIENT GLOBAL DECLARATION
-        let supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        const rfHeaderClockFetch = (typeof fetch === 'function')
+            ? async function (input, init) {
+                const res = await fetch(input, init);
+                try {
+                    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                    if (urlStr.includes(SUPABASE_URL) && res && res.headers && typeof res.headers.get === 'function') {
+                        const dateHdr = res.headers.get('date') || res.headers.get('Date');
+                        if (dateHdr) {
+                            const hdrMs = Date.parse(dateHdr);
+                            if (Number.isFinite(hdrMs) && hdrMs > 0) {
+                                window.rfServerTimeOffsetMs = hdrMs - Date.now();
+                            }
+                        }
+                    }
+                } catch (e) { }
+                return res;
+            }
+            : null;
+        window.rfHeaderClockFetch = rfHeaderClockFetch;
+
+        const rfClientOpts = {
             auth: {
                 autoRefreshToken: true,
                 persistSession: true,
@@ -3300,7 +3422,11 @@
                     eventsPerSecond: 10
                 }
             }
-        });
+        };
+        if (rfHeaderClockFetch) {
+            rfClientOpts.global = { fetch: rfHeaderClockFetch };
+        }
+        let supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, rfClientOpts);
         supabaseClient._isOfflineMock = !!(window.supabase && window.supabase._isOfflineMock);
         window.supabaseClient = supabaseClient;
 
@@ -3408,7 +3534,7 @@
                     await subscribeKdsRealtimeChannel();
                 }
                 const custView = document.getElementById('customerView');
-                if (custView && custView.style.display !== 'none' && typeof initializeCustomerRealtimeTracker === 'function') {
+                if (custView && custView.style.display !== 'none' && (typeof isOwnerWorkspaceActive !== 'function' || !isOwnerWorkspaceActive()) && typeof initializeCustomerRealtimeTracker === 'function') {
                     await initializeCustomerRealtimeTracker();
                 }
             } catch (e) {
@@ -3867,6 +3993,15 @@
                     const ch = window.billingRoomPinsChannel;
                     window.billingRoomPinsChannel = null;
                     await safeRemove(ch);
+                }
+
+                if (typeof isOwnerWorkspaceActive === 'function' && !isOwnerWorkspaceActive()) {
+                    if (typeof kdsRealtimeChannelInstance !== 'undefined' && kdsRealtimeChannelInstance) {
+                        const kdsCh = kdsRealtimeChannelInstance;
+                        kdsRealtimeChannelInstance = null;
+                        await safeRemove(kdsCh);
+                    }
+                    return;
                 }
 
                 console.log("📡 RestroFlow Engine: Booting Isolated KDS-Cloned Channels...");
@@ -4892,6 +5027,129 @@
             try { sessionStorage.setItem('rf_cs_' + tid, sec); } catch (e) { }
             try { localStorage.removeItem('rf_cs_' + tid); } catch (e) { }
         }
+        function getQrStaticCacheKey(qrToken = null) {
+            const qt = String(qrToken || (typeof getCustomerQrToken === 'function' ? getCustomerQrToken() : '') || window.validatedCustomerQrToken || '').trim();
+            return qt ? ('rf_qr_static_v1_' + qt) : '';
+        }
+        function getMenuCacheStorageKey(qrToken = null) {
+            const qt = String(qrToken || (typeof getCustomerQrToken === 'function' ? getCustomerQrToken() : '') || window.validatedCustomerQrToken || '').trim();
+            if (qt) return 'rf_menu_cache_v1_' + qt;
+            const hid = String((typeof hotelGlobalScopeID !== 'undefined' && hotelGlobalScopeID) ? hotelGlobalScopeID : window.hotelGlobalScopeID || '').trim();
+            return (hid && hid !== 'Default_HQ_Arena') ? ('rf_menu_cache_v1_' + hid) : '';
+        }
+        function readQrStaticCache(qrToken) {
+            const key = getQrStaticCacheKey(qrToken);
+            if (!key) return null;
+            try {
+                const parsed = safeJsonParse(sessionStorage.getItem(key), null);
+                if (!parsed || typeof parsed !== 'object') return null;
+                if (String(parsed.qr_token || '') !== String(qrToken || '').trim()) return null;
+                if (!parsed.hotel_id || !parsed.table_id || !parsed.table_key) return null;
+                return parsed;
+            } catch (e) {
+                return null;
+            }
+        }
+        function pruneOtherQrStaticCaches(activeQrToken) {
+            const activeStaticKey = activeQrToken ? ('rf_qr_static_v1_' + activeQrToken) : '';
+            const activeSessKey = activeQrToken ? ('rf_qr_sess_' + activeQrToken) : '';
+            try {
+                Object.keys(sessionStorage).forEach(k => {
+                    if ((k.startsWith('rf_qr_static_v1_') && k !== activeStaticKey) || (k.startsWith('rf_qr_sess_') && k !== activeSessKey)) {
+                        sessionStorage.removeItem(k);
+                    }
+                });
+            } catch (e) { }
+        }
+        function writeQrStaticCache(qrToken, resolvedPayload) {
+            const qt = String(qrToken || '').trim();
+            const key = getQrStaticCacheKey(qt);
+            if (!qt || !key || !resolvedPayload || !resolvedPayload.hotel_id || !resolvedPayload.table_id || !resolvedPayload.table_key) return;
+            pruneOtherQrStaticCaches(qt);
+            const staticRecord = {
+                qr_token: qt,
+                hotel_id: String(resolvedPayload.hotel_id).trim(),
+                table_id: String(resolvedPayload.table_id).trim(),
+                unit_id: String(resolvedPayload.unit_id || normalizeTableKeyParts(resolvedPayload.table_key).unit || '').trim(),
+                table_key: String(resolvedPayload.table_key).trim(),
+                floor_name: String(resolvedPayload.floor_name || normalizeTableKeyParts(resolvedPayload.table_key).floor || '').trim(),
+                section_type: String(resolvedPayload.section_type || '').trim(),
+                cachedAt: Date.now()
+            };
+            try { sessionStorage.setItem(key, JSON.stringify(staticRecord)); } catch (e) { }
+        }
+        function clearQrStaticCache(qrToken = null) {
+            const qt = String(qrToken || '').trim();
+            try {
+                if (qt) {
+                    sessionStorage.removeItem('rf_qr_static_v1_' + qt);
+                    sessionStorage.removeItem('rf_qr_sess_' + qt);
+                } else {
+                    Object.keys(sessionStorage).forEach(k => {
+                        if (k.startsWith('rf_qr_static_v1_') || k.startsWith('rf_qr_sess_')) {
+                            sessionStorage.removeItem(k);
+                        }
+                    });
+                }
+            } catch (e) { }
+        }
+        function readMenuConfigCache(qrToken = null) {
+            const key = getMenuCacheStorageKey(qrToken);
+            if (!key) return null;
+            try {
+                const parsed = safeJsonParse(localStorage.getItem(key), null);
+                if (!parsed || typeof parsed !== 'object' || !parsed.data || typeof parsed.fetchedAt !== 'number') {
+                    return null;
+                }
+                if ((Date.now() - parsed.fetchedAt) >= RF_MENU_CACHE_TTL_MS) {
+                    rfDebugLog('Menu cache expired for', key);
+                    return null;
+                }
+                return parsed;
+            } catch (e) {
+                return null;
+            }
+        }
+        function writeMenuConfigCache(qrToken, rpcCfg) {
+            const key = getMenuCacheStorageKey(qrToken);
+            if (!key || !rpcCfg || typeof rpcCfg !== 'object') return;
+            const cfgVersion = (rpcCfg.config_version !== undefined && rpcCfg.config_version !== null) ? rpcCfg.config_version : null;
+            const record = {
+                data: rpcCfg,
+                fetchedAt: Date.now(),
+                configVersion: cfgVersion,
+                serverTimeOffsetMs: Number.isFinite(window.rfServerTimeOffsetMs) ? window.rfServerTimeOffsetMs : 0
+            };
+            window.__rfCachedConfigVersion = cfgVersion;
+            try { localStorage.setItem(key, JSON.stringify(record)); } catch (e) { }
+        }
+        function clearMenuConfigCache(qrToken = null) {
+            const qt = String(qrToken || '').trim();
+            try {
+                if (qt) {
+                    localStorage.removeItem('rf_menu_cache_v1_' + qt);
+                } else {
+                    Object.keys(localStorage).forEach(k => {
+                        if (k.startsWith('rf_menu_cache_v1_')) localStorage.removeItem(k);
+                    });
+                }
+            } catch (e) { }
+        }
+        function invalidateCustomerQrSessionCaches(qrToken = null) {
+            const qt = String(qrToken || window.validatedCustomerQrToken || '').trim();
+            clearQrStaticCache(qt || null);
+            clearMenuConfigCache(qt || null);
+            window.__rfCachedConfigVersion = null;
+            window.__latestCustomerInvoiceRpcRes = null;
+            window.__rfFlaggedCartDishNames = new Set();
+        }
+        window.readQrStaticCache = readQrStaticCache;
+        window.writeQrStaticCache = writeQrStaticCache;
+        window.clearQrStaticCache = clearQrStaticCache;
+        window.readMenuConfigCache = readMenuConfigCache;
+        window.writeMenuConfigCache = writeMenuConfigCache;
+        window.invalidateCustomerQrSessionCaches = invalidateCustomerQrSessionCaches;
+
         function clearCustomerClaimSecret(sessionTableId = null) {
             const tid = _normClaimSecretKey(sessionTableId || window.validatedCustomerSessionTableId || '');
             if (!tid) return;
@@ -4901,8 +5159,10 @@
         }
 
         function setCustomerQrLockState(isLocked, reasonTitle = '', reasonSub = '') {
+            const prevValidatedQr = String(window.validatedCustomerQrToken || '').trim();
             window.isCustomerQrValidated = !isLocked;
             if (isLocked) {
+                invalidateCustomerQrSessionCaches(prevValidatedQr || null);
                 window.validatedCustomerQrToken = '';
                 window.validatedCustomerSessionTableId = '';
                 window.currentSessionState = null;
@@ -4979,10 +5239,33 @@
                 console.warn('⚠️ Customer invoice RPC warning:', rpcErr.message);
                 return { success: false, code: 'RPC_ERROR', message: rpcErr.message };
             }
+            if (rpcRes) {
+                updateServerTimeOffsetFromPayload(rpcRes);
+                if (rpcRes.success) {
+                    window.__latestCustomerInvoiceRpcRes = {
+                        tableKey: String(normTarget.key || ''),
+                        res: rpcRes,
+                        fetchedAt: Date.now()
+                    };
+                    if (rpcRes.config_version !== undefined && rpcRes.config_version !== null) {
+                        const cachedEntry = readMenuConfigCache(qrToken);
+                        const cachedVer = cachedEntry ? cachedEntry.configVersion : (window.__rfCachedConfigVersion ?? null);
+                        if (cachedVer === null || cachedVer === undefined || String(cachedVer) !== String(rpcRes.config_version)) {
+                            rfDebugLog('Config version mismatch from invoice piggyback:', cachedVer, '->', rpcRes.config_version);
+                            window.__rfLatestPiggybackVersion = rpcRes.config_version;
+                            if (typeof refreshHotelConfig === 'function') {
+                                refreshHotelConfig({ force: true, withJitter: true });
+                            }
+                        }
+                    }
+                } else if (rpcRes.code === 'INVALID_TABLE_TOKEN') {
+                    invalidateCustomerQrSessionCaches(qrToken);
+                }
+            }
             return rpcRes || { success: false, code: 'INVALID_TABLE_TOKEN', message: 'Please scan the QR code on your table.' };
         }
 
-        async function fetchTableCloudInvoiceData(tableKey) {
+        async function fetchTableCloudInvoiceData(tableKey, reuseRecentCustomerRpc = false) {
             const normTarget = normalizeTableKeyParts(tableKey);
             let sessionData = null;
             let kitchenOrders = [];
@@ -4994,7 +5277,12 @@
             const isMockOffline = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
             if (!isMockOffline) {
                 if (!isOwnerWorkspaceActive()) {
-                    const invRes = await fetchCustomerInvoiceViaRpc(normTarget.key);
+                    const cachedSnap = (reuseRecentCustomerRpc && window.__latestCustomerInvoiceRpcRes && window.__latestCustomerInvoiceRpcRes.res &&
+                        window.__latestCustomerInvoiceRpcRes.tableKey === String(normTarget.key || '') &&
+                        (Date.now() - window.__latestCustomerInvoiceRpcRes.fetchedAt) < 1800)
+                        ? window.__latestCustomerInvoiceRpcRes.res
+                        : null;
+                    const invRes = cachedSnap || await fetchCustomerInvoiceViaRpc(normTarget.key);
                     if (!invRes || !invRes.success) {
                         if (invRes && invRes.code === 'INVALID_TABLE_TOKEN' && window.isCustomerQrValidated) {
                             setCustomerQrLockState(true, 'Please scan the QR code on your table', invRes.message || 'Your table QR code expired or was rotated by staff.');
@@ -6091,7 +6379,9 @@
                 .replace(/"/g, '&quot;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
-                .replace(/\r?\n|\r/g, ' ');
+                .replace(/\r?\n|\r/g, ' ')
+                .replace(/\u2028/g, '\\u2028')
+                .replace(/\u2029/g, '\\u2029');
         }
 
         function sanitizeSafeImageUrl(url) {
@@ -6112,6 +6402,22 @@
             }
             return '';
         }
+
+        function resolveDishImageUrl(rawUrl) {
+            const safeRaw = sanitizeSafeImageUrl(rawUrl);
+            if (!safeRaw) return '';
+            const edgeBase = (typeof getRfEdgeBaseUrl === 'function') ? getRfEdgeBaseUrl() : '';
+            if (!edgeBase) return safeRaw;
+            const dishesPrefix = SUPABASE_URL + '/storage/v1/object/public/dishes/';
+            if (safeRaw.startsWith(dishesPrefix)) {
+                const relativePath = safeRaw.slice(dishesPrefix.length).replace(/^\/+/, '');
+                if (relativePath) {
+                    return `${edgeBase}/img/${relativePath}`;
+                }
+            }
+            return safeRaw;
+        }
+        window.resolveDishImageUrl = resolveDishImageUrl;
 
         function sanitizeCssColor(val) {
             const raw = String(val == null ? '' : val).trim();
@@ -6595,6 +6901,7 @@
             const sizeEl = document.getElementById('confirmOrderSizeBadge');
             const qtyEl = document.getElementById('confirmOrderQtyText');
             const totalEl = document.getElementById('confirmOrderTotalPrice');
+            const warnEl = document.getElementById('confirmOrderTimedWarning');
             const submitBtn = document.getElementById('confirmOrderSubmitBtn');
 
             if (unitEl) unitEl.innerText = label;
@@ -6602,12 +6909,19 @@
             if (sizeEl) sizeEl.innerText = String(draft.size || 'M').toUpperCase();
             if (qtyEl) qtyEl.innerText = `x${draft.qty} (₹${draft.price} each)`;
             if (totalEl) totalEl.innerText = `₹${(parseFloat(draft.price) || 0) * (parseInt(draft.qty) || 1)}`;
+            if (warnEl) {
+                warnEl.style.display = 'none';
+                warnEl.innerText = '';
+            }
             if (submitBtn) {
                 submitBtn.disabled = false;
                 submitBtn.innerText = '✅ Confirm Order';
             }
             const modal = document.getElementById('confirmOrderModal');
             if (modal) modal.style.display = 'flex';
+            if (typeof validatePendingDraftAgainstMenu === 'function') {
+                validatePendingDraftAgainstMenu(false);
+            }
         }
 
         function closeConfirmOrderModal() {
@@ -6765,8 +7079,12 @@
 
         function closeCustomerWaitingModalOnly() {
             stopCustomerWaitingTimers();
+            window.__rfPendingApprovalExpiresAt = 0;
             const modal = document.getElementById('customerWaitingApprovalModal');
             if (modal) modal.style.display = 'none';
+            if (typeof rescheduleCustomerAdaptivePoll === 'function') {
+                rescheduleCustomerAdaptivePoll(false);
+            }
         }
 
         function openCustomerWaitingModal(expiresAtIso, dishSummaryText = '') {
@@ -6774,7 +7092,10 @@
             if (!modal) return;
             stopCustomerWaitingTimers();
 
-            const expiresMs = expiresAtIso ? Date.parse(expiresAtIso) : (Date.now() + getSecuritySettings().approvalTimeoutSec * 1000);
+            const secCfg = getSecuritySettings();
+            const expiresMs = expiresAtIso ? Date.parse(expiresAtIso) : (Date.now() + secCfg.approvalTimeoutSec * 1000);
+            window.__rfPendingApprovalStartedAt = Date.now();
+            window.__rfPendingApprovalExpiresAt = expiresMs;
             const iconEl = document.getElementById('waitingModalIconBadge');
             const titleEl = document.getElementById('waitingModalTitle');
             const msgEl = document.getElementById('waitingModalMessage');
@@ -6799,6 +7120,8 @@
                 if (remainingSec > 0) {
                     if (msgEl) msgEl.innerText = `Verifying your table with counter... ${remainingSec}s`;
                 } else {
+                    window.__rfPendingApprovalExpiresAt = 0;
+                    window.__rfWasWaitingForCounterApproval = false;
                     if (iconEl) iconEl.innerText = '⏳';
                     if (titleEl) titleEl.innerText = 'Counter Is Busy Right Now';
                     if (msgEl) msgEl.innerText = '⏳ Counter is busy right now. Please tap Retry or call a waiter (🔔).';
@@ -6807,30 +7130,17 @@
                     stopCustomerWaitingTimers();
                     updateCustomerSecurityBanner();
                     renderCustomerMenu();
+                    if (typeof rescheduleCustomerAdaptivePoll === 'function') {
+                        rescheduleCustomerAdaptivePoll(false);
+                    }
                 }
             };
 
             renderCountdown();
             window.customerWaitingCountdownTimer = setInterval(renderCountdown, 1000);
-
-            window.customerWaitingPollTimer = setInterval(async () => {
-                const modalNow = document.getElementById('customerWaitingApprovalModal');
-                if (!modalNow || modalNow.style.display !== 'flex') {
-                    stopCustomerWaitingTimers();
-                    return;
-                }
-                const { sessionRow } = await resolveCustomerCanonicalSessionInfo();
-                if (sessionRow) {
-                    const prevSig = window.currentSessionState
-                        ? `${!!window.currentSessionState.is_caller_host}:${!!window.currentSessionState.has_host}:${!!window.currentSessionState.has_pending}:${window.currentSessionState.session_mode || ''}:${window.currentSessionState.payment_status || ''}`
-                        : '';
-                    const nextSig = `${!!sessionRow.is_caller_host}:${!!sessionRow.has_host}:${!!sessionRow.has_pending}:${sessionRow.session_mode || ''}:${sessionRow.payment_status || ''}`;
-                    window.currentSessionState = sessionRow;
-                    if (nextSig !== prevSig) {
-                        syncCustomerWaitingModalState(sessionRow);
-                    }
-                }
-            }, 2000);
+            if (typeof rescheduleCustomerAdaptivePoll === 'function') {
+                rescheduleCustomerAdaptivePoll(false);
+            }
         }
 
         function syncCustomerWaitingModalState(sessionRow) {
@@ -6939,11 +7249,66 @@
             await confirmPendingOrderDispatch();
         }
 
+        function isStaleMenuOrderError(resPayload) {
+            if (!resPayload || typeof resPayload !== 'object') return false;
+            const code = String(resPayload.code || '').trim().toUpperCase();
+            if ([
+                'OUT_OF_STOCK',
+                'ITEM_OUT_OF_STOCK',
+                'OUTSIDE_SCHEDULE',
+                'ITEM_UNAVAILABLE_TIMED',
+                'DISH_NOT_FOUND',
+                'INVALID_SIZE_OR_PRICE',
+                'ITEM_SIZE_UNAVAILABLE',
+                'INVALID_DISH',
+                'PRICE_MISMATCH'
+            ].includes(code)) {
+                return true;
+            }
+            const msg = String(resPayload.message || '').toLowerCase();
+            return /(?:out of stock|outside serving hours|outside.*schedule|dish.*not.*menu|size.*not active|price.*greater|invalid menu price|price mismatch|unavailable|serving hours|menu mismatch)/.test(msg);
+        }
+
+        async function handleOrderSubmitStaleMenuRejection(resPayload, draftDishName) {
+            const dKey = String(draftDishName || '').trim().toLowerCase();
+            if (dKey) {
+                window.__rfFlaggedCartDishNames = window.__rfFlaggedCartDishNames || new Set();
+                window.__rfFlaggedCartDishNames.add(dKey);
+            }
+            const reasonMsg = (resPayload && resPayload.message)
+                ? resPayload.message
+                : 'Dish availability or price recently updated.';
+            closeConfirmOrderModal();
+            showOnScreenNotification(`⚠️ ${reasonMsg} Refreshing latest menu...`, true);
+            await refreshHotelConfig({ force: true, withJitter: false });
+            if (dKey && typeof renderCustomerMenu === 'function') {
+                renderCustomerMenu();
+                try {
+                    const container = document.getElementById('menuContainer');
+                    if (container) {
+                        const flaggedCard = Array.from(container.querySelectorAll('.menu-item[data-dish-key]'))
+                            .find(el => el.getAttribute('data-dish-key') === dKey);
+                        if (flaggedCard && typeof flaggedCard.scrollIntoView === 'function') {
+                            flaggedCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    }
+                } catch (e) { }
+            }
+        }
+
         async function confirmPendingOrderDispatch() {
             const draft = window.pendingConfirmOrderDraft;
             if (!draft) {
                 closeConfirmOrderModal();
                 return;
+            }
+
+            if (typeof validatePendingDraftAgainstMenu === 'function') {
+                const localInvalid = validatePendingDraftAgainstMenu(true);
+                if (localInvalid) {
+                    if (typeof renderCustomerMenu === 'function') renderCustomerMenu();
+                    return;
+                }
             }
 
             const submitBtn = document.getElementById('confirmOrderSubmitBtn');
@@ -7009,13 +7374,15 @@
                 // Dining Table First Order with Admin Approval ON
                 if (!accessState.isRoom && !accessState.hostId && sec.requireFirstOrderApproval) {
                     window.lastSubmittedFirstOrderDraft = { ...draft };
+                    const parsedExpectedPrice = parseFloat(draft.price);
                     const { data: rpcRes, error } = await supabaseClient.rpc('submit_table_first_order', {
                         p_qr_token: getCustomerQrToken(),
                         p_device_id: myDeviceId,
                         p_dish_name: draft.dishName,
                         p_size: String(draft.size || 'M').toUpperCase(),
                         p_qty: parseInt(draft.qty) || 1,
-                        p_host_secret: getCustomerClaimSecret(targetSessionId)
+                        p_host_secret: getCustomerClaimSecret(targetSessionId),
+                        p_expected_unit_price: Number.isFinite(parsedExpectedPrice) ? parsedExpectedPrice : null
                     });
 
                     if (error) {
@@ -7086,6 +7453,10 @@
                             return;
                         }
                         if (code !== 'ALREADY_HOST') {
+                            if (isStaleMenuOrderError(rpcRes)) {
+                                await handleOrderSubmitStaleMenuRejection(rpcRes, draft.dishName);
+                                return;
+                            }
                             closeConfirmOrderModal();
                             showOnScreenNotification((rpcRes && rpcRes.message) ? rpcRes.message : '❌ Unable to place order.', true);
                             updateCustomerSecurityBanner();
@@ -7167,13 +7538,15 @@
                 }
 
                 // Verified Host (Table or Room): Submit atomically through server RPC
+                const parsedVerifiedExpectedPrice = parseFloat(draft.price);
                 const { data: orderRes, error: orderRpcErr } = await supabaseClient.rpc('submit_verified_host_order', {
                     p_qr_token: getCustomerQrToken(),
                     p_device_id: myDeviceId,
                     p_dish_name: draft.dishName,
                     p_size: String(draft.size || 'M').toUpperCase(),
                     p_qty: parseInt(draft.qty) || 1,
-                    p_host_secret: getCustomerClaimSecret(targetSessionId)
+                    p_host_secret: getCustomerClaimSecret(targetSessionId),
+                    p_expected_unit_price: Number.isFinite(parsedVerifiedExpectedPrice) ? parsedVerifiedExpectedPrice : null
                 });
 
                 if (orderRpcErr) {
@@ -7181,11 +7554,16 @@
                     return;
                 }
                 if (!orderRes || !orderRes.success) {
-                    closeConfirmOrderModal();
                     if (orderRes && orderRes.code === 'INVALID_TABLE_TOKEN') {
+                        closeConfirmOrderModal();
                         setCustomerQrLockState(true, 'Please scan the QR code on your table', orderRes.message);
                         return;
                     }
+                    if (isStaleMenuOrderError(orderRes)) {
+                        await handleOrderSubmitStaleMenuRejection(orderRes, draft.dishName);
+                        return;
+                    }
+                    closeConfirmOrderModal();
                     if (orderRes && (orderRes.code === 'SESSION_ALREADY_PAID' || orderRes.code === 'NOT_TABLE_HOST' || orderRes.code === 'HOST_VERIFICATION_FAILED')) {
                         clearCustomerClaimSecret(targetSessionId);
                     }
@@ -7297,8 +7675,6 @@
 
                 const remSec = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
                 const safeOrdId = escapeJsSingleQuote(order.id);
-                const safeSessId = escapeJsSingleQuote(session.table_id);
-                const safeOrdTbl = escapeJsSingleQuote(order.table_id);
                 const safeDevId = escapeJsSingleQuote(session.pending_device_id || '');
                 const rejectCount = getAdminConsecutiveRejects(session.table_id);
 
@@ -8056,6 +8432,7 @@
                             setAdminConsecutiveRejects(sid, 0);
                             clearCustomerClaimSecret(sid);
                         });
+                        if (typeof clearQrStaticCache === 'function') clearQrStaticCache();
                     }
 
                     // STEP 3: DELETE ALL MATCHING ACTIVE ORDERS FROM KITCHEN (KDS)
@@ -8785,7 +9162,7 @@
         // ===================================================================
         // 🧾 100% PURE SUPABASE CLOUD-DRIVEN LIVE INVOICE ENGINE (NO LOCALSTORAGE)
         // ===================================================================
-        async function renderLiveCalculatedBill(silent = false) {
+        async function renderLiveCalculatedBill(silent = false, reuseRecentPolledSnapshot = false) {
             if (!isOwnerWorkspaceActive() && (!window.isCustomerQrValidated || !getCustomerQrToken() || !hotelGlobalScopeID || hotelGlobalScopeID === 'Default_HQ_Arena' || !String(window.clientCurrentActiveTable || clientCurrentActiveTable || '').trim())) {
                 if (!silent) {
                     showOnScreenNotification("📱 Please scan the QR code on your table to view bill.", true);
@@ -8817,7 +9194,7 @@
             }
 
             try {
-                const cloudData = await fetchTableCloudInvoiceData(activeTableId);
+                const cloudData = await fetchTableCloudInvoiceData(activeTableId, Boolean(silent && reuseRecentPolledSnapshot));
                 cloudSession = cloudData.sessionData || null;
                 if (cloudSession) window.currentSessionState = cloudSession;
                 cloudKitchenOrders = cloudData.kitchenOrders || [];
@@ -9145,7 +9522,8 @@
                         p_qr_token: qrToken,
                         p_requested_pct: earnedVal,
                         p_game_key: String(gameKey || '').trim().toLowerCase(),
-                        p_run_token: String(runToken || '').trim()
+                        p_run_token: String(runToken || '').trim(),
+                        p_host_secret: getCustomerClaimSecret(targetCompositeKey)
                     });
                     if (rpcErr || !rpcRes || !rpcRes.success) {
                         if (rpcRes && rpcRes.code === 'INVALID_TABLE_TOKEN') {
@@ -9389,8 +9767,9 @@
                 const safeItems = Array.isArray(cat.items) ? cat.items : [];
                 safeItems.forEach((item, iIdx) => {
                     if (!item) return;
-                    const safeMiniImgUrl = sanitizeSafeImageUrl(item.image);
-                    let miniPreview = safeMiniImgUrl ? `<img src="${escapeHtml(safeMiniImgUrl)}" style="width:40px; height:40px; border-radius:6px; object-fit:cover;">` : `<span style="font-size:24px;">📸</span>`;
+                    const safeRawMiniImgUrl = sanitizeSafeImageUrl(item.image);
+                    const safeMiniImgUrl = resolveDishImageUrl(safeRawMiniImgUrl);
+                    let miniPreview = safeMiniImgUrl ? `<img src="${escapeHtml(safeMiniImgUrl)}" data-raw-src="${escapeHtml(safeRawMiniImgUrl)}" style="width:40px; height:40px; border-radius:6px; object-fit:cover;" onerror="if(this.dataset.rawSrc && !this.dataset.fallbackUsed && this.src !== this.dataset.rawSrc){this.dataset.fallbackUsed='1';this.src=this.dataset.rawSrc;}">` : `<span style="font-size:24px;">📸</span>`;
 
                     // Checking availability binary state toggles
                     let isItemInStock = item.inStock !== false;
@@ -9688,9 +10067,10 @@
             const mode = item.scheduleMode || 'FOREVER';
             if (mode === 'FOREVER') return true;
 
-            // 3. Custom Time Window Check (includes overnight support e.g. 22:00 - 02:00)
+            // 3. Custom Time Window Check (includes overnight support e.g. 22:00 - 02:00) using server offset clock
             if (mode === 'TIMED') {
-                const now = new Date();
+                const offsetMs = Number.isFinite(window.rfServerTimeOffsetMs) ? window.rfServerTimeOffsetMs : 0;
+                const now = new Date(Date.now() + offsetMs);
                 const currentMinutes = (now.getHours() * 60) + now.getMinutes();
                 const startMinutes = parseTimeToMinutes(item.startTime || '09:00', 9 * 60);
                 const endMinutes = parseTimeToMinutes(item.endTime || '22:00', 22 * 60);
@@ -9778,11 +10158,159 @@
             }
         }
 
+        function snapshotCustomerMenuSelections() {
+            const preserved = Object.assign({}, window.__rfPreservedMenuSelections || {});
+            try {
+                const container = document.getElementById('menuContainer');
+                if (container) {
+                    container.querySelectorAll('.menu-item[data-dish-key]').forEach(card => {
+                        const dKey = String(card.getAttribute('data-dish-key') || '').trim();
+                        if (!dKey) return;
+                        const sizeBox = card.querySelector('.size-selector');
+                        const selSize = sizeBox ? String(sizeBox.getAttribute('data-selected-size') || '').toLowerCase() : '';
+                        const qtyEl = card.querySelector('input[type="number"]');
+                        const qtyVal = qtyEl ? (parseInt(qtyEl.value, 10) || 1) : 1;
+                        if (qtyVal > 1 || selSize) {
+                            preserved[dKey] = {
+                                size: selSize || (preserved[dKey] && preserved[dKey].size) || '',
+                                qty: qtyVal
+                            };
+                        }
+                    });
+                }
+            } catch (e) { }
+            window.__rfPreservedMenuSelections = preserved;
+            return preserved;
+        }
+
+        function findDishInMenuByName(dishName) {
+            const normTarget = String(dishName || '').trim().toLowerCase();
+            if (!normTarget || !Array.isArray(menuCategories)) return null;
+            for (const cat of menuCategories) {
+                const items = Array.isArray(cat && cat.items) ? cat.items : [];
+                for (const it of items) {
+                    if (it && String(it.name || '').trim().toLowerCase() === normTarget) {
+                        return it;
+                    }
+                }
+            }
+            return null;
+        }
+
+        function reconcileCustomerSelectionsWithMenu(shouldToast = false) {
+            const removedDishes = [];
+            const preserved = window.__rfPreservedMenuSelections || {};
+            Object.keys(preserved).forEach(dKey => {
+                const entry = preserved[dKey];
+                const fresh = findDishInMenuByName(dKey);
+                if (!fresh || fresh.inStock === false || !isDishCurrentlyAvailable(fresh)) {
+                    if (entry && (entry.qty > 1 || entry.hadInteraction)) {
+                        removedDishes.push(fresh && fresh.name ? fresh.name : dKey);
+                    }
+                    delete preserved[dKey];
+                    if (entry && (entry.qty > 1 || entry.hadInteraction)) {
+                        window.__rfFlaggedCartDishNames = window.__rfFlaggedCartDishNames || new Set();
+                        window.__rfFlaggedCartDishNames.add(dKey);
+                    }
+                    return;
+                }
+                const sz = String(entry.size || '').toLowerCase();
+                if (sz) {
+                    const isSizeActive = Boolean(fresh[sz + 'Active']) && (parseFloat(fresh[sz]) || 0) > 0;
+                    if (!isSizeActive) {
+                        entry.size = fresh.mActive && fresh.m > 0 ? 'm' : (fresh.sActive && fresh.s > 0 ? 's' : 'l');
+                        window.__rfFlaggedCartDishNames = window.__rfFlaggedCartDishNames || new Set();
+                        window.__rfFlaggedCartDishNames.add(dKey);
+                    }
+                }
+            });
+            window.__rfPreservedMenuSelections = preserved;
+
+            const draftInvalidated = validatePendingDraftAgainstMenu(shouldToast);
+            if (draftInvalidated && draftInvalidated.dishName && !removedDishes.some(x => x.toLowerCase() === draftInvalidated.dishName.toLowerCase())) {
+                removedDishes.push(draftInvalidated.dishName);
+            }
+
+            if (shouldToast && removedDishes.length > 0 && typeof showOnScreenNotification === 'function') {
+                showOnScreenNotification(`⚠️ Menu updated: "${removedDishes.join(', ')}" is currently unavailable/out of stock and was paused.`, true);
+            }
+            return removedDishes;
+        }
+
+        function validatePendingDraftAgainstMenu(notifyIfInvalid = true) {
+            const draft = window.pendingConfirmOrderDraft;
+            const modal = document.getElementById('confirmOrderModal');
+            const isModalOpen = Boolean(modal && modal.style.display === 'flex');
+            const warnEl = document.getElementById('confirmOrderTimedWarning');
+            const submitBtn = document.getElementById('confirmOrderSubmitBtn');
+            const qtyEl = document.getElementById('confirmOrderQtyText');
+            const totalEl = document.getElementById('confirmOrderTotalPrice');
+            if (!draft) return null;
+
+            const dKey = String(draft.dishName || '').trim().toLowerCase();
+            const fresh = findDishInMenuByName(dKey);
+            let errorReason = '';
+
+            if (!fresh) {
+                errorReason = `"${draft.dishName}" is no longer on the menu.`;
+            } else if (fresh.inStock === false) {
+                errorReason = `"${fresh.name || draft.dishName}" just went Out of Stock.`;
+            } else if (!isDishCurrentlyAvailable(fresh)) {
+                const startLbl = formatTime12Hr(fresh.startTime || '09:00');
+                const endLbl = formatTime12Hr(fresh.endTime || '22:00');
+                errorReason = `⏰ "${fresh.name || draft.dishName}" is only served between ${startLbl} – ${endLbl} and has closed right now.`;
+            } else {
+                const sz = String(draft.size || 'm').toLowerCase();
+                const szActive = Boolean(fresh[sz + 'Active']);
+                const freshPrice = parseFloat(fresh[sz]) || 0;
+                if (!szActive || freshPrice <= 0) {
+                    errorReason = `Size ${sz.toUpperCase()} for "${fresh.name || draft.dishName}" is no longer available.`;
+                } else if (freshPrice !== (parseFloat(draft.price) || 0)) {
+                    draft.price = freshPrice;
+                    if (qtyEl) qtyEl.innerText = `x${draft.qty} (₹${freshPrice} each — updated)`;
+                    if (totalEl) totalEl.innerText = `₹${freshPrice * (parseInt(draft.qty, 10) || 1)}`;
+                }
+            }
+
+            if (errorReason) {
+                window.__rfFlaggedCartDishNames = window.__rfFlaggedCartDishNames || new Set();
+                window.__rfFlaggedCartDishNames.add(dKey);
+                if (warnEl) {
+                    warnEl.innerText = '⚠️ ' + errorReason;
+                    warnEl.style.display = 'block';
+                }
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerText = '⏳ Unavailable Right Now';
+                }
+                if (notifyIfInvalid && isModalOpen && typeof showOnScreenNotification === 'function') {
+                    showOnScreenNotification('⏳ ' + errorReason, true);
+                }
+                return { dishName: draft.dishName, reason: errorReason };
+            }
+
+            if (warnEl) {
+                warnEl.style.display = 'none';
+                warnEl.innerText = '';
+            }
+            if (submitBtn && submitBtn.innerText === '⏳ Unavailable Right Now') {
+                submitBtn.disabled = false;
+                submitBtn.innerText = '✅ Confirm Order';
+            }
+            return null;
+        }
+        window.validatePendingDraftAgainstMenu = validatePendingDraftAgainstMenu;
+
         function computeMenuAvailabilitySignature() {
             if (!Array.isArray(menuCategories)) return '';
             return menuCategories.map(cat => {
                 const items = Array.isArray(cat && cat.items) ? cat.items : [];
-                return items.map(it => isDishCurrentlyAvailable(it) ? '1' : '0').join('');
+                return items.map(it => {
+                    const avail = isDishCurrentlyAvailable(it) ? '1' : '0';
+                    const stock = (it && it.inStock === false) ? '0' : '1';
+                    const mode = (it && it.scheduleMode === 'TIMED') ? `T(${it.startTime || ''}-${it.endTime || ''})` : 'F';
+                    return `${avail}:${stock}:${mode}`;
+                }).join(',');
             }).join('|');
         }
 
@@ -9799,8 +10327,11 @@
 
         function syncScheduledMenuAvailability() {
             try {
+                if (document.hidden) return;
                 const nextSig = computeMenuAvailabilitySignature();
-                if (nextSig !== window.__lastRenderedMenuAvailSig && typeof renderCustomerMenu === 'function') {
+                const draftIssue = validatePendingDraftAgainstMenu(true);
+                if ((nextSig !== window.__lastRenderedMenuAvailSig || draftIssue) && typeof renderCustomerMenu === 'function') {
+                    snapshotCustomerMenuSelections();
                     renderCustomerMenu();
                 }
                 const adminDash = document.getElementById('adminDashboard');
@@ -9828,6 +10359,7 @@
             }
 
             if (!tabsWrapper || !itemContainer) return;
+            snapshotCustomerMenuSelections();
             window.__lastRenderedMenuAvailSig = computeMenuAvailabilitySignature();
             tabsWrapper.innerHTML = '';
             itemContainer.innerHTML = '';
@@ -9848,52 +10380,94 @@
 
             let cIdx = menuCategories.indexOf(currentSelectedCategoryObj);
             const safeItems = Array.isArray(currentSelectedCategoryObj.items) ? currentSelectedCategoryObj.items : [];
+            const visibleItems = safeItems.filter(item => item && item.inStock !== false);
 
-            if (safeItems.length > 0 && !safeItems.some(item => isDishCurrentlyAvailable(item))) {
-                itemContainer.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 36px 18px; color: #64748b; font-weight: 600; background: #fff; border-radius: 12px; border: 1px dashed #cbd5e1;">⏳ No dishes are currently available in this category right now. Please check back during scheduled hours or choose another category.</div>`;
+            if (safeItems.length > 0 && visibleItems.length === 0) {
+                itemContainer.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 36px 18px; color: #64748b; font-weight: 600; background: #fff; border-radius: 12px; border: 1px dashed #cbd5e1;">⏳ No dishes are currently available in this category right now. Please check back later or choose another category.</div>`;
                 return;
             }
 
+            const preservedSelections = window.__rfPreservedMenuSelections || {};
+            const flaggedSet = window.__rfFlaggedCartDishNames instanceof Set ? window.__rfFlaggedCartDishNames : new Set();
+
             safeItems.forEach((item, iIdx) => {
                 try {
-                    if (!item || !isDishCurrentlyAvailable(item)) return;
+                    if (!item || item.inStock === false) return;
+
+                    const isTimedOut = (item.scheduleMode === 'TIMED') && !isDishCurrentlyAvailable(item);
+                    const dishNormKey = String(item.name || '').trim().toLowerCase();
+                    const isFlagged = flaggedSet.has(dishNormKey);
+                    const preserved = preservedSelections[dishNormKey] || null;
 
                     let defaultSize = item.mActive && item.m > 0 ? 'm' : (item.sActive && item.s > 0 ? 's' : 'l');
+                    if (preserved && preserved.size) {
+                        const ps = String(preserved.size).toLowerCase();
+                        if (item[ps + 'Active'] && parseFloat(item[ps]) > 0) {
+                            defaultSize = ps;
+                        }
+                    }
                     let defaultPrice = parseFloat(item[defaultSize]) || 0;
+                    const preservedQty = (!isTimedOut && preserved && parseInt(preserved.qty, 10) > 0)
+                        ? Math.min(20, Math.max(1, parseInt(preserved.qty, 10)))
+                        : 1;
+
                     const safeS = parseFloat(item.s) || 0;
                     const safeM = parseFloat(item.m) || 0;
                     const safeL = parseFloat(item.l) || 0;
 
-                    const safeImgUrl = sanitizeSafeImageUrl(item.image);
+                    const safeRawImgUrl = sanitizeSafeImageUrl(item.image);
+                    const safeImgUrl = resolveDishImageUrl(safeRawImgUrl);
                     let photoMarkup = safeImgUrl ?
-                        `<img src="${escapeHtml(safeImgUrl)}" class="dish-photo-frame" onerror="this.onerror=null; this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🍽</text></svg>';">` :
+                        `<img src="${escapeHtml(safeImgUrl)}" data-raw-src="${escapeHtml(safeRawImgUrl)}" class="dish-photo-frame" onerror="if(this.dataset.rawSrc && !this.dataset.fallbackUsed && this.src !== this.dataset.rawSrc){this.dataset.fallbackUsed='1';this.src=this.dataset.rawSrc;return;}this.onerror=null; this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2280%22>🍽</text></svg>';">` :
                         `<div class="dish-photo-frame">🍽</div>`;
 
+                    const startLbl = formatTime12Hr(item.startTime || '09:00');
+                    const endLbl = formatTime12Hr(item.endTime || '22:00');
+                    const timedBadgeMarkup = (item.scheduleMode === 'TIMED')
+                        ? (isTimedOut
+                            ? `<div class="rf-timed-badge">⏰ Opens ${escapeHtml(startLbl)} – ${escapeHtml(endLbl)}</div>`
+                            : `<div style="font-size:10px; color:#15803d; font-weight:700; margin-top:3px;">🟢 Live till ${escapeHtml(endLbl)}</div>`)
+                        : '';
+                    const flaggedMarkup = isFlagged
+                        ? `<div class="rf-stale-flag-badge">⚠️ Updated / unavailable — please review</div>`
+                        : '';
+
                     let domUniqueId = `displayPrice_${cIdx}_${iIdx}`;
-                    // Unique ID tracker string for the quantity counter box
                     let qtyInputId = `itemQty_${cIdx}_${iIdx}`;
 
+                    const itemCardClasses = [
+                        'menu-item',
+                        isTimedOut ? 'menu-item-timed-unavailable' : '',
+                        isFlagged ? 'menu-item-flagged-stale' : ''
+                    ].filter(Boolean).join(' ');
+
+                    const effectiveBtnClass = isTimedOut ? 'order-btn order-btn-locked' : accessState.buttonClass;
+                    const effectiveBtnDisabled = isTimedOut || accessState.buttonDisabled;
+                    const effectiveBtnText = isTimedOut
+                        ? `⏰ Available ${startLbl}–${endLbl}`
+                        : accessState.buttonText;
+
                     itemContainer.innerHTML += `
-                <div class="menu-item" style="display: flex; flex-direction: column; justify-content: space-between;">
+                <div class="${itemCardClasses}" data-dish-key="${escapeHtml(dishNormKey)}" style="display: flex; flex-direction: column; justify-content: space-between;">
                     <div>
                         <div class="dish-main-info">
-                            <div class="dish-details">${photoMarkup}<div class="dish-header-text"><strong>${escapeHtml(item.name || 'Delicious Dish')}</strong></div></div>
+                            <div class="dish-details">${photoMarkup}<div class="dish-header-text"><strong>${escapeHtml(item.name || 'Delicious Dish')}</strong>${timedBadgeMarkup}${flaggedMarkup}</div></div>
                             <span id="${domUniqueId}" class="price-display">₹${defaultPrice}</span>
                         </div>
-                        <div class="size-selector" data-c="${cIdx}" data-i="${iIdx}">
-                            <button class="size-btn ${item.sActive && safeS > 0 ? 'visible' : ''} ${defaultSize === 's' ? 'active' : ''}" onclick="changeSizeToggle('${domUniqueId}', 's', ${safeS}, this)">S</button>
-                            <button class="size-btn ${item.mActive && safeM > 0 ? 'visible' : ''} ${defaultSize === 'm' ? 'active' : ''}" onclick="changeSizeToggle('${domUniqueId}', 'm', ${safeM}, this)">M</button>
-                            <button class="size-btn ${item.lActive && safeL > 0 ? 'visible' : ''} ${defaultSize === 'l' ? 'active' : ''}" onclick="changeSizeToggle('${domUniqueId}', 'l', ${safeL}, this)">L</button>
+                        <div class="size-selector" data-c="${cIdx}" data-i="${iIdx}" data-selected-size="${escapeHtml(defaultSize)}" data-selected-price="${defaultPrice}">
+                            <button class="size-btn ${item.sActive && safeS > 0 ? 'visible' : ''} ${defaultSize === 's' ? 'active' : ''}" ${isTimedOut ? 'disabled' : ''} onclick="changeSizeToggle('${domUniqueId}', 's', ${safeS}, this)">S</button>
+                            <button class="size-btn ${item.mActive && safeM > 0 ? 'visible' : ''} ${defaultSize === 'm' ? 'active' : ''}" ${isTimedOut ? 'disabled' : ''} onclick="changeSizeToggle('${domUniqueId}', 'm', ${safeM}, this)">M</button>
+                            <button class="size-btn ${item.lActive && safeL > 0 ? 'visible' : ''} ${defaultSize === 'l' ? 'active' : ''}" ${isTimedOut ? 'disabled' : ''} onclick="changeSizeToggle('${domUniqueId}', 'l', ${safeL}, this)">L</button>
                         </div>
                     </div>
                     
                     <div style="margin-top: 10px; border-top: 1px solid #eee; padding-top: 10px;">
                         <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 8px;">
-                            <button onclick="modifyInputQtyCounter('${qtyInputId}', -1)" style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #ccc; background: white; font-weight: bold; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; user-select: none;">−</button>
-                            <input type="number" id="${qtyInputId}" value="1" min="1" max="20" readonly style="width: 45px; text-align: center; font-weight: bold; border: none; background: transparent; margin: 0; padding: 0; font-size: 16px; color: var(--dark-charcoal);">
-                            <button onclick="modifyInputQtyCounter('${qtyInputId}', 1)" style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #ccc; background: white; font-weight: bold; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; user-select: none;">+</button>
+                            <button ${isTimedOut ? 'disabled' : ''} onclick="modifyInputQtyCounter('${qtyInputId}', -1)" style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #ccc; background: white; font-weight: bold; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; user-select: none;">−</button>
+                            <input type="number" id="${qtyInputId}" value="${preservedQty}" min="1" max="20" readonly style="width: 45px; text-align: center; font-weight: bold; border: none; background: transparent; margin: 0; padding: 0; font-size: 16px; color: var(--dark-charcoal);">
+                            <button ${isTimedOut ? 'disabled' : ''} onclick="modifyInputQtyCounter('${qtyInputId}', 1)" style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #ccc; background: white; font-weight: bold; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; user-select: none;">+</button>
                         </div>
-                        <button class="${escapeHtml(accessState.buttonClass)}" ${accessState.buttonDisabled ? 'disabled' : ''} onclick="executeCustomerOrderCommitLink('${domUniqueId}', '${escapeJsSingleQuote(item.name || 'Dish')}', '${qtyInputId}')" style="margin-top: 4px;">${escapeHtml(accessState.buttonText)}</button>
+                        <button class="${escapeHtml(effectiveBtnClass)}" ${effectiveBtnDisabled ? 'disabled' : ''} onclick="executeCustomerOrderCommitLink('${domUniqueId}', '${escapeJsSingleQuote(item.name || 'Dish')}', '${qtyInputId}')" style="margin-top: 4px;">${escapeHtml(effectiveBtnText)}</button>
                     </div>
                 </div>`;
                 } catch (itemRenderError) {
@@ -9911,21 +10485,148 @@
             if (finalVal < 1) finalVal = 1;
             if (finalVal > 20) finalVal = 20; // Caps ordering limits safely to prevent spam clicks
             inputField.value = finalVal;
+            const card = inputField.closest ? inputField.closest('.menu-item[data-dish-key]') : null;
+            if (card) {
+                const dKey = String(card.getAttribute('data-dish-key') || '').trim();
+                if (dKey) {
+                    window.__rfPreservedMenuSelections = window.__rfPreservedMenuSelections || {};
+                    const sizeBox = card.querySelector('.size-selector');
+                    window.__rfPreservedMenuSelections[dKey] = {
+                        size: sizeBox ? String(sizeBox.getAttribute('data-selected-size') || '') : '',
+                        qty: finalVal,
+                        hadInteraction: true
+                    };
+                    if (window.__rfFlaggedCartDishNames instanceof Set) {
+                        window.__rfFlaggedCartDishNames.delete(dKey);
+                        card.classList.remove('menu-item-flagged-stale');
+                        const badge = card.querySelector('.rf-stale-flag-badge');
+                        if (badge) badge.remove();
+                    }
+                }
+            }
         }
         // ===================================================================
-        // FINAL FIXED: DISH IMAGE UPLOADER ENGINE (LOWERCASE BUCKET ALIGNED)
+        // FINAL FIXED: DISH IMAGE COMPRESSION + UPLOADER ENGINE (LOWERCASE BUCKET ALIGNED)
         // ===================================================================
+        function canvasToBlobAsync(canvasEl, mimeType, quality) {
+            return new Promise((resolve) => {
+                try {
+                    canvasEl.toBlob((blob) => resolve(blob || null), mimeType, quality);
+                } catch (e) {
+                    resolve(null);
+                }
+            });
+        }
+
+        function loadDecodedImageFromFile(file) {
+            return new Promise((resolve, reject) => {
+                const objUrl = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    try { URL.revokeObjectURL(objUrl); } catch (e) { }
+                    if (!img.naturalWidth || !img.naturalHeight) {
+                        reject(new Error('Image dimensions could not be decoded.'));
+                        return;
+                    }
+                    resolve(img);
+                };
+                img.onerror = () => {
+                    try { URL.revokeObjectURL(objUrl); } catch (e) { }
+                    reject(new Error('Invalid or corrupted image file.'));
+                };
+                img.src = objUrl;
+            });
+        }
+
+        async function compressDishImageToWebP(file) {
+            const img = await loadDecodedImageFromFile(file);
+            const TARGET_BYTES = 50 * 1024;
+            const HARD_CAP_BYTES = 70 * 1024;
+
+            const encodeAtMaxDim = async (maxDim, qualities) => {
+                const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+                const targetW = Math.max(1, Math.round(img.naturalWidth * scale));
+                const targetH = Math.max(1, Math.round(img.naturalHeight * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = targetW;
+                canvas.height = targetH;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) throw new Error('Canvas 2D context unavailable.');
+
+                ctx.clearRect(0, 0, targetW, targetH);
+                ctx.drawImage(img, 0, 0, targetW, targetH);
+
+                let activeMime = 'image/webp';
+                let bestBlob = null;
+
+                for (let qi = 0; qi < qualities.length; qi++) {
+                    let blob = await canvasToBlobAsync(canvas, activeMime, qualities[qi]);
+                    if (activeMime === 'image/webp' && (!blob || blob.type !== 'image/webp')) {
+                        activeMime = 'image/jpeg';
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, targetW, targetH);
+                        ctx.drawImage(img, 0, 0, targetW, targetH);
+                        blob = await canvasToBlobAsync(canvas, 'image/jpeg', qualities[qi]);
+                    }
+                    if (blob) {
+                        bestBlob = blob;
+                        if (blob.size <= TARGET_BYTES) {
+                            return { blob, mime: activeMime, width: targetW, height: targetH };
+                        }
+                    }
+                }
+                return { blob: bestBlob, mime: activeMime, width: targetW, height: targetH };
+            };
+
+            let attempt = await encodeAtMaxDim(800, [0.80, 0.68, 0.55, 0.45]);
+            if (!attempt.blob || attempt.blob.size > HARD_CAP_BYTES) {
+                attempt = await encodeAtMaxDim(600, [0.72, 0.58, 0.45, 0.35]);
+            }
+            if (!attempt.blob) {
+                throw new Error('Failed to encode compressed dish image.');
+            }
+            if (attempt.blob.size > HARD_CAP_BYTES) {
+                throw new Error(`Compressed image (${Math.round(attempt.blob.size / 1024)} KB) still exceeds 70 KB limit. Please choose a simpler photo.`);
+            }
+            const ext = attempt.mime === 'image/webp' ? 'webp' : 'jpg';
+            rfDebugLog(`Dish image compressed: ${(file.size / 1024).toFixed(1)} KB -> ${(attempt.blob.size / 1024).toFixed(1)} KB (${attempt.width}x${attempt.height}, ${attempt.mime})`);
+            return { blob: attempt.blob, contentType: attempt.mime, ext };
+        }
+
         async function processDishImageUpload(event, cIdx, iIdx) {
-            const file = event.target.files[0];
+            const inputEl = event && event.target ? event.target : null;
+            const file = inputEl && inputEl.files ? inputEl.files[0] : null;
             if (!file) return;
 
-            // Guard Clause: Strict 3MB file payload safety restriction
-            if (file.size > 3 * 1024 * 1024) {
-                alert("⚠️ File size too large! Please upload an image under 3MB.");
+            // Pre-compression raw sanity limit (10MB max input before WebP downscaling)
+            if (file.size > 10 * 1024 * 1024) {
+                alert("⚠️ File size too large! Please select an image under 10MB.");
+                if (inputEl) inputEl.value = '';
                 return;
             }
 
-            showOnScreenNotification("⏳ Uploading photo securely to Supabase Storage...", false);
+            let statusPill = null;
+            const setUploadPillState = (textStr) => {
+                if (!inputEl || !inputEl.parentElement) return;
+                if (!statusPill) {
+                    statusPill = inputEl.parentElement.querySelector('.rf-upload-status-badge');
+                    if (!statusPill) {
+                        statusPill = document.createElement('span');
+                        statusPill.className = 'rf-upload-status-badge';
+                        inputEl.parentElement.appendChild(statusPill);
+                    }
+                }
+                statusPill.innerText = textStr;
+            };
+            const clearUploadPillState = () => {
+                if (statusPill && statusPill.parentElement) {
+                    statusPill.remove();
+                }
+            };
+
+            if (inputEl) inputEl.disabled = true;
+            setUploadPillState('⏳ Compressing WebP...');
+            showOnScreenNotification("⏳ Compressing dish image to lightweight WebP...", false);
 
             try {
                 const allowedDishMimeToExt = {
@@ -9938,12 +10639,21 @@
                 const normalizedMime = String(file.type || '').trim().toLowerCase();
                 if ((normalizedMime && !Object.prototype.hasOwnProperty.call(allowedDishMimeToExt, normalizedMime)) || !allowedExts.includes(rawExt)) {
                     alert("❌ Unsupported image format! Only PNG, JPG, JPEG, or WEBP images are allowed.");
-                    if (event && event.target) event.target.value = '';
+                    if (inputEl) inputEl.value = '';
                     return;
                 }
 
                 if (!(await ensureAdminAuthenticatedForSecurityWrite())) {
-                    if (event && event.target) event.target.value = '';
+                    if (inputEl) inputEl.value = '';
+                    return;
+                }
+
+                let compressed;
+                try {
+                    compressed = await compressDishImageToWebP(file);
+                } catch (compErr) {
+                    alert("❌ Image processing failed: " + (compErr && compErr.message ? compErr.message : 'Invalid or corrupt image file.'));
+                    if (inputEl) inputEl.value = '';
                     return;
                 }
 
@@ -9959,24 +10669,34 @@
                 } catch (e) { }
                 if (!folderIdentity || folderIdentity === 'default_hq_arena') {
                     alert("❌ Missing verified hotel account email for storage upload.");
-                    if (event && event.target) event.target.value = '';
+                    if (inputEl) inputEl.value = '';
                     return;
                 }
                 const sanitizedHotelFolder = folderIdentity.replace(/[^a-z0-9]/g, '_');
 
-                const fileExt = normalizedMime ? allowedDishMimeToExt[normalizedMime] : (rawExt === 'jpeg' ? 'jpg' : rawExt);
-                const randomToken = Math.random().toString(36).substring(2, 7);
-                const fileName = `${Date.now()}_${randomToken}.${fileExt}`;
+                let randomId = '';
+                try {
+                    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+                        randomId = Array.from(crypto.getRandomValues(new Uint8Array(4)), b => b.toString(16).padStart(2, '0')).join('');
+                    }
+                } catch (e) { }
+                if (!randomId) randomId = Math.random().toString(36).substring(2, 10);
 
+                const fileName = `${Date.now()}_${randomId}.${compressed.ext}`;
                 const filePath = `${sanitizedHotelFolder}/${fileName}`;
+                const kbLabel = Math.max(1, Math.round(compressed.blob.size / 1024));
 
-                // 2. Binary file block payload ko directly lowercase 'dishes' bucket mein transmit karo
+                setUploadPillState(`⏳ Uploading (${kbLabel} KB)...`);
+                showOnScreenNotification(`⏳ Uploading compressed ${compressed.ext.toUpperCase()} (${kbLabel} KB)...`, false);
+
+                // 2. Upload compressed immutable image to lowercase 'dishes' bucket
                 const { data: uploadData, error: uploadError } = await supabaseClient
                     .storage
-                    .from('dishes') // 🌟 Aligned tightly to your lowercase bucket routing parameters
-                    .upload(filePath, file, {
-                        cacheControl: '3600',
-                        upsert: true // True enables frictionless file overwrites on duplicate dish edits
+                    .from('dishes')
+                    .upload(filePath, compressed.blob, {
+                        contentType: compressed.contentType,
+                        cacheControl: '31536000',
+                        upsert: false
                     });
 
                 if (uploadError) {
@@ -9985,28 +10705,30 @@
                     return;
                 }
 
-                // 3. Uploaded asset ka clean public CDN fetch link resolve karo
+                // 3. Uploaded asset public CDN URL
                 const { data: urlData } = supabaseClient
                     .storage
                     .from('dishes')
                     .getPublicUrl(filePath);
 
                 const publicCDNUrl = urlData.publicUrl;
-                console.log("🚀 Asset uploaded successfully. Public CDN Link:", publicCDNUrl);
+                rfDebugLog("Asset uploaded successfully. Public CDN Link:", publicCDNUrl, `(${kbLabel} KB)`);
 
-                // 4. Memory matrix state layers variables flush karo
+                // 4. Memory state update + persistent save
                 menuCategories[cIdx].items[iIdx].image = publicCDNUrl;
 
-                // 5. Automatic persistent database write configurations call backup
                 saveAdminConfig();
                 populateAdminForms();
                 if (typeof renderCustomerMenu === "function") renderCustomerMenu();
 
-                showOnScreenNotification("📸 Dish photo uploaded and live via CDN!");
+                showOnScreenNotification(`📸 Dish photo compressed (${kbLabel} KB) & live via CDN!`);
 
             } catch (err) {
                 console.error("🚨 Critical Storage Architecture Exception:", err);
                 alert("System Exception: Unable to complete cloud transmission handshakes.");
+            } finally {
+                if (inputEl) inputEl.disabled = false;
+                clearUploadPillState();
             }
         }
 
@@ -10037,17 +10759,33 @@
         // ===================================================================
         function applyCustomerCloudSessionSnapshot(sessionRow) {
             if (!sessionRow) {
+                if (window.__rfHadActiveCustomerSession) {
+                    window.__rfHadActiveCustomerSession = false;
+                    if (typeof clearQrStaticCache === 'function') {
+                        clearQrStaticCache(getCustomerQrToken());
+                    }
+                }
                 localLiveRunningBill = [];
                 maximumClaimedDisc = 0;
                 window.currentSessionState = null;
                 if (typeof closeCustomerWaitingModalOnly === 'function') closeCustomerWaitingModalOnly();
                 if (typeof closeCustomerRoomPinModal === 'function') closeCustomerRoomPinModal();
             } else {
+                const isPaid = String(sessionRow.payment_status || '').trim().toUpperCase() === 'SUCCESS_PAID';
+                const isActiveMode = Boolean(sessionRow.has_host || sessionRow.has_pending || (sessionRow.session_mode && sessionRow.session_mode !== 'IDLE'));
+                if (isPaid) {
+                    window.__rfHadActiveCustomerSession = false;
+                    if (typeof clearQrStaticCache === 'function') {
+                        clearQrStaticCache(getCustomerQrToken());
+                    }
+                } else if (isActiveMode) {
+                    window.__rfHadActiveCustomerSession = true;
+                }
                 const prevSig = window.currentSessionState
                     ? `${!!window.currentSessionState.is_caller_host}:${!!window.currentSessionState.has_host}:${!!window.currentSessionState.has_pending}:${window.currentSessionState.session_mode || ''}:${window.currentSessionState.payment_status || ''}`
                     : '';
                 const nextSig = `${!!sessionRow.is_caller_host}:${!!sessionRow.has_host}:${!!sessionRow.has_pending}:${sessionRow.session_mode || ''}:${sessionRow.payment_status || ''}`;
-                if (sessionRow.table_id && ((!sessionRow.has_host && !sessionRow.has_pending) || String(sessionRow.payment_status || '').toUpperCase() === 'SUCCESS_PAID')) {
+                if (sessionRow.table_id && ((!sessionRow.has_host && !sessionRow.has_pending) || isPaid)) {
                     clearCustomerClaimSecret(sessionRow.table_id);
                 }
                 localLiveRunningBill = parseSafeBillArray(sessionRow.live_bill);
@@ -10064,7 +10802,7 @@
 
             const billModal = document.getElementById('invoiceBillModal');
             if (billModal && billModal.style.display === 'flex') {
-                renderLiveCalculatedBill(true);
+                renderLiveCalculatedBill(true, true);
             }
             if (typeof updateCustomerSecurityBanner === 'function') updateCustomerSecurityBanner();
             if (typeof renderCustomerMenu === 'function') renderCustomerMenu();
@@ -10072,20 +10810,26 @@
         }
 
         async function refreshValidatedCustomerSessionSnapshot() {
-            if (isOwnerWorkspaceActive() || !window.isCustomerQrValidated || !getCustomerQrToken() || document.hidden) return;
+            if (isOwnerWorkspaceActive() || !window.isCustomerQrValidated || !getCustomerQrToken() || document.hidden || !navigator.onLine) return false;
             const invRes = await fetchCustomerInvoiceViaRpc(window.clientCurrentActiveTable || clientCurrentActiveTable);
-            if (!invRes) return;
+            if (!invRes) return false;
             if (!invRes.success && invRes.code === 'INVALID_TABLE_TOKEN') {
                 setCustomerQrLockState(true, 'Please scan the QR code on your table', invRes.message);
-                return;
+                return false;
             }
             if (invRes.success) {
-                const prevSig = JSON.stringify(window.currentSessionState || null);
-                const nextSig = JSON.stringify(invRes.session || null);
+                const prevSig = window.__rfLastInvoiceStateSig || '';
+                const nextSig = JSON.stringify({
+                    session: invRes.session || null,
+                    orders: Array.isArray(invRes.orders) ? invRes.orders.map(o => `${o.id}:${o.status}:${o.updated_at || ''}`) : []
+                });
                 if (prevSig !== nextSig) {
+                    window.__rfLastInvoiceStateSig = nextSig;
                     applyCustomerCloudSessionSnapshot(invRes.session || null);
                 }
+                return true;
             }
+            return false;
         }
 
         function applySanitizedCustomerConfigRow(activeConfigRow) {
@@ -10143,42 +10887,333 @@
             }
         }
 
-        async function refreshValidatedCustomerConfigSnapshot() {
-            if (isOwnerWorkspaceActive() || !window.isCustomerQrValidated || !getCustomerQrToken() || !hotelGlobalScopeID || document.hidden) return;
+        async function refreshHotelConfig({ force = false, withJitter = false } = {}) {
+            if (isOwnerWorkspaceActive() || !window.isCustomerQrValidated) return null;
+            const qrToken = getCustomerQrToken();
+            if (!qrToken) return null;
             const isMockOffline = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
-            if (isMockOffline) return;
-            try {
-                const { data: rpcCfg, error: rpcErr } = await supabaseClient.rpc('get_customer_hotel_config', {
-                    p_qr_token: getCustomerQrToken()
-                });
-                if (rpcErr || !rpcCfg) return;
-                if (!rpcCfg.success) {
-                    if (rpcCfg.code === 'INVALID_TABLE_TOKEN') {
-                        setCustomerQrLockState(true, 'Please scan the QR code on your table', rpcCfg.message);
+            if (isMockOffline) return null;
+
+            if (!force) {
+                const cached = readMenuConfigCache(qrToken);
+                if (cached && cached.data) {
+                    rfDebugLog('Using valid 15m menu cache for', qrToken);
+                    if (Number.isFinite(cached.serverTimeOffsetMs) && (!window.rfServerTimeOffsetMs || window.rfServerTimeOffsetMs === 0)) {
+                        window.rfServerTimeOffsetMs = cached.serverTimeOffsetMs;
                     }
-                    return;
+                    window.__rfCachedConfigVersion = cached.configVersion ?? null;
+                    applySanitizedCustomerConfigRow(cached.data);
+                    return cached.data;
                 }
-                const nextCfgSig = JSON.stringify({
-                    hotel_name: rpcCfg.hotel_name,
-                    menu_data: rpcCfg.menu_data,
-                    tax_data: rpcCfg.tax_data,
-                    rules_data: rpcCfg.rules_data,
-                    floors_data: rpcCfg.floors_data
-                });
-                if (window.__lastCustomerConfigSig !== nextCfgSig) {
-                    window.__lastCustomerConfigSig = nextCfgSig;
+            }
+
+            if (window.__rfMenuConfigFetchState && window.__rfMenuConfigFetchState.promise) {
+                if (!withJitter && typeof window.__rfMenuConfigFetchState.cancelJitter === 'function') {
+                    window.__rfMenuConfigFetchState.cancelJitter();
+                }
+                return window.__rfMenuConfigFetchState.promise;
+            }
+
+            let jitterTimerId = null;
+            let resolveJitter = null;
+            const fetchState = {
+                promise: null,
+                cancelJitter: () => {
+                    if (jitterTimerId !== null) {
+                        clearTimeout(jitterTimerId);
+                        jitterTimerId = null;
+                    }
+                    if (typeof resolveJitter === 'function') {
+                        const fn = resolveJitter;
+                        resolveJitter = null;
+                        fn();
+                    }
+                }
+            };
+
+            const promise = (async () => {
+                try {
+                    if (withJitter) {
+                        const jitterMs = 500 + Math.floor(Math.random() * 2501);
+                        rfDebugLog(`Applying stampede jitter (${jitterMs} ms) before get_customer_hotel_config`);
+                        await new Promise(resolve => {
+                            resolveJitter = resolve;
+                            jitterTimerId = setTimeout(() => {
+                                jitterTimerId = null;
+                                resolveJitter = null;
+                                resolve();
+                            }, jitterMs);
+                        });
+                    }
+
+                    if (!window.isCustomerQrValidated || getCustomerQrToken() !== qrToken) return null;
+                    if (typeof snapshotCustomerMenuSelections === 'function') {
+                        snapshotCustomerMenuSelections();
+                    }
+
+                    const cfgFetchRes = await fetchCustomerHotelConfigViaEdgeOrRpc(qrToken, {
+                        expectedVersion: (window.__rfLatestPiggybackVersion !== undefined && window.__rfLatestPiggybackVersion !== null)
+                            ? window.__rfLatestPiggybackVersion
+                            : null
+                    });
+                    const rpcCfg = cfgFetchRes ? cfgFetchRes.data : null;
+                    const rpcErr = cfgFetchRes ? cfgFetchRes.error : null;
+                    if (rpcErr || !rpcCfg) return null;
+
+                    if (!cfgFetchRes.fromEdge) {
+                        updateServerTimeOffsetFromPayload(rpcCfg);
+                    }
+
+                    if (!rpcCfg.success) {
+                        if (rpcCfg.code === 'INVALID_TABLE_TOKEN') {
+                            invalidateCustomerQrSessionCaches(qrToken);
+                            setCustomerQrLockState(true, 'Please scan the QR code on your table', rpcCfg.message);
+                        }
+                        return null;
+                    }
+
+                    window.__rfLatestPiggybackVersion = null;
+                    writeMenuConfigCache(qrToken, rpcCfg);
+
+                    const nextCfgSig = JSON.stringify({
+                        hotel_name: rpcCfg.hotel_name,
+                        menu_data: rpcCfg.menu_data,
+                        tax_data: rpcCfg.tax_data,
+                        rules_data: rpcCfg.rules_data,
+                        floors_data: rpcCfg.floors_data
+                    });
+
                     applySanitizedCustomerConfigRow(rpcCfg);
+                    window.__lastCustomerConfigSig = nextCfgSig;
+
+                    if (typeof reconcileCustomerSelectionsWithMenu === 'function') {
+                        reconcileCustomerSelectionsWithMenu(true);
+                    }
                     if (typeof updateCustomerSecurityBanner === 'function') updateCustomerSecurityBanner();
                     if (typeof renderCustomerMenu === 'function') renderCustomerMenu();
                     updateFrontEndClassificationLabels();
                     const billModal = document.getElementById('invoiceBillModal');
                     if (billModal && billModal.style.display === 'flex') {
-                        renderLiveCalculatedBill(true);
+                        renderLiveCalculatedBill(true, true);
+                    }
+                    return rpcCfg;
+                } catch (err) {
+                    console.warn('refreshHotelConfig warning:', err);
+                    return null;
+                } finally {
+                    if (window.__rfMenuConfigFetchState === fetchState) {
+                        window.__rfMenuConfigFetchState = null;
                     }
                 }
-            } catch (err) {
-                console.warn('Customer config poll warning:', err);
+            })();
+
+            fetchState.promise = promise;
+            window.__rfMenuConfigFetchState = fetchState;
+            return promise;
+        }
+        window.refreshHotelConfig = refreshHotelConfig;
+
+        async function fetchCustomerHotelConfigViaEdgeOrRpc(qrToken, { expectedVersion = null, hotelHint = '' } = {}) {
+            const edgeBase = (typeof getRfEdgeBaseUrl === 'function') ? getRfEdgeBaseUrl() : '';
+            if (edgeBase) {
+                const controller = (typeof AbortController === 'function') ? new AbortController() : null;
+                const timeoutId = controller ? setTimeout(() => controller.abort(), 3500) : null;
+                try {
+                    const edgeUrl = new URL(`${edgeBase}/api/menu-config`);
+                    edgeUrl.searchParams.set('qr', qrToken);
+                    const cachedStatic = (typeof readQrStaticCache === 'function') ? readQrStaticCache(qrToken) : null;
+                    const resolvedHint = String(
+                        hotelHint
+                        || (cachedStatic && cachedStatic.hotel_id)
+                        || (window.hotelGlobalScopeID && window.hotelGlobalScopeID !== 'Default_HQ_Arena' ? window.hotelGlobalScopeID : '')
+                    ).trim();
+                    if (resolvedHint) {
+                        edgeUrl.searchParams.set('hotel_id', resolvedHint);
+                    }
+                    if (expectedVersion !== null && expectedVersion !== undefined && /^\d+$/.test(String(expectedVersion).trim())) {
+                        edgeUrl.searchParams.set('v', String(expectedVersion).trim());
+                    }
+                    const res = await fetch(edgeUrl.toString(), {
+                        method: 'GET',
+                        headers: { 'Accept': 'application/json' },
+                        signal: controller ? controller.signal : undefined
+                    });
+                    if (!res.ok) {
+                        throw new Error(`Edge HTTP ${res.status}`);
+                    }
+                    const payload = await res.json();
+                    if (!payload || typeof payload !== 'object') {
+                        throw new Error('Edge returned invalid JSON');
+                    }
+                    updateServerTimeOffsetFromPayload(payload, res.headers);
+                    if (payload.success === true || payload.code === 'INVALID_TABLE_TOKEN') {
+                        rfDebugLog('Loaded menu config from Edge cache layer:', res.headers.get('X-RF-Cache') || 'OK');
+                        return { data: payload, error: null, fromEdge: true };
+                    }
+                    throw new Error(`Edge non-success code: ${payload.code || 'UNKNOWN'}`);
+                } catch (edgeErr) {
+                    rfDebugLog('Edge menu fetch failed, falling back to direct Supabase RPC:', edgeErr && edgeErr.message ? edgeErr.message : edgeErr);
+                } finally {
+                    if (timeoutId) clearTimeout(timeoutId);
+                }
             }
+            const rpcOut = await supabaseClient.rpc('get_customer_hotel_config', {
+                p_qr_token: qrToken
+            });
+            return {
+                data: rpcOut ? rpcOut.data : null,
+                error: rpcOut ? rpcOut.error : null,
+                fromEdge: false
+            };
+        }
+
+        async function refreshValidatedCustomerConfigSnapshot() {
+            return refreshHotelConfig({ force: true, withJitter: false });
+        }
+
+        function pauseAllCustomerPollingTimers() {
+            if (window.__rfInvoicePollTimerId) {
+                clearTimeout(window.__rfInvoicePollTimerId);
+                window.__rfInvoicePollTimerId = null;
+            }
+            if (window.__rfVisibilityDebounceTimer) {
+                clearTimeout(window.__rfVisibilityDebounceTimer);
+                window.__rfVisibilityDebounceTimer = null;
+            }
+            if (window.customerSessionSyncTimer) {
+                clearInterval(window.customerSessionSyncTimer);
+                window.customerSessionSyncTimer = null;
+            }
+            if (window.customerConfigSyncTimer) {
+                clearInterval(window.customerConfigSyncTimer);
+                window.customerConfigSyncTimer = null;
+            }
+            if (window.customerBillModalRefreshTimer) {
+                clearInterval(window.customerBillModalRefreshTimer);
+                window.customerBillModalRefreshTimer = null;
+            }
+            if (window.menuScheduleAutoRefreshTimer) {
+                clearInterval(window.menuScheduleAutoRefreshTimer);
+                window.menuScheduleAutoRefreshTimer = null;
+            }
+        }
+        window.pauseAllCustomerPollingTimers = pauseAllCustomerPollingTimers;
+
+        function startCustomerTimedMenuScheduler() {
+            if (window.menuScheduleAutoRefreshTimer) {
+                clearInterval(window.menuScheduleAutoRefreshTimer);
+                window.menuScheduleAutoRefreshTimer = null;
+            }
+            if (document.hidden) return;
+            window.menuScheduleAutoRefreshTimer = setInterval(() => {
+                if (!document.hidden) {
+                    syncScheduledMenuAvailability();
+                }
+            }, 20000);
+        }
+        window.startCustomerTimedMenuScheduler = startCustomerTimedMenuScheduler;
+
+        function getCustomerAdaptivePollDelayMs() {
+            const sec = getSecuritySettings();
+            const sess = window.currentSessionState;
+            const waitModal = document.getElementById('customerWaitingApprovalModal');
+            const isWaitModalOpen = Boolean(waitModal && waitModal.style.display === 'flex');
+            const isPendingState = Boolean(sess && sess.session_mode === 'WAITING_APPROVAL' && (sess.has_pending || sess.is_caller_pending));
+            const expMs = (sess && sess.pending_expires_at ? Date.parse(sess.pending_expires_at) : 0) ||
+                window.__rfPendingApprovalExpiresAt ||
+                (window.__rfPendingApprovalStartedAt ? (window.__rfPendingApprovalStartedAt + (sec.approvalTimeoutSec * 1000)) : 0);
+            const withinApprovalWindow = expMs ? (Date.now() <= expMs) : true;
+
+            if (sec.requireFirstOrderApproval && (isPendingState || isWaitModalOpen) && withinApprovalWindow) {
+                return RF_POLL_APPROVAL_MS;
+            }
+
+            const billModal = document.getElementById('invoiceBillModal');
+            const isBillModalOpen = Boolean(billModal && billModal.style.display === 'flex');
+            const hasActiveSession = Boolean(
+                (sess && (sess.has_host || sess.has_pending || (sess.session_mode && sess.session_mode !== 'IDLE'))) ||
+                (Array.isArray(localLiveRunningBill) && localLiveRunningBill.length > 0) ||
+                isBillModalOpen
+            );
+            return hasActiveSession ? RF_POLL_ACTIVE_MS : RF_POLL_IDLE_MS;
+        }
+
+        function scheduleNextCustomerInvoicePoll(delayOverrideMs = null) {
+            if (window.__rfInvoicePollTimerId) {
+                clearTimeout(window.__rfInvoicePollTimerId);
+                window.__rfInvoicePollTimerId = null;
+            }
+            if (isOwnerWorkspaceActive() || !window.isCustomerQrValidated || !getCustomerQrToken()) return;
+            if (document.hidden || !navigator.onLine) {
+                rfDebugLog('Adaptive invoice poll paused (hidden or offline)');
+                return;
+            }
+
+            const waitMs = (typeof delayOverrideMs === 'number' && delayOverrideMs >= 0)
+                ? delayOverrideMs
+                : getCustomerAdaptivePollDelayMs();
+            const gen = (window.__rfInvoicePollGen || 0);
+            rfDebugLog(`Scheduling next customer invoice poll in ${waitMs} ms`);
+
+            window.__rfInvoicePollTimerId = setTimeout(async () => {
+                window.__rfInvoicePollTimerId = null;
+                if (gen !== (window.__rfInvoicePollGen || 0)) return;
+                if (isOwnerWorkspaceActive() || !window.isCustomerQrValidated || !getCustomerQrToken() || document.hidden || !navigator.onLine) return;
+
+                if (!window.__rfInvoicePollInFlight) {
+                    window.__rfInvoicePollInFlight = true;
+                    try {
+                        await refreshValidatedCustomerSessionSnapshot();
+                    } finally {
+                        window.__rfInvoicePollInFlight = false;
+                    }
+                }
+                if (gen === (window.__rfInvoicePollGen || 0)) {
+                    scheduleNextCustomerInvoicePoll();
+                }
+            }, waitMs);
+        }
+
+        function rescheduleCustomerAdaptivePoll(pollImmediately = false) {
+            window.__rfInvoicePollGen = (window.__rfInvoicePollGen || 0) + 1;
+            if (pollImmediately) {
+                scheduleNextCustomerInvoicePoll(0);
+            } else {
+                scheduleNextCustomerInvoicePoll();
+            }
+        }
+        window.rescheduleCustomerAdaptivePoll = rescheduleCustomerAdaptivePoll;
+
+        function ensureCustomerVisibilitySyncBound() {
+            if (window.__customerVisibilitySyncBound) return;
+            window.__customerVisibilitySyncBound = true;
+            window.hasMenuVisibilityRefreshBound = true;
+            const scheduleResumeSync = () => {
+                if (document.hidden || !navigator.onLine) {
+                    if (!isOwnerWorkspaceActive()) pauseAllCustomerPollingTimers();
+                    return;
+                }
+                if (typeof syncScheduledMenuAvailability === 'function') {
+                    syncScheduledMenuAvailability();
+                }
+                startCustomerTimedMenuScheduler();
+                if (!isOwnerWorkspaceActive() && window.isCustomerQrValidated && getCustomerQrToken()) {
+                    if (window.__rfVisibilityDebounceTimer) {
+                        clearTimeout(window.__rfVisibilityDebounceTimer);
+                    }
+                    window.__rfVisibilityDebounceTimer = setTimeout(() => {
+                        window.__rfVisibilityDebounceTimer = null;
+                        if (!document.hidden && navigator.onLine && !isOwnerWorkspaceActive() && window.isCustomerQrValidated && getCustomerQrToken()) {
+                            rescheduleCustomerAdaptivePoll(true);
+                        }
+                    }, 1500);
+                }
+            };
+            document.addEventListener('visibilitychange', scheduleResumeSync);
+            window.addEventListener('online', scheduleResumeSync);
+            window.addEventListener('offline', () => {
+                if (!isOwnerWorkspaceActive()) pauseAllCustomerPollingTimers();
+            });
         }
 
         async function initializeCustomerRealtimeTracker() {
@@ -10197,47 +11232,17 @@
                     try { await supabaseClient.removeChannel(ch); } catch (e) { }
                 }
 
+                pauseAllCustomerPollingTimers();
+
                 if (!window.isCustomerQrValidated || !getCustomerQrToken()) {
-                    if (window.customerSessionSyncTimer) {
-                        clearInterval(window.customerSessionSyncTimer);
-                        window.customerSessionSyncTimer = null;
-                    }
-                    if (window.customerConfigSyncTimer) {
-                        clearInterval(window.customerConfigSyncTimer);
-                        window.customerConfigSyncTimer = null;
-                    }
                     return;
                 }
 
-                if (!window.__customerVisibilitySyncBound) {
-                    window.__customerVisibilitySyncBound = true;
-                    document.addEventListener('visibilitychange', () => {
-                        if (!document.hidden && !isOwnerWorkspaceActive() && window.isCustomerQrValidated && getCustomerQrToken()) {
-                            refreshValidatedCustomerSessionSnapshot();
-                            refreshValidatedCustomerConfigSnapshot();
-                        }
-                    });
-                }
+                ensureCustomerVisibilitySyncBound();
 
-                if (window.customerBillModalRefreshTimer) {
-                    clearInterval(window.customerBillModalRefreshTimer);
-                }
-                window.customerBillModalRefreshTimer = setInterval(() => {
-                    const billModal = document.getElementById('invoiceBillModal');
-                    if (billModal && billModal.style.display === 'flex' && !document.hidden) {
-                        renderLiveCalculatedBill(true);
-                    }
-                }, 5000);
-
-                if (window.customerSessionSyncTimer) {
-                    clearInterval(window.customerSessionSyncTimer);
-                }
-                window.customerSessionSyncTimer = setInterval(refreshValidatedCustomerSessionSnapshot, 4000);
-
-                if (window.customerConfigSyncTimer) {
-                    clearInterval(window.customerConfigSyncTimer);
-                }
-                window.customerConfigSyncTimer = setInterval(refreshValidatedCustomerConfigSnapshot, 15000);
+                startCustomerTimedMenuScheduler();
+                window.__rfInvoicePollGen = (window.__rfInvoicePollGen || 0) + 1;
+                scheduleNextCustomerInvoicePoll();
             } finally {
                 window.__customerRealtimeInitInProgress = false;
             }
@@ -10379,9 +11384,11 @@
                     return;
                 }
 
-                // Resolve QR token exclusively on the server (never trust ?table= or ?floor= params)
+                // Resolve QR token via sessionStorage static cache or server RPC (never trust ?table= or ?floor= params)
                 let resolvedPayload = null;
+                let resolvedFromStaticCache = false;
                 const isMockOffline = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
+                pruneOtherQrStaticCaches(urlQr);
                 let knownSessId = '';
                 try { knownSessId = sessionStorage.getItem('rf_qr_sess_' + urlQr) || ''; } catch (e) { }
                 if (isMockOffline) {
@@ -10409,18 +11416,42 @@
                         }
                     } catch (e) { }
                 } else {
-                    const { data: rpcRes, error: rpcErr } = await supabaseClient.rpc('resolve_table_by_qr_token', {
-                        p_qr_token: urlQr,
-                        p_host_secret: knownSessId ? getCustomerClaimSecret(knownSessId) : ''
-                    });
-                    if (!rpcErr && rpcRes && rpcRes.success) {
-                        resolvedPayload = rpcRes;
-                    } else if (rpcRes) {
-                        resolvedPayload = rpcRes;
+                    const cachedStatic = readQrStaticCache(urlQr);
+                    if (cachedStatic) {
+                        resolvedPayload = {
+                            success: true,
+                            hotel_id: cachedStatic.hotel_id,
+                            table_id: cachedStatic.table_id,
+                            table_key: cachedStatic.table_key,
+                            floor_name: cachedStatic.floor_name || '',
+                            unit_id: cachedStatic.unit_id || '',
+                            section_type: cachedStatic.section_type || '',
+                            session: null
+                        };
+                        resolvedFromStaticCache = true;
+                        rfDebugLog('Resolved static table identity from sessionStorage cache:', cachedStatic.table_key);
+                    } else {
+                        const { data: rpcRes, error: rpcErr } = await supabaseClient.rpc('resolve_table_by_qr_token', {
+                            p_qr_token: urlQr,
+                            p_host_secret: knownSessId ? getCustomerClaimSecret(knownSessId) : ''
+                        });
+                        if (rpcRes) {
+                            updateServerTimeOffsetFromPayload(rpcRes);
+                        }
+                        if (!rpcErr && rpcRes && rpcRes.success) {
+                            resolvedPayload = rpcRes;
+                            writeQrStaticCache(urlQr, rpcRes);
+                        } else if (rpcRes) {
+                            resolvedPayload = rpcRes;
+                            if (rpcRes.code === 'INVALID_TABLE_TOKEN') {
+                                invalidateCustomerQrSessionCaches(urlQr);
+                            }
+                        }
                     }
                 }
 
                 if (!resolvedPayload || !resolvedPayload.success || !resolvedPayload.table_key || !resolvedPayload.hotel_id) {
+                    invalidateCustomerQrSessionCaches(urlQr);
                     hotelGlobalScopeID = '';
                     window.hotelGlobalScopeID = '';
                     clientCurrentActiveTable = '';
@@ -10466,27 +11497,28 @@
                     let badge = document.getElementById('liveCoinBadge');
                     if (badge) badge.innerText = maximumClaimedDisc + "%";
                 }
-                console.log("🎯 QR Token Resolved & Locked:", hotelGlobalScopeID, clientCurrentActiveTable);
+                rfDebugLog("QR Token Resolved & Locked:", hotelGlobalScopeID, clientCurrentActiveTable, resolvedFromStaticCache ? '(cached)' : '(rpc)');
             }
 
-            // 4. CLOUD CONFIG FETCH (Authenticated Owner uses table; Customer uses QR-scoped RPC)
+            // 4. CLOUD CONFIG FETCH (Customer renders instantly from 15m localStorage cache if valid; Owner queries DB)
             try {
                 let activeConfigRow = null;
                 const isMockOfflineCfg = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
 
                 if (!isOwnerWorkspaceActive() && !isMockOfflineCfg) {
-                    const { data: rpcCfg, error: rpcCfgErr } = await supabaseClient.rpc('get_customer_hotel_config', {
-                        p_qr_token: getCustomerQrToken()
-                    });
-                    if (!rpcCfgErr && rpcCfg && rpcCfg.success) {
-                        activeConfigRow = rpcCfg;
-                        window.__lastCustomerConfigSig = JSON.stringify({
-                            hotel_name: rpcCfg.hotel_name,
-                            menu_data: rpcCfg.menu_data,
-                            tax_data: rpcCfg.tax_data,
-                            rules_data: rpcCfg.rules_data,
-                            floors_data: rpcCfg.floors_data
-                        });
+                    const cachedMenuEntry = readMenuConfigCache(getCustomerQrToken());
+                    if (cachedMenuEntry && cachedMenuEntry.data) {
+                        rfDebugLog('Instant customer menu render from 15m localStorage cache');
+                        if (Number.isFinite(cachedMenuEntry.serverTimeOffsetMs) && (!window.rfServerTimeOffsetMs || window.rfServerTimeOffsetMs === 0)) {
+                            window.rfServerTimeOffsetMs = cachedMenuEntry.serverTimeOffsetMs;
+                        }
+                        window.__rfCachedConfigVersion = cachedMenuEntry.configVersion ?? null;
+                        activeConfigRow = cachedMenuEntry.data;
+                        applySanitizedCustomerConfigRow(activeConfigRow);
+                        if (typeof renderCustomerMenu === 'function') renderCustomerMenu();
+                        updateFrontEndClassificationLabels();
+                    } else {
+                        activeConfigRow = await refreshHotelConfig({ force: true, withJitter: false });
                     }
                 } else {
                     const { data, error } = await supabaseClient
@@ -10495,21 +11527,27 @@
                         .eq('id', hotelGlobalScopeID)
                         .limit(1);
                     if (!error) activeConfigRow = data?.[0] || null;
-                }
-
-                if (activeConfigRow) {
-                    applySanitizedCustomerConfigRow(activeConfigRow);
+                    if (activeConfigRow) {
+                        applySanitizedCustomerConfigRow(activeConfigRow);
+                    }
                 }
             } catch (err) {
                 console.error("Config fetch error:", err);
             }
 
             if (window.isCustomerQrValidated) {
-                await initializeCustomerRealtimeTracker();
                 try {
                     const invData = await fetchCustomerInvoiceViaRpc(clientCurrentActiveTable);
+                    if (invData && !invData.success && invData.code === 'INVALID_TABLE_TOKEN') {
+                        setCustomerQrLockState(true, 'Please scan the QR code on your table', invData.message);
+                        return;
+                    }
                     if (invData && invData.success && invData.session) {
                         const customerCloudRow = invData.session;
+                        window.__rfLastInvoiceStateSig = JSON.stringify({
+                            session: customerCloudRow,
+                            orders: Array.isArray(invData.orders) ? invData.orders.map(o => `${o.id}:${o.status}:${o.updated_at || ''}`) : []
+                        });
                         window.currentSessionState = customerCloudRow;
                         localLiveRunningBill = parseSafeBillArray(customerCloudRow.live_bill);
                         maximumClaimedDisc = Math.min(100, Math.max(0, parseInt(customerCloudRow.discount_claimed) || 0));
@@ -10536,6 +11574,7 @@
                 } catch (custSyncErr) {
                     console.log("Customer QR state sync fallback:", custSyncErr);
                 }
+                await initializeCustomerRealtimeTracker();
             }
 
             // 5. PURE CLOUD STATE SYNC FOR ALL TABLES (Authenticated Owner Workspace Only)
@@ -10660,17 +11699,20 @@
                 console.error("Structural engine alert execution handled:", renderError.message);
             }
 
-            // 🕒 60-Second Live Auto-Refresh Engine (Auto Stock In / Stock Out without page reload)
-            if (window.menuScheduleAutoRefreshTimer) {
-                clearInterval(window.menuScheduleAutoRefreshTimer);
-            }
-            window.menuScheduleAutoRefreshTimer = setInterval(syncScheduledMenuAvailability, 60000);
-
-            if (!window.hasMenuVisibilityRefreshBound) {
-                window.hasMenuVisibilityRefreshBound = true;
-                document.addEventListener('visibilitychange', () => {
+            // 🕒 20-Second Zero-DB Local Timed Menu Scheduler (auto-pauses when document.hidden)
+            if (typeof startCustomerTimedMenuScheduler === 'function') {
+                startCustomerTimedMenuScheduler();
+            } else {
+                if (window.menuScheduleAutoRefreshTimer) {
+                    clearInterval(window.menuScheduleAutoRefreshTimer);
+                }
+                window.menuScheduleAutoRefreshTimer = setInterval(() => {
                     if (!document.hidden) syncScheduledMenuAvailability();
-                });
+                }, 20000);
+            }
+
+            if (typeof ensureCustomerVisibilitySyncBound === 'function') {
+                ensureCustomerVisibilitySyncBound();
             }
 
             const createCatBtn = document.getElementById('create-category-btn');
@@ -11154,6 +12196,25 @@
             let siblingButtons = parentNode.querySelectorAll('.size-btn');
             siblingButtons.forEach(btn => btn.classList.remove('active'));
             btnElement.classList.add('active');
+            const card = parentNode.closest ? parentNode.closest('.menu-item[data-dish-key]') : null;
+            if (card) {
+                const dKey = String(card.getAttribute('data-dish-key') || '').trim();
+                if (dKey) {
+                    window.__rfPreservedMenuSelections = window.__rfPreservedMenuSelections || {};
+                    const qtyEl = card.querySelector('input[type="number"]');
+                    window.__rfPreservedMenuSelections[dKey] = {
+                        size: String(size || '').toLowerCase(),
+                        qty: qtyEl ? (parseInt(qtyEl.value, 10) || 1) : 1,
+                        hadInteraction: true
+                    };
+                    if (window.__rfFlaggedCartDishNames instanceof Set) {
+                        window.__rfFlaggedCartDishNames.delete(dKey);
+                        card.classList.remove('menu-item-flagged-stale');
+                        const badge = card.querySelector('.rf-stale-flag-badge');
+                        if (badge) badge.remove();
+                    }
+                }
+            }
         }
         // ===================================================================
         //  GLOBAL RULES SAVER: LOCKS TARGET VARIABLES CROSS-DEVICE
@@ -11321,6 +12382,7 @@
                     return false;
                 } else {
                     console.log("✅ Menu, Settings & Tables successfully saved to Supabase!");
+                    void purgeEdgeHotelMenuCache(currentActiveSaveId);
                     if (typeof updateFrontEndClassificationLabels === 'function') {
                         updateFrontEndClassificationLabels();
                     }
@@ -11332,6 +12394,41 @@
             }
         }
         window.uploadMenuToCloud = uploadMenuToCloud;
+
+        async function purgeEdgeHotelMenuCache(hotelId) {
+            try {
+                const edgeBase = (typeof getRfEdgeBaseUrl === 'function') ? getRfEdgeBaseUrl() : '';
+                const cleanHid = String(hotelId || hotelGlobalScopeID || '').trim();
+                if (!edgeBase || !cleanHid || cleanHid === 'Default_HQ_Arena') return false;
+                if (!supabaseClient || !supabaseClient.auth || (window.supabase && window.supabase._isOfflineMock)) return false;
+
+                const { data: sessData } = await supabaseClient.auth.getSession();
+                const accessToken = sessData && sessData.session ? sessData.session.access_token : '';
+                if (!accessToken) return false;
+
+                const controller = (typeof AbortController === 'function') ? new AbortController() : null;
+                const timer = controller ? setTimeout(() => controller.abort(), 3000) : null;
+                try {
+                    const res = await fetch(`${edgeBase}/api/purge-menu`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${accessToken}`
+                        },
+                        body: JSON.stringify({ hotel_id: cleanHid }),
+                        signal: controller ? controller.signal : undefined
+                    });
+                    rfDebugLog('Edge cache purge status:', res.status, cleanHid);
+                    return res.ok;
+                } finally {
+                    if (timer) clearTimeout(timer);
+                }
+            } catch (err) {
+                rfDebugLog('Edge cache purge skipped (non-blocking):', err && err.message ? err.message : err);
+                return false;
+            }
+        }
+        window.purgeEdgeHotelMenuCache = purgeEdgeHotelMenuCache;
 
         // ===================================================================
         // FIXED TASK 1: FORCES IMMEDIATE SYNCHRONOUS CLOUD persisted FLUSH
@@ -11457,6 +12554,10 @@
                             console.warn("Pre-logout config sync skipped:", preLogoutSaveErr.message);
                         } else {
                             console.log("💾 Guard Active: Scoped database rows persistent updates deployed before session exit.");
+                            await Promise.race([
+                                purgeEdgeHotelMenuCache(hotelGlobalScopeID),
+                                new Promise(resolve => setTimeout(resolve, 800))
+                            ]);
                         }
                     } catch (syncErr) {
                         console.warn("Pre-logout sync exception:", syncErr);
@@ -11493,6 +12594,15 @@
                 if (window.billingRoomPinsChannel) {
                     try { await supabaseClient.removeChannel(window.billingRoomPinsChannel); } catch (e) { }
                     window.billingRoomPinsChannel = null;
+                }
+                if (typeof kdsRealtimeChannelInstance !== 'undefined' && kdsRealtimeChannelInstance) {
+                    const kdsCh = kdsRealtimeChannelInstance;
+                    kdsRealtimeChannelInstance = null;
+                    try { await supabaseClient.removeChannel(kdsCh); } catch (e) { }
+                }
+                if (typeof kdsClockIntervalTimerId !== 'undefined' && kdsClockIntervalTimerId) {
+                    clearInterval(kdsClockIntervalTimerId);
+                    kdsClockIntervalTimerId = null;
                 }
                 isKDSActive = false;
                 if (typeof releaseKdsScreenWakeLock === 'function') {
@@ -11745,14 +12855,18 @@
         }
 
         async function subscribeKdsRealtimeChannel() {
-            await ensureFreshRealtimeAuthToken(false);
-
             // 🛡️ SAFE WEBSOCKET TEARDOWN
             if (kdsRealtimeChannelInstance) {
                 const prevKds = kdsRealtimeChannelInstance;
                 kdsRealtimeChannelInstance = null;
                 try { await supabaseClient.removeChannel(prevKds); } catch (e) { }
             }
+
+            if ((typeof isOwnerWorkspaceActive === 'function' && !isOwnerWorkspaceActive()) || !isKDSActive) {
+                return;
+            }
+
+            await ensureFreshRealtimeAuthToken(false);
 
             kdsRealtimeChannelInstance = supabaseClient
                 .channel('kds-live-stream-channel-' + hotelGlobalScopeID)

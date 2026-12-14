@@ -1924,6 +1924,130 @@
         }
         window.getScopedGameStorageKey = getScopedGameStorageKey;
 
+        window.RF_DEBUG = false;
+        window.RF_EDGE_BASE_URL = "";
+        function getRfEdgeBaseUrl() {
+            return String(window.RF_EDGE_BASE_URL || '').trim().replace(/\/+$/, '');
+        }
+        window.getRfEdgeBaseUrl = getRfEdgeBaseUrl;
+        function rfDebugLog(...args) {
+            if (window.RF_DEBUG) {
+                console.log('[RestroFlow Arcade]', ...args);
+            }
+        }
+        window.rfDebugLog = rfDebugLog;
+
+        const RF_MENU_CACHE_TTL_MS = 15 * 60 * 1000;
+        window.rfServerTimeOffsetMs = Number.isFinite(window.rfServerTimeOffsetMs) ? window.rfServerTimeOffsetMs : 0;
+
+        function updateGameServerTimeOffsetFromPayload(payload, responseHeaders = null) {
+            try {
+                if (payload && payload.server_time !== undefined && payload.server_time !== null && payload.server_time !== '') {
+                    const sMs = typeof payload.server_time === 'number' ? payload.server_time : Date.parse(String(payload.server_time));
+                    if (Number.isFinite(sMs) && sMs > 0) {
+                        window.rfServerTimeOffsetMs = sMs - Date.now();
+                        return window.rfServerTimeOffsetMs;
+                    }
+                }
+                if (responseHeaders && typeof responseHeaders.get === 'function') {
+                    const hdrDate = responseHeaders.get('date') || responseHeaders.get('Date');
+                    if (hdrDate) {
+                        const hMs = Date.parse(hdrDate);
+                        if (Number.isFinite(hMs) && hMs > 0) {
+                            window.rfServerTimeOffsetMs = hMs - Date.now();
+                        }
+                    }
+                }
+            } catch (e) { }
+            return window.rfServerTimeOffsetMs;
+        }
+
+        function readGameQrStaticCache(qrToken) {
+            const qt = String(qrToken || '').trim();
+            if (!qt) return null;
+            try {
+                const parsed = safeJsonParse(sessionStorage.getItem('rf_qr_static_v1_' + qt), null);
+                if (!parsed || typeof parsed !== 'object') return null;
+                if (String(parsed.qr_token || '') !== qt || !parsed.hotel_id || !parsed.table_id || !parsed.table_key) return null;
+                return parsed;
+            } catch (e) { return null; }
+        }
+
+        function pruneOtherGameQrStaticCaches(activeQrToken) {
+            const activeStatic = activeQrToken ? ('rf_qr_static_v1_' + activeQrToken) : '';
+            const activeSess = activeQrToken ? ('rf_qr_sess_' + activeQrToken) : '';
+            try {
+                Object.keys(sessionStorage).forEach(k => {
+                    if ((k.startsWith('rf_qr_static_v1_') && k !== activeStatic) || (k.startsWith('rf_qr_sess_') && k !== activeSess)) {
+                        sessionStorage.removeItem(k);
+                    }
+                });
+            } catch (e) { }
+        }
+
+        function writeGameQrStaticCache(qrToken, payload) {
+            const qt = String(qrToken || '').trim();
+            if (!qt || !payload || !payload.hotel_id || !payload.table_id || !payload.table_key) return;
+            pruneOtherGameQrStaticCaches(qt);
+            try {
+                sessionStorage.setItem('rf_qr_static_v1_' + qt, JSON.stringify({
+                    qr_token: qt,
+                    hotel_id: String(payload.hotel_id).trim(),
+                    table_id: String(payload.table_id).trim(),
+                    unit_id: String(payload.unit_id || '').trim(),
+                    table_key: String(payload.table_key).trim(),
+                    floor_name: String(payload.floor_name || '').trim(),
+                    section_type: String(payload.section_type || '').trim(),
+                    cachedAt: Date.now()
+                }));
+            } catch (e) { }
+        }
+
+        function invalidateGameQrCaches(qrToken) {
+            const qt = String(qrToken || window.validatedGameQrToken || '').trim();
+            try {
+                if (qt) {
+                    sessionStorage.removeItem('rf_qr_static_v1_' + qt);
+                    sessionStorage.removeItem('rf_qr_sess_' + qt);
+                    localStorage.removeItem('rf_menu_cache_v1_' + qt);
+                } else {
+                    Object.keys(sessionStorage).forEach(k => {
+                        if (k.startsWith('rf_qr_static_v1_') || k.startsWith('rf_qr_sess_')) sessionStorage.removeItem(k);
+                    });
+                    Object.keys(localStorage).forEach(k => {
+                        if (k.startsWith('rf_menu_cache_v1_')) localStorage.removeItem(k);
+                    });
+                }
+            } catch (e) { }
+            window.__rfGameCachedConfigVersion = null;
+        }
+
+        function readGameMenuCache(qrToken) {
+            const qt = String(qrToken || '').trim();
+            if (!qt) return null;
+            try {
+                const parsed = safeJsonParse(localStorage.getItem('rf_menu_cache_v1_' + qt), null);
+                if (!parsed || typeof parsed !== 'object' || !parsed.data || typeof parsed.fetchedAt !== 'number') return null;
+                if ((Date.now() - parsed.fetchedAt) >= RF_MENU_CACHE_TTL_MS) return null;
+                return parsed;
+            } catch (e) { return null; }
+        }
+
+        function writeGameMenuCache(qrToken, rpcCfg) {
+            const qt = String(qrToken || '').trim();
+            if (!qt || !rpcCfg || typeof rpcCfg !== 'object') return;
+            const cfgVersion = (rpcCfg.config_version !== undefined && rpcCfg.config_version !== null) ? rpcCfg.config_version : null;
+            window.__rfGameCachedConfigVersion = cfgVersion;
+            try {
+                localStorage.setItem('rf_menu_cache_v1_' + qt, JSON.stringify({
+                    data: rpcCfg,
+                    fetchedAt: Date.now(),
+                    configVersion: cfgVersion,
+                    serverTimeOffsetMs: Number.isFinite(window.rfServerTimeOffsetMs) ? window.rfServerTimeOffsetMs : 0
+                }));
+            } catch (e) { }
+        }
+
         //SUPABASE CLIENT TOP-LEVEL INITIALIZATION
         const SUPABASE_URL = "https://dintuoiiaynpcxzwjxhf.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRpbnR1b2lpYXlucGN4endqeGhmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxMzAwNzAsImV4cCI6MjA5NTcwNjA3MH0.C3SSyuVl303mt77c3ZU57HPTZMAcDZGorXBe3Ep99Yw";
@@ -2404,6 +2528,17 @@
             }
         }
 
+        function getGameHostClaimSecret(sessionTableId = null) {
+            const tid = String(sessionTableId || window.validatedGameSessionTableId || '').trim();
+            if (!tid) return '';
+            try {
+                return String(sessionStorage.getItem('rf_cs_' + tid) || '').trim();
+            } catch (e) {
+                return '';
+            }
+        }
+        window.getGameHostClaimSecret = getGameHostClaimSecret;
+
         // ===================================================================
         // SERVER-ISSUED ARCADE RUN TOKEN MANAGER (Part 2 Anti-Replay)
         // ===================================================================
@@ -2412,6 +2547,7 @@
             const qrToken = String(window.validatedGameQrToken || '').trim();
             const hotelId = String(window.hotelGlobalScopeID || '').trim();
             const tableId = String(window.validatedGameSessionTableId || '').trim();
+            const hostSecret = getGameHostClaimSecret(tableId);
             const client = window.supabaseClient;
 
             if (!gameKey || !window.isGameQrValidated || !qrToken || !hotelId || hotelId === 'Default_HQ_Arena' || !tableId) {
@@ -2424,19 +2560,29 @@
                 return window.__arcadeRunStartPromise;
             }
 
+            window.lastArcadeStartErrorCode = '';
+            window.lastArcadeStartErrorMessage = '';
             window.__arcadeRunStartKey = gameKey;
             window.__arcadeRunStartPromise = (async () => {
                 try {
                     const { data: runRes, error: runErr } = await client.rpc('start_arcade_session', {
                         p_qr_token: qrToken,
-                        p_game_key: gameKey
+                        p_game_key: gameKey,
+                        p_host_secret: hostSecret
                     });
+                    if (!runErr && runRes && runRes.code === 'INVALID_TABLE_TOKEN' && typeof invalidateGameQrCaches === 'function') {
+                        invalidateGameQrCaches(qrToken);
+                    }
                     if (!runErr && runRes && runRes.success && runRes.run_token) {
                         if (window.__arcadeRunStartKey === gameKey) {
                             window.currentArcadeRunToken = String(runRes.run_token).trim();
                             window.currentArcadeRunGameKey = gameKey;
                         }
                         return window.currentArcadeRunToken || '';
+                    }
+                    if (!runErr && runRes && !runRes.success) {
+                        window.lastArcadeStartErrorCode = String(runRes.code || '');
+                        window.lastArcadeStartErrorMessage = String(runRes.message || '');
                     }
                     return '';
                 } catch (err) {
@@ -2734,6 +2880,8 @@
                 };
 
                 const failGameQrClosed = (msgText) => {
+                    const prevQr = String(window.validatedGameQrToken || urlParamsGame.get('qr') || '').trim();
+                    if (prevQr) invalidateGameQrCaches(prevQr);
                     window.isGameQrValidated = false;
                     window.validatedGameQrToken = '';
                     window.validatedGameSessionTableId = '';
@@ -2771,6 +2919,8 @@
 
                     const isMockOffline = !client || (window.supabase && window.supabase._isOfflineMock);
                     let resolvedPayload = null;
+                    let resolvedFromStaticCache = false;
+                    pruneOtherGameQrStaticCaches(qrToken);
 
                     if (isMockOffline) {
                         let matched = null;
@@ -2793,15 +2943,34 @@
                             };
                         }
                     } else {
-                        const { data: rpcRes, error: rpcErr } = await client.rpc('resolve_table_by_qr_token', {
-                            p_qr_token: qrToken
-                        });
-                        if (!rpcErr && rpcRes) {
-                            resolvedPayload = rpcRes;
+                        const staticCached = readGameQrStaticCache(qrToken);
+                        if (staticCached) {
+                            resolvedPayload = {
+                                success: true,
+                                hotel_id: staticCached.hotel_id,
+                                table_id: staticCached.table_id,
+                                table_key: staticCached.table_key,
+                                floor_name: staticCached.floor_name || '',
+                                unit_id: staticCached.unit_id || '',
+                                section_type: staticCached.section_type || '',
+                                session: null
+                            };
+                            resolvedFromStaticCache = true;
+                            rfDebugLog('Resolved static game QR identity from sessionStorage cache:', staticCached.table_key);
+                        } else {
+                            const { data: rpcRes, error: rpcErr } = await client.rpc('resolve_table_by_qr_token', {
+                                p_qr_token: qrToken
+                            });
+                            if (rpcRes) updateGameServerTimeOffsetFromPayload(rpcRes);
+                            if (!rpcErr && rpcRes) {
+                                resolvedPayload = rpcRes;
+                                if (rpcRes.success) writeGameQrStaticCache(qrToken, rpcRes);
+                            }
                         }
                     }
 
                     if (!resolvedPayload || !resolvedPayload.success || !resolvedPayload.table_id || !resolvedPayload.hotel_id) {
+                        invalidateGameQrCaches(qrToken);
                         failGameQrClosed('🔒 Invalid or expired table QR code. Please scan your table QR standee.');
                         return false;
                     }
@@ -2816,50 +2985,114 @@
 
                     stripGameForgedParams(qrToken);
 
-                    const refreshGameRulesViaRpc = async () => {
-                        if (!client || isMockOffline || !window.isGameQrValidated || !window.validatedGameQrToken || !window.hotelGlobalScopeID) return;
-                        try {
-                            const { data: rpcCfg, error: rpcCfgErr } = await client.rpc('get_customer_hotel_config', {
-                                p_qr_token: window.validatedGameQrToken
-                            });
-                            if (rpcCfgErr || !rpcCfg) return;
-                            if (!rpcCfg.success) {
-                                if (rpcCfg.code === 'INVALID_TABLE_TOKEN') {
-                                    failGameQrClosed('🔒 Invalid or expired table QR code. Please scan your table QR standee.');
+                    const applyGameConfigPayload = (cfgObj) => {
+                        if (!cfgObj || typeof cfgObj !== 'object') return;
+                        if (cfgObj.rules_data) {
+                            let cloudRules = typeof cfgObj.rules_data === 'string'
+                                ? safeJsonParse(cfgObj.rules_data, null)
+                                : cfgObj.rules_data;
+                            if (cloudRules && typeof cloudRules === 'object' && !Array.isArray(cloudRules)) {
+                                window.rules = Object.assign(window.rules || {}, cloudRules);
+                                rules = window.rules;
+                                const scopedRulesSaveKey = getScopedGameStorageKey('gameRulesConfig', window.hotelGlobalScopeID);
+                                if (scopedRulesSaveKey) {
+                                    localStorage.setItem(scopedRulesSaveKey, JSON.stringify(rules));
                                 }
-                                return;
+                                if (typeof refreshDiscountRulesUI === 'function') refreshDiscountRulesUI();
                             }
-                            if (rpcCfg.rules_data) {
-                                let cloudRules = typeof rpcCfg.rules_data === 'string'
-                                    ? safeJsonParse(rpcCfg.rules_data, null)
-                                    : rpcCfg.rules_data;
-                                if (cloudRules && typeof cloudRules === 'object' && !Array.isArray(cloudRules)) {
-                                    window.rules = Object.assign(window.rules || {}, cloudRules);
-                                    rules = window.rules;
-                                    const scopedRulesSaveKey = getScopedGameStorageKey('gameRulesConfig', window.hotelGlobalScopeID);
-                                    if (scopedRulesSaveKey) {
-                                        localStorage.setItem(scopedRulesSaveKey, JSON.stringify(rules));
-                                    }
-                                    if (typeof refreshDiscountRulesUI === 'function') refreshDiscountRulesUI();
-                                }
-                            }
-                        } catch (cfgPollErr) {
-                            console.warn('Game rules RPC fetch warning:', cfgPollErr);
                         }
                     };
 
+                    const refreshGameRulesViaRpc = async ({ force = false, withJitter = false } = {}) => {
+                        if (!client || isMockOffline || !window.isGameQrValidated || !window.validatedGameQrToken || !window.hotelGlobalScopeID) return;
+                        const activeQr = window.validatedGameQrToken;
+                        if (!force) {
+                            const cachedEntry = readGameMenuCache(activeQr);
+                            if (cachedEntry && cachedEntry.data) {
+                                rfDebugLog('Loaded game rules from shared 15m localStorage cache');
+                                window.__rfGameCachedConfigVersion = cachedEntry.configVersion ?? null;
+                                applyGameConfigPayload(cachedEntry.data);
+                                return cachedEntry.data;
+                            }
+                        }
+                        if (window.__rfGameConfigFetchPromise) return window.__rfGameConfigFetchPromise;
+                        window.__rfGameConfigFetchPromise = (async () => {
+                            try {
+                                if (withJitter) {
+                                    const jitterMs = 500 + Math.floor(Math.random() * 2501);
+                                    await new Promise(r => setTimeout(r, jitterMs));
+                                }
+                                let rpcCfg = null;
+                                let rpcCfgErr = null;
+                                const edgeBase = (typeof getRfEdgeBaseUrl === 'function') ? getRfEdgeBaseUrl() : '';
+                                if (edgeBase) {
+                                    const controller = (typeof AbortController === 'function') ? new AbortController() : null;
+                                    const tid = controller ? setTimeout(() => controller.abort(), 3500) : null;
+                                    try {
+                                        const edgeUrl = new URL(`${edgeBase}/api/menu-config`);
+                                        edgeUrl.searchParams.set('qr', activeQr);
+                                        if (window.hotelGlobalScopeID) {
+                                            edgeUrl.searchParams.set('hotel_id', window.hotelGlobalScopeID);
+                                        }
+                                        const edgeRes = await fetch(edgeUrl.toString(), {
+                                            method: 'GET',
+                                            headers: { 'Accept': 'application/json' },
+                                            signal: controller ? controller.signal : undefined
+                                        });
+                                        if (!edgeRes.ok) throw new Error(`Edge HTTP ${edgeRes.status}`);
+                                        const edgePayload = await edgeRes.json();
+                                        if (!edgePayload || typeof edgePayload !== 'object') throw new Error('Invalid Edge JSON');
+                                        updateGameServerTimeOffsetFromPayload(edgePayload, edgeRes.headers);
+                                        if (edgePayload.success === true || edgePayload.code === 'INVALID_TABLE_TOKEN') {
+                                            rpcCfg = edgePayload;
+                                        } else {
+                                            throw new Error(`Edge non-success: ${edgePayload.code || 'UNKNOWN'}`);
+                                        }
+                                    } catch (edgeErr) {
+                                        rfDebugLog('Game Edge config fetch failed, falling back to Supabase RPC:', edgeErr && edgeErr.message ? edgeErr.message : edgeErr);
+                                    } finally {
+                                        if (tid) clearTimeout(tid);
+                                    }
+                                }
+                                if (!rpcCfg) {
+                                    const fallbackOut = await client.rpc('get_customer_hotel_config', {
+                                        p_qr_token: activeQr
+                                    });
+                                    rpcCfg = fallbackOut ? fallbackOut.data : null;
+                                    rpcCfgErr = fallbackOut ? fallbackOut.error : null;
+                                    if (rpcCfg) updateGameServerTimeOffsetFromPayload(rpcCfg);
+                                }
+                                if (rpcCfgErr || !rpcCfg) return null;
+                                if (!rpcCfg.success) {
+                                    if (rpcCfg.code === 'INVALID_TABLE_TOKEN') {
+                                        failGameQrClosed('🔒 Invalid or expired table QR code. Please scan your table QR standee.');
+                                    }
+                                    return null;
+                                }
+                                writeGameMenuCache(activeQr, rpcCfg);
+                                applyGameConfigPayload(rpcCfg);
+                                return rpcCfg;
+                            } catch (cfgPollErr) {
+                                console.warn('Game rules RPC fetch warning:', cfgPollErr);
+                                return null;
+                            } finally {
+                                window.__rfGameConfigFetchPromise = null;
+                            }
+                        })();
+                        return window.__rfGameConfigFetchPromise;
+                    };
+
                     if (client && !isMockOffline) {
-                        await refreshGameRulesViaRpc();
-                        console.log('Cloud rules loaded into game.html via RPC');
-                        if (window.gameConfigRefreshTimer) clearInterval(window.gameConfigRefreshTimer);
-                        window.gameConfigRefreshTimer = setInterval(() => {
-                            if (!document.hidden) refreshGameRulesViaRpc();
-                        }, 15000);
-                        if (!window.__gameVisibilityConfigBound) {
-                            window.__gameVisibilityConfigBound = true;
-                            document.addEventListener('visibilitychange', () => {
-                                if (!document.hidden) refreshGameRulesViaRpc();
-                            });
+                        const cachedGameMenu = readGameMenuCache(qrToken);
+                        if (cachedGameMenu && cachedGameMenu.data) {
+                            window.__rfGameCachedConfigVersion = cachedGameMenu.configVersion ?? null;
+                            applyGameConfigPayload(cachedGameMenu.data);
+                        } else {
+                            await refreshGameRulesViaRpc({ force: true, withJitter: false });
+                        }
+                        if (window.gameConfigRefreshTimer) {
+                            clearInterval(window.gameConfigRefreshTimer);
+                            window.gameConfigRefreshTimer = null;
                         }
                     }
 
@@ -2870,15 +3103,44 @@
                         }
                     }
 
-                    if (resolvedPayload.session) {
+                    let sessionForDiscount = resolvedPayload.session || null;
+                    if (client && !isMockOffline && (resolvedFromStaticCache || !sessionForDiscount)) {
+                        try {
+                            const hostSec = getGameHostClaimSecret(resolvedPayload.table_id);
+                            const { data: invRes } = await client.rpc('get_customer_table_invoice', {
+                                p_qr_token: qrToken,
+                                p_host_secret: hostSec
+                            });
+                            if (invRes) {
+                                updateGameServerTimeOffsetFromPayload(invRes);
+                                if (invRes.code === 'INVALID_TABLE_TOKEN') {
+                                    failGameQrClosed('🔒 Invalid or expired table QR code. Please scan your table QR standee.');
+                                    return false;
+                                }
+                                if (invRes.success) {
+                                    sessionForDiscount = invRes.session || null;
+                                    if (invRes.config_version !== undefined && invRes.config_version !== null) {
+                                        const curVer = window.__rfGameCachedConfigVersion ?? null;
+                                        if (curVer === null || curVer === undefined || String(curVer) !== String(invRes.config_version)) {
+                                            refreshGameRulesViaRpc({ force: true, withJitter: true });
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (invErr) {
+                            rfDebugLog('Game invoice sync fallback:', invErr);
+                        }
+                    }
+
+                    if (sessionForDiscount) {
                         const compositeKey = resolvedPayload.table_id;
-                        let rawCloudDisc = parseInt(resolvedPayload.session.discount_claimed, 10);
+                        let rawCloudDisc = parseInt(sessionForDiscount.discount_claimed, 10);
                         let cloudDiscount = Number.isFinite(rawCloudDisc) ? Math.min(100, Math.max(0, rawCloudDisc)) : 0;
                         maximumClaimedDisc = cloudDiscount;
                         window.maximumClaimedDisc = cloudDiscount;
                         const badge = document.getElementById('liveCoinBadge');
                         if (badge) badge.innerText = cloudDiscount + '%';
-                        console.log(`🔐 Cloud discount loaded for ${compositeKey}: ${cloudDiscount}%`);
+                        rfDebugLog(`Cloud discount loaded for ${compositeKey}: ${cloudDiscount}%`);
                     }
                     return true;
                 } catch (err) {
@@ -2933,11 +3195,13 @@
                         p_qr_token: qrToken,
                         p_requested_pct: cleanDiscount,
                         p_game_key: resolvedGameKey,
-                        p_run_token: runToken
+                        p_run_token: runToken,
+                        p_host_secret: getGameHostClaimSecret(compositeTableKey)
                     });
 
                     if (error || !rpcRes || !rpcRes.success) {
                         if (rpcRes && rpcRes.code === 'INVALID_TABLE_TOKEN') {
+                            if (typeof invalidateGameQrCaches === 'function') invalidateGameQrCaches(qrToken);
                             window.isGameQrValidated = false;
                             window.validatedGameQrToken = '';
                             if (typeof showOnScreenNotification === 'function') {
@@ -3020,15 +3284,24 @@
                     if (!runToken && typeof window.startArcadeGameRunSession === 'function') {
                         runToken = String(await window.startArcadeGameRunSession(resolvedGameKey) || '').trim();
                     }
+                    if (!runToken) {
+                        const blockMsg = String(window.lastArcadeStartErrorMessage || 'Could not start verified arcade reward session.');
+                        if (typeof showOnScreenNotification === 'function') {
+                            showOnScreenNotification('🔒 ' + blockMsg);
+                        }
+                        return;
+                    }
                     const { data: rpcRes, error: rpcErr } = await client.rpc('claim_arcade_game_discount', {
                         p_qr_token: qrToken,
                         p_requested_pct: earnedPercent,
                         p_game_key: resolvedGameKey,
-                        p_run_token: runToken
+                        p_run_token: runToken,
+                        p_host_secret: getGameHostClaimSecret(compositeTableKey)
                     });
 
                     if (rpcErr || !rpcRes || !rpcRes.success) {
                         if (rpcRes && rpcRes.code === 'INVALID_TABLE_TOKEN') {
+                            if (typeof invalidateGameQrCaches === 'function') invalidateGameQrCaches(qrToken);
                             window.isGameQrValidated = false;
                             window.validatedGameQrToken = '';
                         } else if (rpcRes && (rpcRes.code === 'RUN_TOKEN_USED' || rpcRes.code === 'RUN_TOKEN_EXPIRED')) {

@@ -1,0 +1,6 @@
+node_modules/
+cloudflare-worker/node_modules/
+cloudflare-worker/.wrangler/
+.wrangler/
+supabase/.temp/
+strix_runs/
