@@ -2253,6 +2253,158 @@
             border: none;
             cursor: pointer;
         }
+
+        /* ================================================================= */
+        /* ⏳ CUSTOMER QR SKELETON & ADMIN CIRCULAR LOADER OVERLAY           */
+        /* ================================================================= */
+        @keyframes rfSkeletonShimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        @keyframes rfSpinCircle {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .rf-skel-line,
+        .rf-skel-block {
+            background: linear-gradient(90deg, #e7e4d6 25%, #f5f2e6 50%, #e7e4d6 75%);
+            background-size: 200% 100%;
+            animation: rfSkeletonShimmer 1.35s ease-in-out infinite;
+        }
+
+        #customerQrSkeletonScreen {
+            display: none;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .rf-skel-header {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .rf-skel-tabs {
+            display: flex;
+            gap: 8px;
+            margin: 15px 0;
+            overflow: hidden;
+            width: 100%;
+        }
+
+        .rf-skel-tab {
+            height: 35px;
+            border-radius: 20px;
+            background: #ffffff;
+            border: 1px solid #e2dfd1;
+            padding: 7px 12px;
+            box-sizing: border-box;
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+        }
+
+        .rf-skel-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 16px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .rf-skel-card {
+            background: #ffffff;
+            padding: 16px;
+            border-radius: 14px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.03);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-sizing: border-box;
+        }
+
+        .rf-skel-sizes {
+            display: flex;
+            gap: 6px;
+            margin: 4px 0 2px 0;
+        }
+
+        #adminCircleLoader {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 5000;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .rf-circle-loader-card {
+            background: #ffffff;
+            color: var(--dark-charcoal);
+            border-radius: 20px;
+            padding: 26px 30px;
+            min-width: 240px;
+            max-width: 320px;
+            text-align: center;
+            box-shadow: 0 20px 45px rgba(15, 23, 42, 0.28);
+            border: 1px solid rgba(44, 62, 80, 0.08);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            box-sizing: border-box;
+        }
+
+        .rf-circle-spinner {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 4px solid rgba(44, 62, 80, 0.14);
+            border-top-color: var(--neon-green);
+            border-right-color: var(--dark-charcoal);
+            animation: rfSpinCircle 0.8s linear infinite;
+        }
+
+        .rf-circle-loader-title {
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--dark-charcoal);
+            letter-spacing: -0.2px;
+        }
+
+        .rf-circle-loader-text {
+            font-size: 13px;
+            font-weight: 600;
+            color: #64748b;
+            line-height: 1.4;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .rf-skel-line,
+            .rf-skel-block {
+                animation: none;
+            }
+            .rf-circle-spinner {
+                animation-duration: 1.8s;
+            }
+        }
+
+        @media print {
+            #customerQrSkeletonScreen,
+            #adminCircleLoader {
+                display: none !important;
+            }
+        }
     </style>
 </head>
 
@@ -2261,6 +2413,14 @@
 
     <div id="customToastNotification"
         style="position: fixed; top: 20px; left: 50%; transform: translateX(-50%); max-width: 340px; width: 88%; text-align: center; background: #2c3e50; color: white; padding: 15px 20px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); z-index: 99999; display: none; font-weight: 600; font-size: 14px; border-left: 6px solid #2ecc71; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
+    </div>
+
+    <div id="adminCircleLoader" class="no-print" role="status" aria-live="polite" aria-busy="true" style="display: none;">
+        <div class="rf-circle-loader-card">
+            <div class="rf-circle-spinner" aria-hidden="true"></div>
+            <div class="rf-circle-loader-title">RestroFlow Admin</div>
+            <div id="adminCircleLoaderText" class="rf-circle-loader-text">Loading Admin dashboard...</div>
+        </div>
     </div>
 
 
@@ -2467,7 +2627,7 @@
             <div class="floating-btn bill-btn" onclick="renderLiveCalculatedBill()" title="Check Invoice Bill">🧾</div>
         </div>
         <div class="discount-badge" id="liveCoinBadge" onclick="openDiscountSheet()">0%</div>
-        <div
+        <div id="customerHeaderContent"
             style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; margin-bottom: 20px; width: 100%; background: transparent;">
 
             <img src="favicon.png" alt="RestroFlow Premium Logo"
@@ -2488,6 +2648,120 @@
                 style="font-size: 16px; font-weight: bold; color: var(--tbl-orange); margin: 4px 0 0 0; padding: 0;">
                 Table T1</h3>
             <div id="customerSecurityStatusBanner"></div>
+        </div>
+
+        <div id="customerQrSkeletonScreen" class="no-print" aria-hidden="true" style="display: none;">
+            <div class="rf-skel-header">
+                <div class="rf-skel-block" style="width: 84px; height: 84px; border-radius: 20px;"></div>
+                <div class="rf-skel-line" style="width: 190px; height: 24px; border-radius: 10px;"></div>
+                <div class="rf-skel-line" style="width: 120px; height: 16px; border-radius: 8px;"></div>
+                <div class="rf-skel-line" style="width: 210px; height: 26px; border-radius: 999px;"></div>
+            </div>
+            <div class="rf-skel-tabs">
+                <div class="rf-skel-tab"><div class="rf-skel-line" style="width: 62px; height: 13px; border-radius: 8px;"></div></div>
+                <div class="rf-skel-tab"><div class="rf-skel-line" style="width: 74px; height: 13px; border-radius: 8px;"></div></div>
+                <div class="rf-skel-tab"><div class="rf-skel-line" style="width: 58px; height: 13px; border-radius: 8px;"></div></div>
+                <div class="rf-skel-tab"><div class="rf-skel-line" style="width: 68px; height: 13px; border-radius: 8px;"></div></div>
+                <div class="rf-skel-tab"><div class="rf-skel-line" style="width: 54px; height: 13px; border-radius: 8px;"></div></div>
+            </div>
+            <div class="rf-skel-grid">
+                <div class="rf-skel-card">
+                    <div class="dish-main-info">
+                        <div class="dish-photo-frame rf-skel-block" style="border: none; flex-shrink: 0;"></div>
+                        <div class="dish-details" style="flex: 1; gap: 8px; display: flex; flex-direction: column;">
+                            <div class="rf-skel-line" style="width: 72%; height: 16px; border-radius: 6px;"></div>
+                            <div class="rf-skel-line" style="width: 48%; height: 12px; border-radius: 6px;"></div>
+                            <div class="rf-skel-line" style="width: 64px; height: 20px; border-radius: 8px;"></div>
+                        </div>
+                    </div>
+                    <div class="rf-skel-sizes">
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                    </div>
+                    <div class="rf-skel-line" style="width: 100%; height: 40px; border-radius: 10px;"></div>
+                </div>
+                <div class="rf-skel-card">
+                    <div class="dish-main-info">
+                        <div class="dish-photo-frame rf-skel-block" style="border: none; flex-shrink: 0;"></div>
+                        <div class="dish-details" style="flex: 1; gap: 8px; display: flex; flex-direction: column;">
+                            <div class="rf-skel-line" style="width: 68%; height: 16px; border-radius: 6px;"></div>
+                            <div class="rf-skel-line" style="width: 52%; height: 12px; border-radius: 6px;"></div>
+                            <div class="rf-skel-line" style="width: 60px; height: 20px; border-radius: 8px;"></div>
+                        </div>
+                    </div>
+                    <div class="rf-skel-sizes">
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                    </div>
+                    <div class="rf-skel-line" style="width: 100%; height: 40px; border-radius: 10px;"></div>
+                </div>
+                <div class="rf-skel-card">
+                    <div class="dish-main-info">
+                        <div class="dish-photo-frame rf-skel-block" style="border: none; flex-shrink: 0;"></div>
+                        <div class="dish-details" style="flex: 1; gap: 8px; display: flex; flex-direction: column;">
+                            <div class="rf-skel-line" style="width: 76%; height: 16px; border-radius: 6px;"></div>
+                            <div class="rf-skel-line" style="width: 44%; height: 12px; border-radius: 6px;"></div>
+                            <div class="rf-skel-line" style="width: 68px; height: 20px; border-radius: 8px;"></div>
+                        </div>
+                    </div>
+                    <div class="rf-skel-sizes">
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                    </div>
+                    <div class="rf-skel-line" style="width: 100%; height: 40px; border-radius: 10px;"></div>
+                </div>
+                <div class="rf-skel-card">
+                    <div class="dish-main-info">
+                        <div class="dish-photo-frame rf-skel-block" style="border: none; flex-shrink: 0;"></div>
+                        <div class="dish-details" style="flex: 1; gap: 8px; display: flex; flex-direction: column;">
+                            <div class="rf-skel-line" style="width: 65%; height: 16px; border-radius: 6px;"></div>
+                            <div class="rf-skel-line" style="width: 55%; height: 12px; border-radius: 6px;"></div>
+                            <div class="rf-skel-line" style="width: 62px; height: 20px; border-radius: 8px;"></div>
+                        </div>
+                    </div>
+                    <div class="rf-skel-sizes">
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                    </div>
+                    <div class="rf-skel-line" style="width: 100%; height: 40px; border-radius: 10px;"></div>
+                </div>
+                <div class="rf-skel-card">
+                    <div class="dish-main-info">
+                        <div class="dish-photo-frame rf-skel-block" style="border: none; flex-shrink: 0;"></div>
+                        <div class="dish-details" style="flex: 1; gap: 8px; display: flex; flex-direction: column;">
+                            <div class="rf-skel-line" style="width: 70%; height: 16px; border-radius: 6px;"></div>
+                            <div class="rf-skel-line" style="width: 46%; height: 12px; border-radius: 6px;"></div>
+                            <div class="rf-skel-line" style="width: 64px; height: 20px; border-radius: 8px;"></div>
+                        </div>
+                    </div>
+                    <div class="rf-skel-sizes">
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                    </div>
+                    <div class="rf-skel-line" style="width: 100%; height: 40px; border-radius: 10px;"></div>
+                </div>
+                <div class="rf-skel-card">
+                    <div class="dish-main-info">
+                        <div class="dish-photo-frame rf-skel-block" style="border: none; flex-shrink: 0;"></div>
+                        <div class="dish-details" style="flex: 1; gap: 8px; display: flex; flex-direction: column;">
+                            <div class="rf-skel-line" style="width: 62%; height: 16px; border-radius: 6px;"></div>
+                            <div class="rf-skel-line" style="width: 50%; height: 12px; border-radius: 6px;"></div>
+                            <div class="rf-skel-line" style="width: 58px; height: 20px; border-radius: 8px;"></div>
+                        </div>
+                    </div>
+                    <div class="rf-skel-sizes">
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                        <div class="rf-skel-line" style="flex: 1; height: 32px; border-radius: 8px;"></div>
+                    </div>
+                    <div class="rf-skel-line" style="width: 100%; height: 40px; border-radius: 10px;"></div>
+                </div>
+            </div>
         </div>
 
         <div id="qrScanRequiredScreen"
@@ -2592,6 +2866,36 @@
             </div>
         </footer>
     </div>
+    <script>
+        (function () {
+            try {
+                var sp = new URLSearchParams(window.location.search);
+                var qr = (sp.get('qr') || '').trim();
+                var hasCust = !!(qr || (sp.get('table') || '').trim() || (sp.get('hotel') || '').trim() || (sp.get('floor') || '').trim());
+                if (qr) {
+                    var sk = document.getElementById('customerQrSkeletonScreen');
+                    var ws = document.getElementById('customerDiningWorkspace');
+                    var hdr = document.getElementById('customerHeaderContent');
+                    var coin = document.getElementById('liveCoinBadge');
+                    var flt = document.querySelector('#customerView .floating-action-container');
+                    var tbl = document.getElementById('displayTableName');
+                    var sec = document.getElementById('customerSecurityStatusBanner');
+                    if (sk) sk.style.display = 'block';
+                    if (ws) ws.style.display = 'none';
+                    if (hdr) hdr.style.display = 'none';
+                    if (coin) coin.style.display = 'none';
+                    if (flt) flt.style.display = 'none';
+                    if (tbl) tbl.style.display = 'none';
+                    if (sec) sec.style.display = 'none';
+                } else if (!hasCust && sessionStorage.getItem('rf_admin_boot_loader') === '1') {
+                    var al = document.getElementById('adminCircleLoader');
+                    var alt = document.getElementById('adminCircleLoaderText');
+                    if (alt) alt.textContent = 'Loading Admin dashboard...';
+                    if (al) al.style.display = 'flex';
+                }
+            } catch (e) { }
+        })();
+    </script>
     <div class="modal-overlay" id="restroflowLoginModal" style="display:none;">
         <div class="modal-content"
             style="max-width:380px; width:90%; padding:35px 25px; border-radius:24px; text-align:center; background:#ffffff; box-shadow: 0 20px 50px rgba(0,0,0,0.15); border: 1px solid rgba(0,0,0,0.05); box-sizing: border-box;">
@@ -5181,6 +5485,49 @@
             try { localStorage.removeItem('rf_cs_' + tid); } catch (e) { }
         }
 
+        function isCustomerQrSkeletonVisible() {
+            const sk = document.getElementById('customerQrSkeletonScreen');
+            return !!(sk && sk.style.display === 'block');
+        }
+        function setCustomerQrSkeletonVisible(visible, options = {}) {
+            const sk = document.getElementById('customerQrSkeletonScreen');
+            const hdr = document.getElementById('customerHeaderContent');
+            const ws = document.getElementById('customerDiningWorkspace');
+            const flt = document.querySelector('#customerView .floating-action-container');
+            const coin = document.getElementById('liveCoinBadge');
+            const tbl = document.getElementById('displayTableName');
+            const sec = document.getElementById('customerSecurityStatusBanner');
+            if (visible) {
+                if (sk) sk.style.display = 'block';
+                if (hdr) hdr.style.display = 'none';
+                if (ws) ws.style.display = 'none';
+                if (flt) flt.style.display = 'none';
+                if (coin) coin.style.display = 'none';
+                if (tbl) tbl.style.display = 'none';
+                if (sec) sec.style.display = 'none';
+            } else {
+                if (sk) sk.style.display = 'none';
+                if (hdr) hdr.style.display = 'flex';
+                if (!options.keepLocked) {
+                    if (ws) ws.style.display = 'block';
+                    if (flt) flt.style.display = 'flex';
+                    if (coin) coin.style.display = 'flex';
+                    if (tbl) tbl.style.display = 'block';
+                    if (sec) sec.style.display = 'block';
+                }
+            }
+        }
+        function showAdminCircleLoader(message = 'Loading Admin dashboard...') {
+            const el = document.getElementById('adminCircleLoader');
+            const textEl = document.getElementById('adminCircleLoaderText');
+            if (textEl && message) textEl.textContent = String(message);
+            if (el) el.style.display = 'flex';
+        }
+        function hideAdminCircleLoader() {
+            const el = document.getElementById('adminCircleLoader');
+            if (el) el.style.display = 'none';
+        }
+
         function setCustomerQrLockState(isLocked, reasonTitle = '', reasonSub = '') {
             const prevValidatedQr = String(window.validatedCustomerQrToken || '').trim();
             window.isCustomerQrValidated = !isLocked;
@@ -5203,12 +5550,16 @@
             const titleEl = document.getElementById('qrScanLockTitle');
             const msgEl = document.getElementById('qrScanLockMessage');
 
+            const keepSkeleton = !isLocked && isCustomerQrSkeletonVisible();
+            if (isLocked) {
+                setCustomerQrSkeletonVisible(false, { keepLocked: true });
+            }
             if (lockBox) lockBox.style.display = isLocked ? 'block' : 'none';
-            if (workspace) workspace.style.display = isLocked ? 'none' : 'block';
-            if (floatingBtns) floatingBtns.style.display = isLocked ? 'none' : 'flex';
-            if (coinBadge) coinBadge.style.display = isLocked ? 'none' : 'flex';
-            if (tableNameEl) tableNameEl.style.display = isLocked ? 'none' : 'block';
-            if (secBanner) secBanner.style.display = isLocked ? 'none' : 'block';
+            if (workspace) workspace.style.display = (isLocked || keepSkeleton) ? 'none' : 'block';
+            if (floatingBtns) floatingBtns.style.display = (isLocked || keepSkeleton) ? 'none' : 'flex';
+            if (coinBadge) coinBadge.style.display = (isLocked || keepSkeleton) ? 'none' : 'flex';
+            if (tableNameEl) tableNameEl.style.display = (isLocked || keepSkeleton) ? 'none' : 'block';
+            if (secBanner) secBanner.style.display = (isLocked || keepSkeleton) ? 'none' : 'block';
 
             if (isLocked) {
                 if (titleEl) titleEl.innerText = reasonTitle || 'Please scan the QR code on your table';
@@ -5820,6 +6171,7 @@
                 }
                 if (preCheckBlocked) return;
 
+                showAdminCircleLoader('Signing you in...');
                 if (mainBtn) {
                     mainBtn.disabled = true;
                     mainBtn.innerText = '⏳ Authenticating...';
@@ -5833,6 +6185,7 @@
                 });
 
                 if (error) {
+                    hideAdminCircleLoader();
                     console.error("Supabase Login Error Payload:", error);
                     const errMsg = String(error.message || '').toLowerCase();
                     let rlFail = null;
@@ -5903,6 +6256,8 @@
                 updateLocalLoginRateState(email, true);
                 clearLoginRateLimitCountdown(true);
 
+                try { sessionStorage.setItem('rf_admin_boot_loader', '1'); } catch (e) { }
+                showAdminCircleLoader('Opening workspace...');
                 showOnScreenNotification("🚀 Workspace Authenticated successfully!", false);
                 closeLoginConsoleOverlay();
 
@@ -5910,6 +6265,7 @@
                 window.location.href = window.location.origin + window.location.pathname;
 
             } catch (err) {
+                hideAdminCircleLoader();
                 console.error("🚨 Login Route Crash:", err);
                 if (mainBtn && !isAuthPortalInSignUpMode && (!window.__rfLoginLockoutUntilMs || window.__rfLoginLockoutUntilMs <= Date.now())) {
                     mainBtn.disabled = false;
@@ -11199,6 +11555,7 @@
                     if (typeof updateCustomerSecurityBanner === 'function') updateCustomerSecurityBanner();
                     if (typeof renderCustomerMenu === 'function') renderCustomerMenu();
                     updateFrontEndClassificationLabels();
+                    setCustomerQrSkeletonVisible(false);
                     const billModal = document.getElementById('invoiceBillModal');
                     if (billModal && billModal.style.display === 'flex') {
                         renderLiveCalculatedBill(true, true);
@@ -11530,132 +11887,148 @@
 
             // 1. Check Owner Session First (Admin Workspace opens ONLY when no customer URL params exist)
             let ownerSession = null;
+            let ownerBootLoaderActive = false;
             try {
-                const { data: { session } } = await supabaseClient.auth.getSession();
-                ownerSession = session || null;
-            } catch (sessionErr) {
-                console.log("No session pipeline active:", sessionErr);
-            }
+                try {
+                    const { data: { session } } = await supabaseClient.auth.getSession();
+                    ownerSession = session || null;
+                } catch (sessionErr) {
+                    console.log("No session pipeline active:", sessionErr);
+                }
 
-            if (ownerSession && !hasCustomerRoutingParams) {
-                stripForgedCustomerUrlParams();
-                let ownerEmail = ownerSession.user.email;
-                hotelGlobalScopeID = ownerEmail;
-                localStorage.setItem('restaurantHotelClassificationID', hotelGlobalScopeID);
-                window.hotelGlobalScopeID = hotelGlobalScopeID;
-                clientCurrentActiveTable = 'T1';
-                window.clientCurrentActiveTable = clientCurrentActiveTable;
-                window.customerActiveTableIdentifier = clientCurrentActiveTable;
-                initializeAdminRealtimeBillingTracker();
+                if (ownerSession && !hasCustomerRoutingParams) {
+                    ownerBootLoaderActive = true;
+                    setCustomerQrSkeletonVisible(false, { keepLocked: true });
+                    showAdminCircleLoader(hasRazorpayReturnParams ? 'Verifying Razorpay payment...' : 'Loading Admin dashboard...');
+                    stripForgedCustomerUrlParams();
+                    let ownerEmail = ownerSession.user.email;
+                    hotelGlobalScopeID = ownerEmail;
+                    localStorage.setItem('restaurantHotelClassificationID', hotelGlobalScopeID);
+                    window.hotelGlobalScopeID = hotelGlobalScopeID;
+                    clientCurrentActiveTable = 'T1';
+                    window.clientCurrentActiveTable = clientCurrentActiveTable;
+                    window.customerActiveTableIdentifier = clientCurrentActiveTable;
+                    initializeAdminRealtimeBillingTracker();
 
-                let isPlanValid = await verifySubscriptionGatekeeper(ownerEmail);
-                if (!isPlanValid && hasRazorpayReturnParams) {
-                    showOnScreenNotification("⏳ Verifying Razorpay payment...", false);
-                    for (let attempt = 0; attempt < 5 && !isPlanValid; attempt++) {
-                        await new Promise(resolve => setTimeout(resolve, 2000));
-                        isPlanValid = await verifySubscriptionGatekeeper(ownerEmail);
+                    let isPlanValid = await verifySubscriptionGatekeeper(ownerEmail);
+                    if (!isPlanValid && hasRazorpayReturnParams) {
+                        showAdminCircleLoader('Verifying Razorpay payment...');
+                        showOnScreenNotification("⏳ Verifying Razorpay payment...", false);
+                        for (let attempt = 0; attempt < 5 && !isPlanValid; attempt++) {
+                            await new Promise(resolve => setTimeout(resolve, 2000));
+                            isPlanValid = await verifySubscriptionGatekeeper(ownerEmail);
+                        }
+                        if (isPlanValid) {
+                            showAdminCircleLoader('Loading Admin dashboard...');
+                            const paywallEl = document.getElementById('subscriptionExpiredPaywallModal');
+                            if (paywallEl) paywallEl.style.display = 'none';
+                            const tiersEl = document.getElementById('saasPricingTiersContainer');
+                            if (tiersEl) tiersEl.style.display = 'none';
+                            showOnScreenNotification("✅ Razorpay payment verified! Workspace unlocked.", false);
+                        } else {
+                            showOnScreenNotification("⏳ Payment confirmation is still syncing. Refresh shortly or check Support if deducted.", true);
+                        }
                     }
-                    if (isPlanValid) {
+                    if (!isPlanValid) {
+                        ownerBootLoaderActive = false;
+                        try { sessionStorage.removeItem('rf_admin_boot_loader'); } catch (e) { }
+                        hideAdminCircleLoader();
+                        console.log("⏳ SaaS Notice: Inactive profile routed to paywall.");
+                    } else {
                         const paywallEl = document.getElementById('subscriptionExpiredPaywallModal');
                         if (paywallEl) paywallEl.style.display = 'none';
-                        const tiersEl = document.getElementById('saasPricingTiersContainer');
-                        if (tiersEl) tiersEl.style.display = 'none';
-                        showOnScreenNotification("✅ Razorpay payment verified! Workspace unlocked.", false);
-                    } else {
-                        showOnScreenNotification("⏳ Payment confirmation is still syncing. Refresh shortly or check Support if deducted.", true);
+                        document.getElementById('customerView').style.display = 'none';
+                        document.getElementById('adminDashboard').style.display = 'block';
+                        console.log("✅ RestroFlow: Active Owner email verified successfully!");
                     }
-                }
-                if (!isPlanValid) {
-                    console.log("⏳ SaaS Notice: Inactive profile routed to paywall.");
                 } else {
-                    const paywallEl = document.getElementById('subscriptionExpiredPaywallModal');
-                    if (paywallEl) paywallEl.style.display = 'none';
-                    document.getElementById('customerView').style.display = 'none';
-                    document.getElementById('adminDashboard').style.display = 'block';
-                    console.log("✅ RestroFlow: Active Owner email verified successfully!");
-                }
-            } else {
-                // 2. Customer Boot Loader: STRICT QR Token Validation (never persists ?hotel= or ?table= before server validation)
-                stripForgedCustomerUrlParams();
-                hotelGlobalScopeID = '';
-                window.hotelGlobalScopeID = '';
-                document.getElementById('adminDashboard').style.display = 'none';
-                document.getElementById('customerView').style.display = 'block';
+                    try { sessionStorage.removeItem('rf_admin_boot_loader'); } catch (e) { }
+                    hideAdminCircleLoader();
+                    // 2. Customer Boot Loader: STRICT QR Token Validation (never persists ?hotel= or ?table= before server validation)
+                    stripForgedCustomerUrlParams();
+                    hotelGlobalScopeID = '';
+                    window.hotelGlobalScopeID = '';
+                    document.getElementById('adminDashboard').style.display = 'none';
+                    document.getElementById('customerView').style.display = 'block';
 
-                if (!urlQr) {
-                    const reasonMsg = (urlTable || urlFloor)
-                        ? 'Direct table links (?table=...) are disabled for security. Please scan the physical QR code placed on your table.'
-                        : 'Please scan the QR code on your table to browse the menu, order, and unlock arcade discounts.';
-                    setCustomerQrLockState(true, 'Invalid or expired table QR', reasonMsg);
-                    updateFrontEndClassificationLabels();
-                    return;
-                }
+                    if (!urlQr) {
+                        const reasonMsg = (urlTable || urlFloor)
+                            ? 'Direct table links (?table=...) are disabled for security. Please scan the physical QR code placed on your table.'
+                            : 'Please scan the QR code on your table to browse the menu, order, and unlock arcade discounts.';
+                        setCustomerQrLockState(true, 'Invalid or expired table QR', reasonMsg);
+                        updateFrontEndClassificationLabels();
+                        return;
+                    }
 
-                // Resolve QR token via sessionStorage static cache or server RPC (never trust ?table= or ?floor= params)
-                let resolvedPayload = null;
-                let resolvedFromStaticCache = false;
-                const isMockOffline = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
-                pruneOtherQrStaticCaches(urlQr);
-                let knownSessId = '';
-                try { knownSessId = sessionStorage.getItem('rf_qr_sess_' + urlQr) || ''; } catch (e) { }
-                if (isMockOffline) {
+                    // Resolve QR token via sessionStorage static cache or server RPC (never trust ?table= or ?floor= params)
+                    let resolvedPayload = null;
+                    let resolvedFromStaticCache = false;
+                    const isMockOffline = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
+                    pruneOtherQrStaticCaches(urlQr);
+                    let knownSessId = '';
+                    try { knownSessId = sessionStorage.getItem('rf_qr_sess_' + urlQr) || ''; } catch (e) { }
                     try {
-                        let matched = null;
-                        const mockKeys = Object.keys(localStorage).filter(k => k.startsWith('rf_mock_qr_tokens_'));
-                        for (const mk of mockKeys) {
-                            const parsedMockMap = safeJsonParse(localStorage.getItem(mk), {});
-                            const mockMap = (parsedMockMap && typeof parsedMockMap === 'object' && !Array.isArray(parsedMockMap)) ? parsedMockMap : {};
-                            const hit = Object.values(mockMap).find(item => item && item.qr_token === urlQr);
-                            if (hit) { matched = hit; break; }
-                        }
-                        if (matched) {
-                            const pubScope = 'rfh_mock_' + String(matched.qr_token).slice(0, 16);
-                            const pubKey = matched.floor_name ? `${matched.floor_name}_${matched.unit_id}` : matched.unit_id;
-                            resolvedPayload = {
-                                success: true,
-                                hotel_id: pubScope,
-                                table_id: `${pubScope}_${pubKey}`,
-                                table_key: pubKey,
-                                floor_name: matched.floor_name || '',
-                                unit_id: matched.unit_id || '',
-                                session: null
-                            };
-                        }
-                    } catch (e) { }
-                } else {
-                    const cachedStatic = readQrStaticCache(urlQr);
-                    if (cachedStatic) {
-                        resolvedPayload = {
-                            success: true,
-                            hotel_id: cachedStatic.hotel_id,
-                            table_id: cachedStatic.table_id,
-                            table_key: cachedStatic.table_key,
-                            floor_name: cachedStatic.floor_name || '',
-                            unit_id: cachedStatic.unit_id || '',
-                            section_type: cachedStatic.section_type || '',
-                            session: null
-                        };
-                        resolvedFromStaticCache = true;
-                        rfDebugLog('Resolved static table identity from sessionStorage cache:', cachedStatic.table_key);
-                    } else {
-                        const { data: rpcRes, error: rpcErr } = await supabaseClient.rpc('resolve_table_by_qr_token', {
-                            p_qr_token: urlQr,
-                            p_host_secret: knownSessId ? getCustomerClaimSecret(knownSessId) : ''
-                        });
-                        if (rpcRes) {
-                            updateServerTimeOffsetFromPayload(rpcRes);
-                        }
-                        if (!rpcErr && rpcRes && rpcRes.success) {
-                            resolvedPayload = rpcRes;
-                            writeQrStaticCache(urlQr, rpcRes);
-                        } else if (rpcRes) {
-                            resolvedPayload = rpcRes;
-                            if (rpcRes.code === 'INVALID_TABLE_TOKEN') {
-                                invalidateCustomerQrSessionCaches(urlQr);
+                        if (isMockOffline) {
+                            try {
+                                let matched = null;
+                                const mockKeys = Object.keys(localStorage).filter(k => k.startsWith('rf_mock_qr_tokens_'));
+                                for (const mk of mockKeys) {
+                                    const parsedMockMap = safeJsonParse(localStorage.getItem(mk), {});
+                                    const mockMap = (parsedMockMap && typeof parsedMockMap === 'object' && !Array.isArray(parsedMockMap)) ? parsedMockMap : {};
+                                    const hit = Object.values(mockMap).find(item => item && item.qr_token === urlQr);
+                                    if (hit) { matched = hit; break; }
+                                }
+                                if (matched) {
+                                    const pubScope = 'rfh_mock_' + String(matched.qr_token).slice(0, 16);
+                                    const pubKey = matched.floor_name ? `${matched.floor_name}_${matched.unit_id}` : matched.unit_id;
+                                    resolvedPayload = {
+                                        success: true,
+                                        hotel_id: pubScope,
+                                        table_id: `${pubScope}_${pubKey}`,
+                                        table_key: pubKey,
+                                        floor_name: matched.floor_name || '',
+                                        unit_id: matched.unit_id || '',
+                                        session: null
+                                    };
+                                }
+                            } catch (e) { }
+                        } else {
+                            const cachedStatic = readQrStaticCache(urlQr);
+                            if (cachedStatic) {
+                                resolvedPayload = {
+                                    success: true,
+                                    hotel_id: cachedStatic.hotel_id,
+                                    table_id: cachedStatic.table_id,
+                                    table_key: cachedStatic.table_key,
+                                    floor_name: cachedStatic.floor_name || '',
+                                    unit_id: cachedStatic.unit_id || '',
+                                    section_type: cachedStatic.section_type || '',
+                                    session: null
+                                };
+                                resolvedFromStaticCache = true;
+                                rfDebugLog('Resolved static table identity from sessionStorage cache:', cachedStatic.table_key);
+                            } else {
+                                const { data: rpcRes, error: rpcErr } = await supabaseClient.rpc('resolve_table_by_qr_token', {
+                                    p_qr_token: urlQr,
+                                    p_host_secret: knownSessId ? getCustomerClaimSecret(knownSessId) : ''
+                                });
+                                if (rpcRes) {
+                                    updateServerTimeOffsetFromPayload(rpcRes);
+                                }
+                                if (!rpcErr && rpcRes && rpcRes.success) {
+                                    resolvedPayload = rpcRes;
+                                    writeQrStaticCache(urlQr, rpcRes);
+                                } else if (rpcRes) {
+                                    resolvedPayload = rpcRes;
+                                    if (rpcRes.code === 'INVALID_TABLE_TOKEN') {
+                                        invalidateCustomerQrSessionCaches(urlQr);
+                                    }
+                                }
                             }
                         }
+                    } catch (qrResolveErr) {
+                        console.warn("QR resolution error:", qrResolveErr);
                     }
-                }
 
                 if (!resolvedPayload || !resolvedPayload.success || !resolvedPayload.table_key || !resolvedPayload.hotel_id) {
                     invalidateCustomerQrSessionCaches(urlQr);
@@ -11724,6 +12097,7 @@
                         applySanitizedCustomerConfigRow(activeConfigRow);
                         if (typeof renderCustomerMenu === 'function') renderCustomerMenu();
                         updateFrontEndClassificationLabels();
+                        setCustomerQrSkeletonVisible(false);
                     } else {
                         activeConfigRow = await refreshHotelConfig({ force: true, withJitter: false });
                     }
@@ -11902,42 +12276,54 @@
                 cosmicBackgroundStars.push({ x: Math.random() * 320, y: Math.random() * 400, size: Math.random() * 2, alpha: Math.random() });
             }
 
-            try {
-                renderCustomerMenu();
-                switchAdminServiceSection(activeAdminServiceSection);
-                updateFrontEndClassificationLabels();
-                setupGlobalKeyboardBindings();
-                populateWaiterPanelDropdownList();
-                if (document.getElementById('adminDashboard').style.display === 'block') populateAdminForms();
-            } catch (renderError) {
-                console.error("Structural engine alert execution handled:", renderError.message);
-            }
-
-            // 🕒 20-Second Zero-DB Local Timed Menu Scheduler (auto-pauses when document.hidden)
-            if (typeof startCustomerTimedMenuScheduler === 'function') {
-                startCustomerTimedMenuScheduler();
-            } else {
-                if (window.menuScheduleAutoRefreshTimer) {
-                    clearInterval(window.menuScheduleAutoRefreshTimer);
-                }
-                window.menuScheduleAutoRefreshTimer = setInterval(() => {
-                    if (!document.hidden) syncScheduledMenuAvailability();
-                }, 20000);
-            }
-
-            if (typeof ensureCustomerVisibilitySyncBound === 'function') {
-                ensureCustomerVisibilitySyncBound();
-            }
-
-            const createCatBtn = document.getElementById('create-category-btn');
-            if (createCatBtn && !createCatBtn.dataset.bound) {
-                createCatBtn.dataset.bound = 'true';
-                createCatBtn.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    if (typeof openNewCategoryModal === 'function') {
-                        openNewCategoryModal();
+                try {
+                    renderCustomerMenu();
+                    switchAdminServiceSection(activeAdminServiceSection);
+                    updateFrontEndClassificationLabels();
+                    setupGlobalKeyboardBindings();
+                    populateWaiterPanelDropdownList();
+                    if (document.getElementById('adminDashboard').style.display === 'block') populateAdminForms();
+                    if (window.isCustomerQrValidated && isCustomerQrSkeletonVisible()) {
+                        setCustomerQrSkeletonVisible(false);
                     }
-                });
+                } catch (renderError) {
+                    console.error("Structural engine alert execution handled:", renderError.message);
+                }
+
+                // 🕒 20-Second Zero-DB Local Timed Menu Scheduler (auto-pauses when document.hidden)
+                if (typeof startCustomerTimedMenuScheduler === 'function') {
+                    startCustomerTimedMenuScheduler();
+                } else {
+                    if (window.menuScheduleAutoRefreshTimer) {
+                        clearInterval(window.menuScheduleAutoRefreshTimer);
+                    }
+                    window.menuScheduleAutoRefreshTimer = setInterval(() => {
+                        if (!document.hidden) syncScheduledMenuAvailability();
+                    }, 20000);
+                }
+
+                if (typeof ensureCustomerVisibilitySyncBound === 'function') {
+                    ensureCustomerVisibilitySyncBound();
+                }
+
+                const createCatBtn = document.getElementById('create-category-btn');
+                if (createCatBtn && !createCatBtn.dataset.bound) {
+                    createCatBtn.dataset.bound = 'true';
+                    createCatBtn.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        if (typeof openNewCategoryModal === 'function') {
+                            openNewCategoryModal();
+                        }
+                    });
+                }
+            } finally {
+                if (ownerBootLoaderActive || !ownerSession) {
+                    try { sessionStorage.removeItem('rf_admin_boot_loader'); } catch (e) { }
+                    hideAdminCircleLoader();
+                }
+                if (isCustomerQrSkeletonVisible()) {
+                    setCustomerQrSkeletonVisible(false, { keepLocked: !window.isCustomerQrValidated });
+                }
             }
         }
 
