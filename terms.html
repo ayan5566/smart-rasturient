@@ -5,11 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Terms &amp; Conditions — RestroFlow B2B SaaS</title>
     <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="shortcut icon" type="image/png" href="favicon.png">
     <style>
         :root {
             --primary-bg: #f9f5d7;
+            --card-bg: #ffffff;
             --dark-charcoal: #2c3e50;
+            --neon-green: #2ecc71;
             --border-slate: #e2e8f0;
             --text-main: #1e293b;
             --text-muted: #475569;
@@ -37,20 +38,8 @@
             margin-bottom: 18px;
             box-shadow: 0 8px 22px rgba(44, 62, 80, 0.16);
         }
-        .brand-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-weight: 800;
-            font-size: 18px;
-        }
-        .brand-row img {
-            width: 30px;
-            height: 30px;
-            border-radius: 8px;
-            background: #ffffff;
-            object-fit: contain;
-        }
+        .brand-row { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; }
+        .brand-row img { width: 30px; height: 30px; border-radius: 8px; background: #ffffff; object-fit: contain; }
         .back-btn {
             display: inline-flex;
             align-items: center;
@@ -65,7 +54,7 @@
         }
         .back-btn:hover { background: #f1f5f9; }
         .policy-card {
-            background: #ffffff;
+            background: var(--card-bg);
             border: 1px solid var(--border-slate);
             border-radius: 18px;
             padding: 28px 24px;
@@ -93,10 +82,11 @@
             font-size: 13px;
             color: #334155;
         }
+        .policy-card a { color: var(--dark-charcoal); font-weight: 700; text-decoration: underline; }
         .policy-footer {
             margin-top: 24px;
             padding: 16px 18px;
-            background: #ffffff;
+            background: var(--card-bg);
             border: 1px solid var(--border-slate);
             border-radius: 14px;
             text-align: center;
@@ -118,7 +108,7 @@
     <div class="page-wrap">
         <header class="topbar">
             <div class="brand-row">
-                <img src="favicon.png" alt="RestroFlow Logo">
+                <img src="favicon.png" alt="RestroFlow Logo" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='favicon.jpg';}else{this.style.display='none';}">
                 <span>RestroFlow Legal &amp; Policies</span>
             </div>
             <a class="back-btn" href="index.html">← Back to RestroFlow</a>
@@ -126,67 +116,66 @@
 
         <main class="policy-card">
             <h1>Terms &amp; Conditions</h1>
-            <p class="meta-line">Effective Date: December 2026 &nbsp;|&nbsp; Operated by [YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]</p>
-
-            <p>
-                These Terms &amp; Conditions govern access to and use of the <strong>RestroFlow</strong> B2B cloud software
-                platform operated by <strong>[YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]</strong>. By creating an outlet workspace,
-                purchasing a subscription, or accessing any part of RestroFlow, you agree to be bound by these terms.
+            <p class="meta-line">
+                Effective / Last Updated Date: December 23, 2026 &nbsp;|&nbsp; RestroFlow (Operated by Restroflow)
             </p>
 
-            <h2>1. B2B SaaS Subscription Usage</h2>
             <p>
-                RestroFlow grants subscribing restaurant, cafe, and hotel operators a limited, non-exclusive, non-transferable,
-                revocable license to use the cloud platform—including digital QR menus, Kitchen Display System (KDS), live table/room
-                billing, and arcade engagement modules—strictly for managing their own hospitality operations during an active plan.
+                These Terms &amp; Conditions govern access to and use of <strong>RestroFlow</strong>, a B2B cloud software
+                platform operated by <strong>Restroflow</strong> (Proprietor: <strong>Md Naseem</strong>, Udyam Registration
+                No.: <strong>UDYAM-UP-55-0074777</strong>), located at <strong>Block 1328, Ghosi, Mau, Uttar Pradesh - 275304, India</strong>.
+                By creating a workspace account, paying for a subscription, or using the Service, you agree to these Terms.
             </p>
 
-            <h2>2. Partner Responsibility vs. Platform Role</h2>
+            <h2>1. Service Description &amp; Eligibility</h2>
+            <p>
+                RestroFlow provides B2B SaaS tools including QR digital menus, Kitchen Display Systems (KDS), live table and
+                room billing, and an optional customer arcade discount module. Workspace accounts may only be registered and
+                operated by authorized business owners or representatives aged 18 years or older.
+            </p>
+
+            <h2>2. Pricing &amp; Billing Transparency</h2>
             <div class="highlight-box">
-                RestroFlow provides B2B software infrastructure only. Food quality, hygiene, ingredient disclosures, menu pricing,
-                hospitality service, order fulfillment, customer discounts, and statutory GST/tax invoicing to guests and diners are
-                the <strong>sole responsibility of the respective restaurant or hotel partner</strong> using the platform.
+                B2B SaaS subscriptions for RestroFlow are billed in <strong>Indian Rupees (INR / ₹)</strong> on monthly or
+                yearly terms based on the commercial plan configured for each restaurant or hotel. The exact payable amount in
+                INR is displayed clearly inside the partner workspace and on Razorpay hosted checkout prior to payment. GST or
+                applicable taxes are charged only where applicable under Indian law.
             </div>
 
-            <h2>3. Account Responsibility &amp; Acceptable Use</h2>
+            <h2>3. Account Security, Acceptable Use &amp; Suspension</h2>
             <ul>
-                <li>Partners are responsible for safeguarding admin login credentials, printed table QR tokens, room PINs, and staff KDS access.</li>
-                <li>Partners must configure accurate tax rates, menu prices, and authorized payout UPI VPA details inside their workspace.</li>
-                <li>You agree not to reverse-engineer, probe unauthorized tenant workspaces, bypass rate limits or security controls, upload unlawful or malicious media, or resell RestroFlow access without written authorization.</li>
+                <li>Workspace owners must safeguard login credentials, admin dashboards, printed table QR tokens, and Room PIN controls.</li>
+                <li>You agree not to submit fraudulent orders, upload unlawful content, attempt reverse engineering, bypass tenant/security controls, or abuse subscription payment links.</li>
+                <li>Restroflow reserves the right to suspend or terminate access in case of policy violations, fraudulent activity, or unpaid expired subscriptions.</li>
             </ul>
 
-            <h2>4. Intellectual Property</h2>
+            <h2>4. Role Boundary (Platform vs. Restaurant Partner)</h2>
             <p>
-                All software code, UI layouts, arcade game modules, branding, logos, and documentation forming the RestroFlow
-                platform remain the exclusive intellectual property of <strong>[YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]</strong>.
-                No ownership rights in the platform are transferred under any subscription plan.
+                RestroFlow provides software infrastructure only and is <strong>not</strong> responsible for food quality,
+                menu accuracy or pricing, restaurant tax invoices, or Direct UPI food-bill payments made directly between
+                diners and participating restaurants.
             </p>
 
-            <h2>5. Service Availability &amp; Updates</h2>
+            <h2>5. Intellectual Property, Availability &amp; Liability</h2>
             <p>
-                We strive to maintain high availability for cloud workflows. Occasional maintenance windows, third-party hosting
-                outages, or internet disruptions may temporarily impact real-time synchronization. We reserve the right to release
-                security patches and feature improvements continuously.
+                All application code, layouts, arcade game modules, branding, and documentation belong exclusively to
+                <strong>Restroflow</strong>. While we aim for reliable cloud operation, third-party hosting, gateway, or
+                network outages may occur. To the maximum extent permitted by law, our cumulative liability shall not exceed
+                the SaaS subscription fees paid by the subscriber for the active billing period.
             </p>
 
-            <h2>6. Limitation of Liability</h2>
+            <h2>6. Policy Updates &amp; Governing Law</h2>
             <p>
-                To the maximum extent permitted under applicable law, <strong>[YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]</strong>
-                shall not be liable for indirect, incidental, special, or consequential damages, including lost restaurant revenue,
-                guest disputes, or kitchen delays. Our total cumulative liability for any claim arising from the SaaS service shall
-                not exceed the subscription fees actually paid by the partner for the active billing term in question.
+                We may update these Terms periodically by revising the effective date on this page. These Terms are governed by
+                the <strong>laws of India</strong>, and any disputes shall fall under the exclusive jurisdiction of the
+                <strong>Courts of Mau, Uttar Pradesh, India</strong>.
             </p>
 
-            <h2>7. Governing Law &amp; Jurisdiction</h2>
+            <h2>7. Contact</h2>
             <p>
-                These Terms &amp; Conditions shall be governed by and construed in accordance with the laws of <strong>India</strong>.
-                Any disputes arising out of or relating to the Service shall be subject to the exclusive jurisdiction of the competent
-                courts located in <strong>Lucknow, Uttar Pradesh</strong>.
-            </p>
-
-            <h2>8. Contact Information</h2>
-            <p>
-                Questions regarding these Terms may be sent to <strong>[YOUR_SUPPORT_EMAIL]</strong> or <strong>[YOUR_PHONE_NUMBER]</strong>.
+                Questions regarding these Terms may be directed to
+                <a href="mailto:restroflowsupport@gmail.com">restroflowsupport@gmail.com</a> or
+                <a href="tel:+919118887849">+91 9118887849</a> (Monday to Saturday, 10:00 AM – 7:00 PM IST).
             </p>
         </main>
 
@@ -199,7 +188,7 @@
                 <a href="delivery.html">Service Delivery</a>
                 <a href="contact.html">Contact Us</a>
             </nav>
-            <div>&copy; 2026 [YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]. All rights reserved.</div>
+            <div>Operated by Restroflow (Proprietor: Md Naseem) • Udyam Reg: UDYAM-UP-55-0074777</div>
         </footer>
     </div>
 </body>

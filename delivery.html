@@ -3,13 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Service Delivery / Shipping Policy — RestroFlow B2B SaaS</title>
+    <title>Service Delivery &amp; Shipping Policy — RestroFlow B2B SaaS</title>
     <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="shortcut icon" type="image/png" href="favicon.png">
     <style>
         :root {
             --primary-bg: #f9f5d7;
+            --card-bg: #ffffff;
             --dark-charcoal: #2c3e50;
+            --neon-green: #2ecc71;
             --border-slate: #e2e8f0;
             --text-main: #1e293b;
             --text-muted: #475569;
@@ -53,7 +54,7 @@
         }
         .back-btn:hover { background: #f1f5f9; }
         .policy-card {
-            background: #ffffff;
+            background: var(--card-bg);
             border: 1px solid var(--border-slate);
             border-radius: 18px;
             padding: 28px 24px;
@@ -74,17 +75,18 @@
         li { margin-bottom: 6px; }
         .highlight-box {
             background: #f8fafc;
-            border-left: 4px solid var(--dark-charcoal);
+            border-left: 4px solid var(--neon-green);
             padding: 12px 15px;
             border-radius: 8px;
             margin: 14px 0;
             font-size: 13px;
             color: #334155;
         }
+        .policy-card a { color: var(--dark-charcoal); font-weight: 700; text-decoration: underline; }
         .policy-footer {
             margin-top: 24px;
             padding: 16px 18px;
-            background: #ffffff;
+            background: var(--card-bg);
             border: 1px solid var(--border-slate);
             border-radius: 14px;
             text-align: center;
@@ -106,41 +108,49 @@
     <div class="page-wrap">
         <header class="topbar">
             <div class="brand-row">
-                <img src="favicon.png" alt="RestroFlow Logo">
+                <img src="favicon.png" alt="RestroFlow Logo" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='favicon.jpg';}else{this.style.display='none';}">
                 <span>RestroFlow Legal &amp; Policies</span>
             </div>
             <a class="back-btn" href="index.html">← Back to RestroFlow</a>
         </header>
 
         <main class="policy-card">
-            <h1>Service Delivery / Shipping Policy</h1>
-            <p class="meta-line">Effective Date: December 2026 &nbsp;|&nbsp; Operated by [YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]</p>
+            <h1>Service Delivery &amp; Shipping Policy</h1>
+            <p class="meta-line">
+                Effective / Last Updated Date: December 23, 2026 &nbsp;|&nbsp; RestroFlow (Operated by Restroflow)
+            </p>
 
             <div class="highlight-box">
-                <strong>100% Digital Cloud Software — No Physical Shipping:</strong><br>
-                RestroFlow is a completely digital B2B cloud Software-as-a-Service (SaaS) platform. We do <strong>not</strong> sell,
-                dispatch, or courier physical hardware, printed table cards, or tangible goods.
+                <strong>100% Digital Cloud B2B SaaS — No Physical Shipping:</strong><br>
+                RestroFlow is a completely digital cloud Software-as-a-Service (SaaS) platform operated by
+                <strong>Restroflow</strong> (Udyam Reg: <strong>UDYAM-UP-55-0074777</strong>). No physical products are
+                shipped, and there are zero shipping, delivery, or courier charges.
             </div>
 
-            <h2>1. Digital Activation Timeline</h2>
+            <h2>1. Delivery Method</h2>
+            <p>
+                Service delivery consists solely of electronic activation of the subscriber's RestroFlow cloud workspace
+                (including the Admin dashboard, digital menu manager, Kitchen Display System, live table/room billing, and
+                printable QR generator), accessible via web browser using the registered workspace owner email at
+                <a href="index.html">RestroFlow</a>.
+            </p>
+
+            <h2>2. Activation Timeline</h2>
             <ul>
-                <li>Upon successful confirmation of your subscription payment via Razorpay, your RestroFlow outlet workspace is activated <strong>digitally and automatically within minutes</strong>.</li>
-                <li>In rare cases requiring manual verification, custom enterprise tier setup, or gateway webhook delay, digital activation is completed within a maximum of <strong>24 hours</strong>.</li>
+                <li>Workspace activation is typically <strong>instant (within a few minutes)</strong> upon confirmation of the Razorpay payment webhook.</li>
+                <li>In cases involving payment gateway or bank reconciliation delays, activation completes within a maximum of <strong>24 hours</strong>.</li>
             </ul>
 
-            <h2>2. Delivery of Service Access</h2>
+            <h2>3. Non-Activation Support</h2>
             <p>
-                Once activated, partner restaurant and hotel owners receive immediate web-based access to the RestroFlow Admin
-                Portal, printable QR generator, Kitchen Display System (KDS), and billing dashboard using their registered email
-                credentials at <strong>index.html</strong>.
+                If payment has been debited from your account but your workspace subscription has not activated, please contact
+                us immediately with your <strong>registered workspace email</strong> and <strong>Razorpay Payment ID</strong>:
             </p>
-
-            <h2>3. Activation Support</h2>
-            <p>
-                If your subscription does not reflect automatically after payment deduction, please contact support immediately at
-                <strong>[YOUR_SUPPORT_EMAIL]</strong> or <strong>[YOUR_PHONE_NUMBER]</strong> (Monday to Saturday, 10:00 AM – 7:00 PM IST)
-                with your registered workspace email and Razorpay Payment Reference ID.
-            </p>
+            <ul>
+                <li><strong>Email:</strong> <a href="mailto:restroflowsupport@gmail.com">restroflowsupport@gmail.com</a></li>
+                <li><strong>Phone:</strong> <a href="tel:+919118887849">+91 9118887849</a> (Monday to Saturday, 10:00 AM – 7:00 PM IST)</li>
+            </ul>
+            <p>Support responds within <strong>1 business day</strong> to verify payment records and activate eligible accounts.</p>
         </main>
 
         <footer class="policy-footer">
@@ -152,7 +162,7 @@
                 <a href="delivery.html">Service Delivery</a>
                 <a href="contact.html">Contact Us</a>
             </nav>
-            <div>&copy; 2026 [YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]. All rights reserved.</div>
+            <div>Operated by Restroflow (Proprietor: Md Naseem) • Udyam Reg: UDYAM-UP-55-0074777</div>
         </footer>
     </div>
 </body>

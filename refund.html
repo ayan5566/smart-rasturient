@@ -3,13 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Refund &amp; Cancellation Policy — RestroFlow B2B SaaS</title>
+    <title>Cancellation &amp; Refund Policy — RestroFlow B2B SaaS</title>
     <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="shortcut icon" type="image/png" href="favicon.png">
     <style>
         :root {
             --primary-bg: #f9f5d7;
+            --card-bg: #ffffff;
             --dark-charcoal: #2c3e50;
+            --neon-green: #2ecc71;
             --border-slate: #e2e8f0;
             --text-main: #1e293b;
             --text-muted: #475569;
@@ -53,7 +54,7 @@
         }
         .back-btn:hover { background: #f1f5f9; }
         .policy-card {
-            background: #ffffff;
+            background: var(--card-bg);
             border: 1px solid var(--border-slate);
             border-radius: 18px;
             padding: 28px 24px;
@@ -74,17 +75,18 @@
         li { margin-bottom: 6px; }
         .highlight-box {
             background: #f8fafc;
-            border-left: 4px solid #2ecc71;
+            border-left: 4px solid var(--neon-green);
             padding: 12px 15px;
             border-radius: 8px;
             margin: 14px 0;
             font-size: 13px;
             color: #334155;
         }
+        .policy-card a { color: var(--dark-charcoal); font-weight: 700; text-decoration: underline; }
         .policy-footer {
             margin-top: 24px;
             padding: 16px 18px;
-            background: #ffffff;
+            background: var(--card-bg);
             border: 1px solid var(--border-slate);
             border-radius: 14px;
             text-align: center;
@@ -106,47 +108,52 @@
     <div class="page-wrap">
         <header class="topbar">
             <div class="brand-row">
-                <img src="favicon.png" alt="RestroFlow Logo">
+                <img src="favicon.png" alt="RestroFlow Logo" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='favicon.jpg';}else{this.style.display='none';}">
                 <span>RestroFlow Legal &amp; Policies</span>
             </div>
             <a class="back-btn" href="index.html">← Back to RestroFlow</a>
         </header>
 
         <main class="policy-card">
-            <h1>Refund &amp; Cancellation Policy</h1>
-            <p class="meta-line">Effective Date: December 2026 &nbsp;|&nbsp; Operated by [YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]</p>
-
-            <p>
-                <strong>RestroFlow</strong> offers flexible B2B SaaS subscription plans (monthly and annual standard or custom plans
-                tailored to restaurant and hotel outlet size). Please review our cancellation and refund terms below.
+            <h1>Cancellation &amp; Refund Policy</h1>
+            <p class="meta-line">
+                Effective / Last Updated Date: December 23, 2026 &nbsp;|&nbsp; RestroFlow (Operated by Restroflow)
             </p>
 
-            <h2>1. Subscription Cancellation Policy</h2>
+            <p>
+                This Cancellation &amp; Refund Policy applies to B2B SaaS subscriptions purchased for <strong>RestroFlow</strong>,
+                operated by <strong>Restroflow</strong> (Proprietor: <strong>Md Naseem</strong>, Udyam Registration No.:
+                <strong>UDYAM-UP-55-0074777</strong>).
+            </p>
+
+            <h2>1. Subscription Cancellation</h2>
             <ul>
-                <li>Restaurant and hotel owners may cancel future renewal of their monthly or annual subscription at any time prior to the next billing cycle date by contacting support.</li>
-                <li>Upon cancellation, no further recurring billing will be initiated for subsequent cycles.</li>
-                <li>Your active workspace access will continue normally until the end of the current paid subscription period.</li>
+                <li>Restaurant and hotel owners may cancel upcoming subscription renewals before the next billing cycle by emailing <a href="mailto:restroflowsupport@gmail.com">restroflowsupport@gmail.com</a> from their registered workspace email.</li>
+                <li>Active paid access remains available until the end of the current paid subscription period.</li>
+                <li>Prepaid fixed-term payment links do not auto-debit unless a recurring payment mandate is explicitly authorized by the subscriber.</li>
             </ul>
 
             <h2>2. Refund Eligibility</h2>
             <p>
-                Because RestroFlow provides instant digital access to cloud SaaS infrastructure upon subscription activation,
-                <strong>digital SaaS subscription fees are generally non-refundable once the workspace plan is activated</strong>,
-                and no partial or pro-rata refunds are provided for unused days in an active cycle.
+                Paid B2B SaaS subscription fees are generally non-refundable once the subscription period is activated and provisioned.
             </p>
-
             <div class="highlight-box">
-                <strong>Exceptions — Duplicate Charges &amp; Failed Activation:</strong><br>
-                If your payment was deducted more than once (duplicate transaction) or your workspace subscription failed to
-                activate within 24 hours despite successful payment deduction, you are eligible for a full refund of the affected
-                payment upon verification.
+                <strong>Eligible Exceptions:</strong> Full or excess refunds apply in cases of:
+                (a) verified duplicate payment, (b) accidental overcharge, or (c) confirmed technical failure where a paid
+                subscription fails to activate and cannot be resolved by our support team.
             </div>
 
-            <h2>3. Refund Processing Timeline</h2>
+            <h2>3. Request Window &amp; Processing Timeline</h2>
             <ul>
-                <li>To request a refund for a duplicate charge or failed activation, email <strong>[YOUR_SUPPORT_EMAIL]</strong> or call/WhatsApp <strong>[YOUR_PHONE_NUMBER]</strong> with your registered outlet email and Razorpay Payment / Reference ID within 7 days of the transaction.</li>
-                <li>Once verified, approved refunds are initiated promptly and credited back to the <strong>original payment method within 5–7 business days</strong> (subject to bank/card issuer settlement timelines).</li>
+                <li><strong>Request Window:</strong> Eligible refund requests must be emailed to <a href="mailto:restroflowsupport@gmail.com">restroflowsupport@gmail.com</a> within <strong>7 days</strong> of the transaction, specifying your registered workspace email and Razorpay Payment ID (<code>razorpay_payment_id</code>).</li>
+                <li><strong>Processing Timeline:</strong> Approved refunds are processed and credited back to the <strong>original payment method</strong> (UPI, card, or net banking) within <strong>5–7 working days</strong>, subject to bank or payment network settlement timelines.</li>
             </ul>
+
+            <h2>4. Diner Restaurant Food Bills</h2>
+            <p>
+                RestroFlow provides restaurant software only. Refunds for food, beverages, or hospitality bills paid directly by diners
+                to a restaurant or hotel must be requested from that respective restaurant directly.
+            </p>
         </main>
 
         <footer class="policy-footer">
@@ -158,7 +165,7 @@
                 <a href="delivery.html">Service Delivery</a>
                 <a href="contact.html">Contact Us</a>
             </nav>
-            <div>&copy; 2026 [YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]. All rights reserved.</div>
+            <div>Operated by Restroflow (Proprietor: Md Naseem) • Udyam Reg: UDYAM-UP-55-0074777</div>
         </footer>
     </div>
 </body>

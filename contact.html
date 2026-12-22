@@ -3,13 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Contact Us &amp; Business Details — RestroFlow B2B SaaS</title>
+    <title>Contact Us — RestroFlow B2B SaaS</title>
     <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="shortcut icon" type="image/png" href="favicon.png">
     <style>
         :root {
             --primary-bg: #f9f5d7;
+            --card-bg: #ffffff;
             --dark-charcoal: #2c3e50;
+            --neon-green: #2ecc71;
             --border-slate: #e2e8f0;
             --text-main: #1e293b;
             --text-muted: #475569;
@@ -53,7 +54,7 @@
         }
         .back-btn:hover { background: #f1f5f9; }
         .policy-card {
-            background: #ffffff;
+            background: var(--card-bg);
             border: 1px solid var(--border-slate);
             border-radius: 18px;
             padding: 28px 24px;
@@ -75,6 +76,10 @@
             gap: 12px;
             margin-top: 16px;
         }
+        @media (min-width: 640px) {
+            .details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .detail-item.full-span { grid-column: 1 / -1; }
+        }
         .detail-item {
             background: #f8fafc;
             border: 1px solid var(--border-slate);
@@ -95,10 +100,36 @@
             color: var(--dark-charcoal);
             word-break: break-word;
         }
+        .detail-value a {
+            color: var(--dark-charcoal);
+            text-decoration: underline;
+        }
+        .support-note {
+            background: #f8fafc;
+            border-left: 4px solid var(--neon-green);
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-top: 18px;
+            font-size: 13px;
+            color: #334155;
+        }
+        .policy-links-inline {
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border-slate);
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        .policy-links-inline a {
+            color: var(--dark-charcoal);
+            font-weight: 700;
+            margin-right: 12px;
+            text-decoration: underline;
+        }
         .policy-footer {
             margin-top: 24px;
             padding: 16px 18px;
-            background: #ffffff;
+            background: var(--card-bg);
             border: 1px solid var(--border-slate);
             border-radius: 14px;
             text-align: center;
@@ -120,50 +151,74 @@
     <div class="page-wrap">
         <header class="topbar">
             <div class="brand-row">
-                <img src="favicon.png" alt="RestroFlow Logo">
+                <img src="favicon.png" alt="RestroFlow Logo" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='favicon.jpg';}else{this.style.display='none';}">
                 <span>RestroFlow Legal &amp; Policies</span>
             </div>
             <a class="back-btn" href="index.html">← Back to RestroFlow</a>
         </header>
 
         <main class="policy-card">
-            <h1>Contact Us &amp; Business Details</h1>
-            <p class="meta-line">Official Merchant &amp; Support Information</p>
+            <h1>Contact Us</h1>
+            <p class="meta-line">
+                Effective / Last Updated Date: December 23, 2026 &nbsp;|&nbsp; Official Merchant &amp; Support Details
+            </p>
 
             <p>
-                Need onboarding assistance, subscription billing help, or refund verification? Reach our B2B SaaS support team
-                using the verified business details below.
+                Need help with B2B SaaS onboarding, subscription billing, plan activation, refunds, or privacy requests?
+                Reach our team using the verified merchant and support details below.
             </p>
 
             <div class="details-grid">
                 <div class="detail-item">
-                    <div class="detail-label">Legal / Trade Name</div>
-                    <div class="detail-value">[YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]</div>
+                    <div class="detail-label">Brand Name</div>
+                    <div class="detail-value">RestroFlow</div>
                 </div>
                 <div class="detail-item">
-                    <div class="detail-label">Service Description</div>
-                    <div class="detail-value">B2B Cloud Restaurant &amp; Hotel Management Software (SaaS) — Digital QR Menu, KDS &amp; Live Billing</div>
+                    <div class="detail-label">Trade / Enterprise Name</div>
+                    <div class="detail-value">Restroflow</div>
                 </div>
                 <div class="detail-item">
-                    <div class="detail-label">Pricing Transparency</div>
-                    <div class="detail-value">Flexible B2B SaaS subscriptions (standard &amp; custom annual/monthly plans tailored to restaurant/hotel size)</div>
+                    <div class="detail-label">Proprietor &amp; Grievance Officer</div>
+                    <div class="detail-value">Md Naseem</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">Udyam Registration No.</div>
+                    <div class="detail-value">UDYAM-UP-55-0074777</div>
+                </div>
+                <div class="detail-item full-span">
+                    <div class="detail-label">Operating Address</div>
+                    <div class="detail-value">Block 1328, Ghosi, Mau, Uttar Pradesh - 275304, India</div>
                 </div>
                 <div class="detail-item">
                     <div class="detail-label">Support Email</div>
-                    <div class="detail-value">[YOUR_SUPPORT_EMAIL]</div>
+                    <div class="detail-value"><a href="mailto:restroflowsupport@gmail.com">restroflowsupport@gmail.com</a></div>
                 </div>
                 <div class="detail-item">
-                    <div class="detail-label">Support Phone / WhatsApp</div>
-                    <div class="detail-value">[YOUR_PHONE_NUMBER]</div>
-                </div>
-                <div class="detail-item">
-                    <div class="detail-label">Business Address</div>
-                    <div class="detail-value">[YOUR_UDYAM_REGISTERED_ADDRESS, Lucknow, Uttar Pradesh, India]</div>
+                    <div class="detail-label">Support Phone</div>
+                    <div class="detail-value"><a href="tel:+919118887849">+91 9118887849</a></div>
                 </div>
                 <div class="detail-item">
                     <div class="detail-label">Support Hours</div>
                     <div class="detail-value">Monday to Saturday, 10:00 AM – 7:00 PM IST</div>
                 </div>
+                <div class="detail-item">
+                    <div class="detail-label">Typical Response Time</div>
+                    <div class="detail-value">24–48 business hours</div>
+                </div>
+            </div>
+
+            <div class="support-note">
+                <strong>For faster billing, activation, refund, or privacy support:</strong> Please include your
+                <strong>registered workspace email</strong> and <strong>Razorpay Payment ID</strong> (when applicable) in
+                your message to <a href="mailto:restroflowsupport@gmail.com">restroflowsupport@gmail.com</a>.
+            </div>
+
+            <div class="policy-links-inline">
+                <strong>Policy Pages:</strong>
+                <a href="privacy.html">Privacy Policy</a>
+                <a href="terms.html">Terms &amp; Conditions</a>
+                <a href="refund.html">Cancellation &amp; Refund Policy</a>
+                <a href="delivery.html">Service Delivery Policy</a>
             </div>
         </main>
 
@@ -176,7 +231,7 @@
                 <a href="delivery.html">Service Delivery</a>
                 <a href="contact.html">Contact Us</a>
             </nav>
-            <div>&copy; 2026 [YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]. All rights reserved.</div>
+            <div>Operated by Restroflow (Proprietor: Md Naseem) • Udyam Reg: UDYAM-UP-55-0074777</div>
         </footer>
     </div>
 </body>

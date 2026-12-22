@@ -5,13 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Privacy Policy — RestroFlow B2B SaaS</title>
     <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="shortcut icon" type="image/png" href="favicon.png">
     <style>
         :root {
             --primary-bg: #f9f5d7;
+            --card-bg: #ffffff;
             --dark-charcoal: #2c3e50;
             --neon-green: #2ecc71;
-            --accent-gold: #f1c40f;
             --border-slate: #e2e8f0;
             --text-main: #1e293b;
             --text-muted: #475569;
@@ -25,10 +24,7 @@
             padding: 20px 14px 40px 14px;
             line-height: 1.65;
         }
-        .page-wrap {
-            max-width: 820px;
-            margin: 0 auto;
-        }
+        .page-wrap { max-width: 820px; margin: 0 auto; }
         .topbar {
             display: flex;
             flex-wrap: wrap;
@@ -71,7 +67,7 @@
         }
         .back-btn:hover { background: #f1f5f9; }
         .policy-card {
-            background: #ffffff;
+            background: var(--card-bg);
             border: 1px solid var(--border-slate);
             border-radius: 18px;
             padding: 28px 24px;
@@ -107,17 +103,31 @@
         li { margin-bottom: 6px; }
         .highlight-box {
             background: #f8fafc;
-            border-left: 4px solid var(--dark-charcoal);
+            border-left: 4px solid var(--neon-green);
             padding: 12px 15px;
             border-radius: 8px;
             margin: 14px 0;
             font-size: 13px;
             color: #334155;
         }
+        .grievance-box {
+            background: #f8fafc;
+            border: 1px solid var(--border-slate);
+            border-radius: 12px;
+            padding: 16px 18px;
+            margin-top: 16px;
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+        .policy-card a {
+            color: var(--dark-charcoal);
+            font-weight: 700;
+            text-decoration: underline;
+        }
         .policy-footer {
             margin-top: 24px;
             padding: 16px 18px;
-            background: #ffffff;
+            background: var(--card-bg);
             border: 1px solid var(--border-slate);
             border-radius: 14px;
             text-align: center;
@@ -143,7 +153,7 @@
     <div class="page-wrap">
         <header class="topbar">
             <div class="brand-row">
-                <img src="favicon.png" alt="RestroFlow Logo">
+                <img src="favicon.png" alt="RestroFlow Logo" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='favicon.jpg';}else{this.style.display='none';}">
                 <span>RestroFlow Legal &amp; Policies</span>
             </div>
             <a class="back-btn" href="index.html">← Back to RestroFlow</a>
@@ -151,63 +161,69 @@
 
         <main class="policy-card">
             <h1>Privacy Policy</h1>
-            <p class="meta-line">Effective Date: December 2026 &nbsp;|&nbsp; Operated by [YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]</p>
+            <p class="meta-line">
+                Effective / Last Updated Date: December 23, 2026 &nbsp;|&nbsp; RestroFlow (Operated by Restroflow)
+            </p>
 
             <p>
-                <strong>RestroFlow</strong> (operated by <strong>[YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]</strong>) is a B2B
-                Software-as-a-Service (SaaS) platform providing QR-based digital menus, Kitchen Display Systems (KDS),
-                live table and room billing tools, and optional in-table arcade engagement for restaurants, cafes, and hotels.
+                <strong>RestroFlow</strong> is a B2B cloud Software-as-a-Service (SaaS) platform operated by
+                <strong>Restroflow</strong> (Proprietor: <strong>Md Naseem</strong>, Udyam Registration No.:
+                <strong>UDYAM-UP-55-0074777</strong>), having its registered office at
+                <strong>Block 1328, Ghosi, Mau, Uttar Pradesh - 275304, India</strong>.
+                RestroFlow provides QR digital menus, Kitchen Display Systems (KDS), live table/room billing, and optional
+                in-table arcade engagement tools for restaurants, cafes, and hotels.
             </p>
 
             <h2>1. Information We Collect</h2>
             <ul>
-                <li><strong>Restaurant &amp; Hotel Partner Account Details:</strong> Business/outlet name, owner login email address, phone number, floor/table/room configurations, menu catalogs, tax settings, and payout UPI Virtual Payment Address (VPA) configured by the partner workspace owner.</li>
-                <li><strong>Operational Order &amp; Session Logs:</strong> Table or room session records, ordered items, quantities, timestamps, kitchen ticket status updates, invoice logs, and arcade discount claim records generated during hospitality operations.</li>
-                <li><strong>Browser Session &amp; Security Tokens:</strong> Functional browser storage entries (<code>sessionStorage</code> and <code>localStorage</code>) strictly used for table QR session verification, host claim tokens, UI preferences, and rate-limiting protection against unauthorized access.</li>
+                <li><strong>Restaurant &amp; Workspace Partner Information:</strong> Business/hotel name, owner login email address, phone number, floor/table/room layouts, menu items and pricing, tax configuration, uploaded dish images, and outlet payout UPI Virtual Payment Address (VPA).</li>
+                <li><strong>Order, Session &amp; Billing Records:</strong> Table and room session state, ordered dishes, quantities, timestamps, kitchen ticket status, server-computed bill records, and arcade discount claims generated while using the Service.</li>
+                <li><strong>Technical &amp; Security Identifiers:</strong> Device identifiers used strictly for single-table host verification and login brute-force rate limiting, along with operational browser storage (<code>localStorage</code> and <code>sessionStorage</code>) for session continuity and menu caching.</li>
+                <li><strong>Subscription Payment References:</strong> Hosted checkout references from Razorpay such as payment IDs (<code>razorpay_payment_id</code>), payment link IDs, order notes, and subscription activation status.</li>
             </ul>
 
-            <h2>2. Payment Processing Security (Razorpay)</h2>
+            <h2>2. Payment Card &amp; Credentials Boundary</h2>
             <div class="highlight-box">
-                Online B2B SaaS subscription payments for RestroFlow plans are processed securely through <strong>Razorpay</strong>,
-                a PCI-DSS compliant payment gateway. RestroFlow does <strong>not</strong> collect, process, or store your
-                credit/debit card numbers, CVV, net-banking passwords, or UPI PIN credentials on our servers.
+                RestroFlow does <strong>not</strong> collect, process, or store debit/credit card numbers, CVV codes, UPI PINs,
+                or net-banking passwords on our servers. All B2B SaaS subscription payments are processed exclusively through
+                <strong>Razorpay</strong> hosted checkout.
             </div>
+            <p>
+                When dining guests pay their food bills to a restaurant using a Direct UPI intent link (<code>upi://pay</code>),
+                that food payment takes place directly between the guest's UPI app and the restaurant's configured merchant VPA,
+                not through RestroFlow.
+            </p>
 
-            <h2>3. How We Use Collected Data</h2>
+            <h2>3. Infrastructure &amp; Third-Party Processors</h2>
+            <p>We do not sell or rent partner or diner data. Data is processed only via essential service providers required to run RestroFlow:</p>
             <ul>
-                <li>To provision, authenticate, and maintain multi-tenant restaurant and hotel SaaS workspaces.</li>
-                <li>To display digital menus, route live orders to kitchen displays, and synchronize table/room billing for partner outlets.</li>
-                <li>To activate subscriptions, resolve billing/technical support requests, enforce login/order rate limits, and prevent fraud or unauthorized table access.</li>
+                <li><strong>Supabase:</strong> Cloud PostgreSQL database, user authentication, and object storage for dish images.</li>
+                <li><strong>Cloudflare Workers:</strong> Edge caching of public menu configurations and dish image delivery.</li>
+                <li><strong>Razorpay:</strong> Subscription checkout processing and payment webhook verification.</li>
+                <li><strong>GitHub Pages:</strong> Static web application delivery and public policy hosting.</li>
             </ul>
 
-            <h2>4. Data Security &amp; Retention</h2>
-            <p>
-                We apply industry-standard safeguards including TLS/HTTPS encryption in transit, strict tenant/row-level database
-                access controls, opaque table QR resolution tokens, and private access checks. Account and billing logs are retained
-                for as long as a partner account remains active or as needed for legitimate accounting, dispute resolution, and
-                applicable Indian statutory obligations. Temporary security tokens and expired rate-limit records are pruned periodically.
-            </p>
+            <h2>4. Browser Storage, Security &amp; Retention</h2>
+            <ul>
+                <li><strong>Browser Storage:</strong> RestroFlow uses <code>localStorage</code> and <code>sessionStorage</code> for QR verification state, host claim tokens, admin UI settings, and cached menu data to keep loading fast and resilient.</li>
+                <li><strong>Security Controls:</strong> Connections are protected over HTTPS/TLS, and backend records enforce tenant-isolated database access controls, server-verified QR token resolution, and rate limiting.</li>
+                <li><strong>Data Retention:</strong> Account, menu, order, and subscription payment records are retained while the workspace remains active or as required for accounting, billing reconciliation, dispute handling, and compliance with Indian law.</li>
+            </ul>
 
-            <h2>5. Data Sharing</h2>
+            <h2>5. User Rights &amp; Grievance Officer</h2>
             <p>
-                We do not sell personal or restaurant business data to third parties. Data is processed only via essential cloud
-                infrastructure and payment gateway providers (such as Razorpay for subscription checkout) strictly to operate the Service
-                or comply with applicable law.
+                Workspace owners and authorized users may request access, correction, or deletion of their workspace data by emailing
+                <a href="mailto:restroflowsupport@gmail.com">restroflowsupport@gmail.com</a> from their registered email address.
             </p>
-
-            <h2>6. User Rights &amp; Data Requests</h2>
-            <p>
-                Partner owners and authorized representatives may request review, correction, export, or deletion of their workspace
-                account data at any time by writing to <strong>[YOUR_SUPPORT_EMAIL]</strong>. We respond to verified requests within a
-                reasonable timeframe subject to statutory record-keeping requirements.
-            </p>
-
-            <h2>7. Contact for Privacy Queries</h2>
-            <p>
-                For questions regarding this Privacy Policy or data protection practices, contact us at:<br>
-                <strong>Email:</strong> [YOUR_SUPPORT_EMAIL]<br>
-                <strong>Address:</strong> [YOUR_UDYAM_REGISTERED_ADDRESS, Lucknow, Uttar Pradesh, India]
-            </p>
+            <div class="grievance-box">
+                <strong>Grievance Officer</strong><br>
+                <strong>Name:</strong> Md Naseem<br>
+                <strong>Enterprise:</strong> Restroflow (Udyam Reg: UDYAM-UP-55-0074777)<br>
+                <strong>Email:</strong> <a href="mailto:restroflowsupport@gmail.com">restroflowsupport@gmail.com</a><br>
+                <strong>Phone:</strong> <a href="tel:+919118887849">+91 9118887849</a><br>
+                <strong>Address:</strong> Block 1328, Ghosi, Mau, Uttar Pradesh - 275304, India<br>
+                <strong>Support Hours:</strong> Monday to Saturday, 10:00 AM – 7:00 PM IST
+            </div>
         </main>
 
         <footer class="policy-footer">
@@ -219,7 +235,7 @@
                 <a href="delivery.html">Service Delivery</a>
                 <a href="contact.html">Contact Us</a>
             </nav>
-            <div>&copy; 2026 [YOUR_UDYAM_TRADE_NAME — e.g., RestroFlow]. All rights reserved.</div>
+            <div>Operated by Restroflow (Proprietor: Md Naseem) • Udyam Reg: UDYAM-UP-55-0074777</div>
         </footer>
     </div>
 </body>
