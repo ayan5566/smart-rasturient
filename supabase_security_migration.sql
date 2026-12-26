@@ -5688,5 +5688,279 @@ $$;
 REVOKE ALL ON FUNCTION public.mark_razorpay_payment_link_status(text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mark_razorpay_payment_link_status(text, text) TO service_role;
 
+-- =====================================================================
+-- 18. DAILY SALES SUMMARY (1-ROW-PER-DAY RACE-SAFE ANALYTICS LEDGER)
+-- =====================================================================
+
+create table if not exists public.daily_sales_summary (
+    hotel_id text not null, -- ALWAYS normalized as lower(trim(email))
+    business_date date not null,
+    total_bills integer not null default 0,
+    total_dishes integer not null default 0,
+    gross_subtotal numeric(12,2) not null default 0,
+    discount_amount numeric(12,2) not null default 0,
+    tax_amount numeric(12,2) not null default 0,
+    net_revenue numeric(12,2) not null default 0,
+    cash_total numeric(12,2) not null default 0,
+    upi_total numeric(12,2) not null default 0,
+    card_total numeric(12,2) not null default 0,
+    table_revenue numeric(12,2) not null default 0,
+    room_revenue numeric(12,2) not null default 0,
+    table_bills integer not null default 0,
+    room_bills integer not null default 0,
+    arcade_discounted_bills integer not null default 0,
+    arcade_attributed_revenue numeric(12,2) not null default 0,
+    dish_breakdown jsonb not null default '{}'::jsonb,
+    hourly_buckets jsonb not null default '{}'::jsonb,
+    processed_settlement_ids text[] not null default '{}'::text[],
+    updated_at timestamptz not null default now(),
+    primary key (hotel_id, business_date)
+);
+
+create index if not exists idx_daily_sales_summary_hotel_date_desc
+    on public.daily_sales_summary (hotel_id, business_date desc);
+
+alter table public.daily_sales_summary enable row level security;
+
+revoke all on table public.daily_sales_summary from public, anon, authenticated;
+grant select on table public.daily_sales_summary to authenticated;
+grant all on table public.daily_sales_summary to service_role;
+
+drop policy if exists "Owner or founder select daily_sales_summary" on public.daily_sales_summary;
+create policy "Owner or founder select daily_sales_summary"
+    on public.daily_sales_summary
+    for select
+    to authenticated
+    using (
+        hotel_id = lower(trim(coalesce(auth.jwt() ->> 'email', '')))
+        OR coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'founder'
+    );
+
+drop function if exists public.record_daily_sales_settlement(text, date, text, text, text, numeric, numeric, numeric, numeric, text, jsonb);
+create or replace function public.record_daily_sales_settlement(
+    p_hotel_id text,
+    p_business_date date,
+    p_settlement_id text,
+    p_service_type text,
+    p_payment_mode text,
+    p_subtotal numeric,
+    p_discount_amount numeric,
+    p_tax_amount numeric,
+    p_grand_total numeric,
+    p_hour_bucket text,
+    p_items jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    v_caller_email text := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
+    v_is_founder boolean := coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'founder';
+    v_hotel_id text := lower(trim(coalesce(p_hotel_id, '')));
+    v_settlement_id text := trim(coalesce(p_settlement_id, ''));
+    v_service_type text;
+    v_payment_mode text;
+    v_hour_bucket text;
+    v_subtotal numeric(12,2);
+    v_discount_amount numeric(12,2);
+    v_tax_amount numeric(12,2);
+    v_grand_total numeric(12,2);
+    v_row public.daily_sales_summary%rowtype;
+    v_dish_breakdown jsonb;
+    v_hourly_buckets jsonb;
+    v_item jsonb;
+    v_dish_name text;
+    v_dish_key text;
+    v_item_qty integer;
+    v_unit_price numeric(12,2);
+    v_item_rev numeric(12,2);
+    v_item_cat text;
+    v_item_size text;
+    v_prev_dish jsonb;
+    v_prev_sizes jsonb;
+    v_new_sizes jsonb;
+    v_total_dishes_added integer := 0;
+    v_ids text[];
+    v_ids_len integer;
+begin
+    if auth.uid() IS NULL
+       OR v_hotel_id = ''
+       OR (NOT v_is_founder AND (v_caller_email = '' OR v_hotel_id <> v_caller_email)) then
+        return jsonb_build_object('success', false, 'code', 'UNAUTHORIZED');
+    end if;
+
+    if v_settlement_id = '' OR p_business_date IS NULL then
+        return jsonb_build_object(
+            'success', false,
+            'code', 'INVALID_INPUT',
+            'message', 'business_date and settlement_id are required.'
+        );
+    end if;
+
+    v_service_type := CASE
+        WHEN upper(trim(coalesce(p_service_type, ''))) = 'ROOM' THEN 'ROOM'
+        ELSE 'TABLE'
+    END;
+
+    v_payment_mode := CASE
+        WHEN upper(trim(coalesce(p_payment_mode, ''))) IN ('CASH', 'UPI', 'CARD')
+            THEN upper(trim(p_payment_mode))
+        ELSE 'CASH'
+    END;
+
+    v_hour_bucket := CASE
+        WHEN lower(trim(coalesce(p_hour_bucket, ''))) IN ('morning', 'lunch', 'evening', 'dinner', 'late')
+            THEN lower(trim(p_hour_bucket))
+        ELSE 'dinner'
+    END;
+
+    v_subtotal := greatest(0::numeric, coalesce(p_subtotal, 0))::numeric(12,2);
+    v_discount_amount := greatest(0::numeric, coalesce(p_discount_amount, 0))::numeric(12,2);
+    v_tax_amount := greatest(0::numeric, coalesce(p_tax_amount, 0))::numeric(12,2);
+    v_grand_total := greatest(0::numeric, coalesce(p_grand_total, 0))::numeric(12,2);
+
+    insert into public.daily_sales_summary (hotel_id, business_date)
+    values (v_hotel_id, p_business_date)
+    on conflict (hotel_id, business_date) do nothing;
+
+    select *
+    into v_row
+    from public.daily_sales_summary
+    where hotel_id = v_hotel_id
+      and business_date = p_business_date
+    for update;
+
+    if v_settlement_id = ANY(coalesce(v_row.processed_settlement_ids, '{}'::text[])) then
+        return jsonb_build_object('success', true, 'deduplicated', true);
+    end if;
+
+    v_dish_breakdown := coalesce(v_row.dish_breakdown, '{}'::jsonb);
+
+    if p_items IS NOT NULL AND jsonb_typeof(p_items) = 'array' then
+        for v_item in
+            select value
+            from jsonb_array_elements(p_items)
+        loop
+            if v_item IS NULL OR jsonb_typeof(v_item) <> 'object' then
+                continue;
+            end if;
+
+            v_dish_name := trim(coalesce(v_item ->> 'n', v_item ->> 'name', ''));
+            v_item_qty := CASE
+                WHEN trim(coalesce(v_item ->> 'q', v_item ->> 'qty', '')) ~ '^\d+$'
+                    THEN trim(coalesce(v_item ->> 'q', v_item ->> 'qty'))::integer
+                ELSE 0
+            END;
+
+            if v_dish_name = '' OR v_item_qty <= 0 then
+                continue;
+            end if;
+
+            v_dish_key := lower(v_dish_name);
+            v_unit_price := CASE
+                WHEN trim(coalesce(v_item ->> 'p', v_item ->> 'price', '')) ~ '^\d+(\.\d+)?$'
+                    THEN greatest(0::numeric, trim(coalesce(v_item ->> 'p', v_item ->> 'price'))::numeric)::numeric(12,2)
+                ELSE 0::numeric(12,2)
+            END;
+            v_item_rev := round((v_unit_price * v_item_qty)::numeric, 2)::numeric(12,2);
+            v_item_cat := coalesce(nullif(trim(coalesce(v_item ->> 'c', v_item ->> 'category', '')), ''), 'Other');
+            v_item_size := upper(trim(coalesce(v_item ->> 's', v_item ->> 'size', 'M')));
+            if v_item_size NOT IN ('S', 'M', 'L') then
+                v_item_size := 'M';
+            end if;
+
+            v_prev_dish := coalesce(v_dish_breakdown -> v_dish_key, '{}'::jsonb);
+            v_prev_sizes := coalesce(v_prev_dish -> 'sizes', '{"S":0,"M":0,"L":0}'::jsonb);
+            v_new_sizes := jsonb_build_object(
+                'S', CASE WHEN coalesce(v_prev_sizes ->> 'S', '0') ~ '^\d+$' THEN (v_prev_sizes ->> 'S')::integer ELSE 0 END,
+                'M', CASE WHEN coalesce(v_prev_sizes ->> 'M', '0') ~ '^\d+$' THEN (v_prev_sizes ->> 'M')::integer ELSE 0 END,
+                'L', CASE WHEN coalesce(v_prev_sizes ->> 'L', '0') ~ '^\d+$' THEN (v_prev_sizes ->> 'L')::integer ELSE 0 END
+            );
+            v_new_sizes := jsonb_set(
+                v_new_sizes,
+                ARRAY[v_item_size],
+                to_jsonb(coalesce((v_new_sizes ->> v_item_size)::integer, 0) + v_item_qty),
+                true
+            );
+
+            v_dish_breakdown := jsonb_set(
+                v_dish_breakdown,
+                ARRAY[v_dish_key],
+                jsonb_build_object(
+                    'name', v_dish_name,
+                    'q', CASE WHEN coalesce(v_prev_dish ->> 'q', '0') ~ '^\d+$' THEN (v_prev_dish ->> 'q')::integer ELSE 0 END + v_item_qty,
+                    'r', round(
+                        (CASE WHEN coalesce(v_prev_dish ->> 'r', '0') ~ '^\d+(\.\d+)?$' THEN (v_prev_dish ->> 'r')::numeric ELSE 0::numeric END)
+                        + v_item_rev,
+                        2
+                    ),
+                    'c', v_item_cat,
+                    'sizes', v_new_sizes
+                ),
+                true
+            );
+
+            v_total_dishes_added := v_total_dishes_added + v_item_qty;
+        end loop;
+    end if;
+
+    v_hourly_buckets := jsonb_build_object(
+        'morning', CASE WHEN coalesce(v_row.hourly_buckets ->> 'morning', '0') ~ '^\d+$' THEN (v_row.hourly_buckets ->> 'morning')::integer ELSE 0 END,
+        'lunch',   CASE WHEN coalesce(v_row.hourly_buckets ->> 'lunch',   '0') ~ '^\d+$' THEN (v_row.hourly_buckets ->> 'lunch')::integer   ELSE 0 END,
+        'evening', CASE WHEN coalesce(v_row.hourly_buckets ->> 'evening', '0') ~ '^\d+$' THEN (v_row.hourly_buckets ->> 'evening')::integer ELSE 0 END,
+        'dinner',  CASE WHEN coalesce(v_row.hourly_buckets ->> 'dinner',  '0') ~ '^\d+$' THEN (v_row.hourly_buckets ->> 'dinner')::integer  ELSE 0 END,
+        'late',    CASE WHEN coalesce(v_row.hourly_buckets ->> 'late',    '0') ~ '^\d+$' THEN (v_row.hourly_buckets ->> 'late')::integer    ELSE 0 END
+    );
+    v_hourly_buckets := jsonb_set(
+        v_hourly_buckets,
+        ARRAY[v_hour_bucket],
+        to_jsonb(coalesce((v_hourly_buckets ->> v_hour_bucket)::integer, 0) + 1),
+        true
+    );
+
+    v_ids := array_append(coalesce(v_row.processed_settlement_ids, '{}'::text[]), v_settlement_id);
+    v_ids_len := coalesce(array_length(v_ids, 1), 0);
+    if v_ids_len > 1000 then
+        v_ids := v_ids[(v_ids_len - 999):v_ids_len];
+    end if;
+
+    update public.daily_sales_summary
+    set total_bills = total_bills + 1,
+        total_dishes = total_dishes + v_total_dishes_added,
+        gross_subtotal = gross_subtotal + v_subtotal,
+        discount_amount = discount_amount + v_discount_amount,
+        tax_amount = tax_amount + v_tax_amount,
+        net_revenue = net_revenue + v_grand_total,
+        cash_total = cash_total + CASE WHEN v_payment_mode = 'CASH' THEN v_grand_total ELSE 0::numeric END,
+        upi_total = upi_total + CASE WHEN v_payment_mode = 'UPI' THEN v_grand_total ELSE 0::numeric END,
+        card_total = card_total + CASE WHEN v_payment_mode = 'CARD' THEN v_grand_total ELSE 0::numeric END,
+        table_revenue = table_revenue + CASE WHEN v_service_type = 'TABLE' THEN v_grand_total ELSE 0::numeric END,
+        room_revenue = room_revenue + CASE WHEN v_service_type = 'ROOM' THEN v_grand_total ELSE 0::numeric END,
+        table_bills = table_bills + CASE WHEN v_service_type = 'TABLE' THEN 1 ELSE 0 END,
+        room_bills = room_bills + CASE WHEN v_service_type = 'ROOM' THEN 1 ELSE 0 END,
+        arcade_discounted_bills = arcade_discounted_bills + CASE WHEN v_discount_amount > 0 THEN 1 ELSE 0 END,
+        arcade_attributed_revenue = arcade_attributed_revenue + CASE WHEN v_discount_amount > 0 THEN v_grand_total ELSE 0::numeric END,
+        dish_breakdown = v_dish_breakdown,
+        hourly_buckets = v_hourly_buckets,
+        processed_settlement_ids = v_ids,
+        updated_at = now()
+    where hotel_id = v_hotel_id
+      and business_date = p_business_date;
+
+    return jsonb_build_object(
+        'success', true,
+        'deduplicated', false,
+        'business_date', p_business_date,
+        'total_bills', v_row.total_bills + 1,
+        'net_revenue', v_row.net_revenue + v_grand_total
+    );
+end;
+$$;
+
+revoke all on function public.record_daily_sales_settlement(text, date, text, text, text, numeric, numeric, numeric, numeric, text, jsonb) from public, anon, authenticated;
+grant execute on function public.record_daily_sales_settlement(text, date, text, text, text, numeric, numeric, numeric, numeric, text, jsonb) to authenticated, service_role;
+
 -- Reload PostgREST schema cache immediately so REST & RPC calls resolve without delay
 NOTIFY pgrst, 'reload schema';

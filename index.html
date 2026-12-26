@@ -2399,9 +2399,900 @@
             }
         }
 
+        /* ================================================================= */
+        /* 📈 REAL-TIME ANALYTICS STUDIO (OBSIDIAN & EMERALD MINIMALIST)     */
+        /* ================================================================= */
+        @keyframes rfAnPulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.35); opacity: 0.55; }
+        }
+
+        #analyticsDashboard {
+            display: none;
+            width: 100%;
+            max-width: 1080px;
+            background: #0b0e14;
+            border-radius: 20px;
+            padding: 20px;
+            margin: 16px auto;
+            box-sizing: border-box;
+            color: #f8fafc;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+            border: 1px solid #1f2430;
+            overflow-x: hidden;
+        }
+
+        .rf-an-header {
+            background: #131720;
+            color: #f8fafc;
+            border-radius: 16px;
+            padding: 18px 20px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            border: 1px solid #232936;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+        }
+
+        .rf-an-title-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            text-align: left;
+        }
+
+        .rf-an-title-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .rf-an-title-row h2 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 800;
+            color: #f8fafc;
+            letter-spacing: -0.2px;
+        }
+
+        .rf-an-live-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(16, 185, 129, 0.14);
+            border: 1px solid rgba(16, 185, 129, 0.38);
+            color: #34d399;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: 999px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .rf-an-local-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #1b2130;
+            border: 1px solid #2b3345;
+            color: #cbd5e1;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+        }
+
+        .rf-an-local-pill.is-synced {
+            background: rgba(16, 185, 129, 0.12);
+            border-color: rgba(16, 185, 129, 0.34);
+            color: #34d399;
+        }
+
+        .rf-an-local-pill.is-pending {
+            background: rgba(245, 158, 11, 0.12);
+            border-color: rgba(245, 158, 11, 0.35);
+            color: #fbbf24;
+        }
+
+        .rf-an-sync-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #f59e0b;
+            box-shadow: 0 0 8px #f59e0b;
+            flex-shrink: 0;
+        }
+
+        .rf-an-local-pill.is-synced .rf-an-sync-dot {
+            background: #10b981;
+            box-shadow: 0 0 8px #10b981;
+        }
+
+        .rf-an-live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 8px #10b981;
+            animation: rfAnPulse 1.6s ease-in-out infinite;
+        }
+
+        .rf-an-subtitle {
+            font-size: 12px;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        .rf-an-back-btn {
+            background: #1e2433;
+            color: #f8fafc;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 9px 14px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.15s ease;
+        }
+
+        .rf-an-back-btn:hover {
+            background: #2a3245;
+        }
+
+        .rf-an-controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+            background: #131720;
+            border: 1px solid #232936;
+            border-radius: 16px;
+            padding: 12px 14px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+        }
+
+        .rf-an-pill-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .rf-an-pill {
+            background: #1b2130;
+            color: #cbd5e1;
+            border: 1px solid #2b3345;
+            border-radius: 999px;
+            padding: 7px 13px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.16s ease;
+        }
+
+        .rf-an-pill.active {
+            background: #f8fafc;
+            color: #0b0e14;
+            border-color: #f8fafc;
+            font-weight: 800;
+        }
+
+        .rf-an-toggle-pill {
+            background: #1b2130;
+            color: #94a3b8;
+            border: 1px solid #2b3345;
+            border-radius: 999px;
+            padding: 7px 13px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .rf-an-toggle-pill.is-on {
+            background: rgba(16, 185, 129, 0.14);
+            color: #34d399;
+            border-color: rgba(16, 185, 129, 0.38);
+        }
+
+        .rf-an-action-btn {
+            background: #1e2433;
+            color: #f8fafc;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 7px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .rf-an-action-btn:hover {
+            background: #2a3245;
+        }
+
+        .rf-an-action-btn.primary {
+            background: #10b981;
+            color: #0b0e14;
+            border-color: #10b981;
+            font-weight: 800;
+        }
+
+        .rf-an-action-btn.primary:hover {
+            background: #34d399;
+        }
+
+        .rf-an-action-btn.danger {
+            background: rgba(239, 68, 68, 0.12);
+            color: #fca5a5;
+            border-color: rgba(239, 68, 68, 0.3);
+        }
+
+        .rf-an-action-btn.danger:hover {
+            background: rgba(239, 68, 68, 0.22);
+        }
+
+        .rf-an-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+            gap: 14px;
+            margin-bottom: 16px;
+        }
+
+        .rf-an-card {
+            background: #131720;
+            border: 1px solid #232936;
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+            box-sizing: border-box;
+            text-align: left;
+            min-width: 0;
+            color: #f8fafc;
+        }
+
+        .rf-an-kpi-card {
+            border-top: 3px solid #10b981;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .rf-an-kpi-card.ivory { border-top-color: #f8fafc; }
+        .rf-an-kpi-card.amber { border-top-color: #f59e0b; }
+        .rf-an-kpi-card.sky { border-top-color: #38bdf8; }
+
+        .rf-an-kpi-label {
+            font-size: 11px;
+            font-weight: 800;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+        }
+
+        .rf-an-kpi-value {
+            font-size: 24px;
+            font-weight: 800;
+            color: #ffffff;
+            line-height: 1.2;
+            word-break: break-word;
+        }
+
+        .rf-an-kpi-sub {
+            font-size: 12px;
+            font-weight: 600;
+            color: #94a3b8;
+            line-height: 1.4;
+        }
+
+        .rf-an-chart-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .rf-an-card-head {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .rf-an-card-title {
+            font-size: 15px;
+            font-weight: 800;
+            color: #f8fafc;
+            margin: 0;
+        }
+
+        .rf-an-donut-layout {
+            display: grid;
+            grid-template-columns: 224px minmax(0, 1fr);
+            gap: 18px;
+            align-items: center;
+        }
+
+        .rf-an-svg-wrap {
+            position: relative;
+            width: 220px;
+            height: 220px;
+            margin: 0 auto;
+        }
+
+        .rf-an-slice {
+            cursor: pointer;
+            transform-origin: 110px 110px;
+            transition: transform 0.18s ease, opacity 0.18s ease, filter 0.18s ease;
+        }
+
+        .rf-an-slice.is-active {
+            transform: scale(1.045);
+            filter: brightness(1.1);
+        }
+
+        .rf-an-slice.is-dimmed {
+            opacity: 0.42;
+        }
+
+        .rf-an-donut-center {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            padding: 36px;
+            text-align: center;
+            box-sizing: border-box;
+        }
+
+        .rf-an-center-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: #94a3b8;
+            max-width: 110px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .rf-an-center-val {
+            font-size: 18px;
+            font-weight: 800;
+            color: #ffffff;
+            line-height: 1.2;
+            margin-top: 2px;
+        }
+
+        .rf-an-center-pct {
+            font-size: 11px;
+            font-weight: 800;
+            color: #34d399;
+            margin-top: 2px;
+        }
+
+        .rf-an-legend {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .rf-an-legend-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1px solid #232936;
+            background: #171c28;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .rf-an-legend-row.is-active,
+        .rf-an-legend-row:hover {
+            background: #1e2636;
+            border-color: #10b981;
+        }
+
+        .rf-an-legend-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .rf-an-swatch {
+            width: 11px;
+            height: 11px;
+            border-radius: 3px;
+            flex-shrink: 0;
+        }
+
+        .rf-an-legend-name {
+            font-weight: 700;
+            color: #f8fafc;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .rf-an-legend-meta {
+            font-weight: 700;
+            color: #cbd5e1;
+            white-space: nowrap;
+        }
+
+        .rf-an-peak-vgrid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 10px;
+            align-items: end;
+            padding-top: 8px;
+        }
+
+        .rf-an-peak-vcol {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .rf-an-peak-vtop {
+            font-size: 11px;
+            font-weight: 800;
+            color: #e2e8f0;
+            text-align: center;
+            line-height: 1.25;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+        }
+
+        .rf-an-peak-vrev {
+            font-size: 10px;
+            font-weight: 600;
+            color: #94a3b8;
+        }
+
+        .rf-an-peak-vtrack {
+            width: 100%;
+            max-width: 44px;
+            height: 145px;
+            background: #1c2230;
+            border: 1px solid #262e40;
+            border-radius: 10px;
+            display: flex;
+            align-items: flex-end;
+            padding: 3px;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .rf-an-peak-vfill {
+            width: 100%;
+            border-radius: 7px;
+            background: linear-gradient(180deg, #34d399, #059669);
+            transition: height 0.25s ease;
+        }
+
+        .rf-an-peak-vlbl {
+            font-size: 11px;
+            font-weight: 700;
+            color: #e2e8f0;
+            text-align: center;
+            line-height: 1.2;
+        }
+
+        .rf-an-table-tools {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .rf-an-search {
+            flex: 1;
+            min-width: 180px;
+            padding: 8px 12px;
+            background: #171c28;
+            color: #f8fafc;
+            border: 1px solid #2b3345;
+            border-radius: 10px;
+            font-size: 13px;
+            margin: 0;
+            box-sizing: border-box;
+        }
+
+        .rf-an-search::placeholder {
+            color: #64748b;
+        }
+
+        .rf-an-sort {
+            width: auto;
+            min-width: 140px;
+            padding: 8px 10px;
+            border: 1px solid #2b3345;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 700;
+            margin: 0;
+            background: #171c28;
+            color: #f8fafc;
+        }
+
+        .rf-an-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            margin-top: 12px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .rf-an-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 500px;
+            font-size: 13px;
+        }
+
+        .rf-an-table th {
+            text-align: left;
+            padding: 10px 8px;
+            border-bottom: 1px solid #232936;
+            color: #94a3b8;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            white-space: nowrap;
+        }
+
+        .rf-an-table td {
+            padding: 10px 8px;
+            border-bottom: 1px solid #232936;
+            color: #f8fafc;
+            font-weight: 600;
+        }
+
+        .rf-an-table tbody tr:hover {
+            background: #171c28;
+        }
+
+        .rf-an-share-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .rf-an-share-track {
+            flex: 1;
+            min-width: 52px;
+            height: 6px;
+            background: #1c2230;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .rf-an-share-fill {
+            height: 100%;
+            background: #10b981;
+            border-radius: 999px;
+        }
+
+        .rf-an-slow-box {
+            margin-top: 16px;
+            padding: 12px 14px;
+            background: #171c28;
+            border: 1px solid #232936;
+            border-radius: 12px;
+        }
+
+        .rf-an-slow-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 10px;
+        }
+
+        .rf-an-slow-chip {
+            background: rgba(245, 158, 11, 0.12);
+            border: 1px solid rgba(245, 158, 11, 0.28);
+            color: #fbbf24;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 9px;
+            border-radius: 999px;
+        }
+
+        .rf-inline-an-stats {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .rf-inline-an-pill {
+            background: #f8fafc;
+            border: 1px solid #e4e4e7;
+            border-radius: 10px;
+            padding: 8px 10px;
+            min-width: 0;
+        }
+
+        .rf-inline-an-pill-lbl {
+            font-size: 10px;
+            font-weight: 800;
+            color: #52525b;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .rf-inline-an-pill-val {
+            font-size: 14px;
+            font-weight: 800;
+            color: #111827;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 2px;
+        }
+
+        .rf-inline-an-studio-btn {
+            width: 100%;
+            margin-top: 12px;
+            background: #111827;
+            color: #ffffff;
+            border: none;
+            border-radius: 10px;
+            padding: 11px 14px;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(17, 24, 39, 0.18);
+            transition: background 0.15s ease;
+        }
+
+        .rf-inline-an-studio-btn:hover {
+            background: #1f2937;
+        }
+
+        @media (max-width: 860px) {
+            .rf-an-chart-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 640px) {
+            #analyticsDashboard {
+                padding: 12px;
+                border-radius: 16px;
+            }
+            .rf-an-card {
+                padding: 14px;
+            }
+            .rf-an-donut-layout {
+                grid-template-columns: 1fr;
+            }
+            .rf-inline-an-stats {
+                grid-template-columns: 1fr;
+            }
+            .rf-an-peak-vgrid {
+                gap: 6px;
+            }
+            .rf-an-peak-vlbl {
+                font-size: 10px;
+            }
+        }
+
+        .rf-an-kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .rf-an-trend-pill {
+            display: inline-flex;
+            align-items: center;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        .rf-an-trend-pill.is-up {
+            background: rgba(16, 185, 129, 0.14);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.32);
+        }
+
+        .rf-an-trend-pill.is-down {
+            background: rgba(251, 113, 133, 0.14);
+            color: #fb7185;
+            border: 1px solid rgba(251, 113, 133, 0.34);
+        }
+
+        .rf-an-trend-pill.is-flat {
+            background: #1b2130;
+            color: #94a3b8;
+            border: 1px solid #2b3345;
+        }
+
+        .rf-an-roi-card {
+            margin-bottom: 16px;
+            border-top: 2px solid #f59e0b;
+        }
+
+        .rf-an-roi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .rf-an-roi-stat {
+            background: #171c28;
+            border: 1px solid #232936;
+            border-radius: 12px;
+            padding: 12px 14px;
+            min-width: 0;
+        }
+
+        .rf-an-roi-lbl {
+            font-size: 11px;
+            font-weight: 800;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .rf-an-roi-val {
+            font-size: 20px;
+            font-weight: 800;
+            color: #f8fafc;
+            margin-top: 4px;
+            word-break: break-word;
+        }
+
+        .rf-an-size-pills {
+            font-size: 11px;
+            font-weight: 700;
+            color: #94a3b8;
+            margin-top: 3px;
+        }
+
+        .rf-settle-modal-card {
+            background: #131720;
+            color: #f8fafc;
+            border: 1px solid #232936;
+            border-radius: 20px;
+            padding: 22px;
+            max-width: 420px;
+            width: 92%;
+            box-sizing: border-box;
+            box-shadow: 0 24px 56px rgba(0, 0, 0, 0.55);
+            text-align: left;
+            overflow-x: hidden;
+        }
+
+        .rf-settle-summary-box {
+            background: #171c28;
+            border: 1px solid #232936;
+            border-radius: 14px;
+            padding: 14px;
+            margin: 12px 0 14px 0;
+        }
+
+        .rf-settle-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: #cbd5e1;
+            margin-bottom: 6px;
+            gap: 8px;
+        }
+
+        .rf-settle-row.total {
+            border-top: 1px dashed #2b3345;
+            padding-top: 8px;
+            margin-top: 8px;
+            margin-bottom: 0;
+            font-size: 16px;
+            font-weight: 800;
+            color: #f8fafc;
+        }
+
+        .rf-settle-modes-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .rf-settle-mode-btn {
+            min-height: 44px;
+            background: #1b2130;
+            color: #e2e8f0;
+            border: 1px solid #2b3345;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            padding: 8px 6px;
+            box-sizing: border-box;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+
+        .rf-settle-mode-btn.is-selected {
+            background: rgba(16, 185, 129, 0.16);
+            color: #34d399;
+            border-color: #10b981;
+            box-shadow: 0 0 0 1px #10b981 inset;
+        }
+
+        .rf-settle-confirm-btn {
+            width: 100%;
+            min-height: 46px;
+            background: #10b981;
+            color: #0b0e14;
+            border: none;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .rf-settle-confirm-btn:hover {
+            background: #34d399;
+        }
+
+        .rf-settle-confirm-btn:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
+        .rf-settle-cancel-btn {
+            width: 100%;
+            min-height: 40px;
+            margin-top: 8px;
+            background: #1e2433;
+            color: #cbd5e1;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
         @media print {
             #customerQrSkeletonScreen,
-            #adminCircleLoader {
+            #adminCircleLoader,
+            #analyticsDashboard,
+            #adminSettlePaymentModal {
                 display: none !important;
             }
         }
@@ -3186,6 +4077,138 @@
         </div>
     </div>
 
+    <div class="modal-overlay no-print" id="adminSettlePaymentModal" style="display:none;" onclick="closeAdminSettlePaymentModal()">
+        <div class="rf-settle-modal-card" onclick="event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="settleModalTitle">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+                <div>
+                    <h3 id="settleModalTitle" style="margin:0; font-size:17px; font-weight:800; color:#f8fafc;">🧾 Settle &amp; Archive Bill</h3>
+                    <div id="settleModalSubtitle" style="font-size:12px; font-weight:700; color:#94a3b8; margin-top:3px;">Table T1</div>
+                </div>
+                <button type="button" onclick="closeAdminSettlePaymentModal()" aria-label="Close settle modal"
+                    style="background:#1e2433; color:#cbd5e1; border:1px solid #334155; border-radius:8px; width:30px; height:30px; font-weight:800; cursor:pointer; flex-shrink:0;">✕</button>
+            </div>
+            <div class="rf-settle-summary-box" id="settleModalSummaryBox"></div>
+            <div id="settleModalPaymentModeSection">
+                <div style="font-size:11px; font-weight:800; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px;">Select Payment Mode (1-Tap)</div>
+                <div class="rf-settle-modes-grid" id="settleModalModesGrid">
+                    <button type="button" class="rf-settle-mode-btn" data-pay-mode="CASH" onclick="selectAdminSettlePaymentMode('CASH')">💵 Cash</button>
+                    <button type="button" class="rf-settle-mode-btn" data-pay-mode="UPI" onclick="selectAdminSettlePaymentMode('UPI')">📱 UPI</button>
+                    <button type="button" class="rf-settle-mode-btn" data-pay-mode="CARD" onclick="selectAdminSettlePaymentMode('CARD')">💳 Card</button>
+                </div>
+            </div>
+            <button type="button" class="rf-settle-confirm-btn" id="settleModalConfirmBtn" onclick="confirmAdminSettlePaymentModal()">✅ Confirm &amp; Settle Bill</button>
+            <button type="button" class="rf-settle-cancel-btn" id="settleModalCancelBtn" onclick="closeAdminSettlePaymentModal()">Cancel</button>
+        </div>
+    </div>
+
+    <div class="container no-print" id="analyticsDashboard">
+        <div class="rf-an-header">
+            <div class="rf-an-title-group">
+                <div class="rf-an-title-row">
+                    <h2>📈 Real-time Popularity &amp; Analytics Studio</h2>
+                    <span class="rf-an-live-pill" id="analyticsLiveSourceBadge">
+                        <span class="rf-an-live-dot" aria-hidden="true"></span>
+                        <span id="analyticsLiveBadgeText">LIVE + SETTLED</span>
+                    </span>
+                    <span class="rf-an-local-pill is-pending" id="analyticsCloudSyncBadge">
+                        <span class="rf-an-sync-dot" aria-hidden="true"></span>
+                        <span id="analyticsCloudSyncBadgeText">💾 Local Device Mode (Sync Pending)</span>
+                    </span>
+                </div>
+                <div class="rf-an-subtitle" id="analyticsStudioSubtitle">
+                    Hybrid 1-row/day cloud summary + instant local device analytics
+                </div>
+            </div>
+            <button type="button" class="rf-an-back-btn" onclick="exitAnalyticsDashboardModule()">← Back to Admin</button>
+        </div>
+
+        <div class="rf-an-controls">
+            <div class="rf-an-pill-group" id="analyticsDateRangePills" role="group" aria-label="Date range filter">
+                <button type="button" class="rf-an-pill active" data-an-range="today" onclick="setAnalyticsDateRange('today')">Today</button>
+                <button type="button" class="rf-an-pill" data-an-range="7d" onclick="setAnalyticsDateRange('7d')">7 Days</button>
+                <button type="button" class="rf-an-pill" data-an-range="30d" onclick="setAnalyticsDateRange('30d')">30 Days</button>
+                <button type="button" class="rf-an-pill" data-an-range="all" onclick="setAnalyticsDateRange('all')">All Time</button>
+            </div>
+            <div class="rf-an-pill-group">
+                <button type="button" class="rf-an-toggle-pill is-on" id="analyticsLiveToggleBtn" onclick="toggleAnalyticsLiveTables()">⚡ Live Unsettled Tables: ON</button>
+                <button type="button" class="rf-an-action-btn" onclick="refreshAnalyticsStudioData({ force: true })">🔄 Refresh</button>
+                <button type="button" class="rf-an-action-btn" onclick="shareAnalyticsWhatsAppReport()">📲 WhatsApp Report</button>
+                <button type="button" class="rf-an-action-btn primary" onclick="exportAnalyticsCsvReport()">⬇️ Export CSV</button>
+                <button type="button" class="rf-an-action-btn" onclick="backupAnalyticsJsonReport()">💾 Backup JSON</button>
+                <button type="button" class="rf-an-action-btn" onclick="triggerRestoreAnalyticsJson()">📂 Restore JSON</button>
+                <input type="file" id="analyticsRestoreJsonInput" accept="application/json,.json" style="display:none;" onchange="restoreAnalyticsJsonFile(this)">
+                <button type="button" class="rf-an-action-btn danger" onclick="clearLocalAnalyticsHistory()">🗑️ Clear Local History</button>
+            </div>
+        </div>
+
+        <div class="rf-an-kpi-grid" id="analyticsKpiGrid"></div>
+
+        <div id="analyticsArcadeRoiContainer"></div>
+
+        <div class="rf-an-chart-row">
+            <div class="rf-an-card">
+                <div class="rf-an-card-head">
+                    <h3 class="rf-an-card-title">🍩 Revenue &amp; Popularity Mix</h3>
+                    <div class="rf-an-pill-group" id="analyticsMetricSubToggle">
+                        <button type="button" class="rf-an-pill active" data-an-metric="qty" onclick="setAnalyticsDishMetricMode('qty')">Qty</button>
+                        <button type="button" class="rf-an-pill" data-an-metric="revenue" onclick="setAnalyticsDishMetricMode('revenue')">₹ Revenue</button>
+                    </div>
+                </div>
+                <div class="rf-an-pill-group" id="analyticsChartModePills" style="margin-bottom: 14px;">
+                    <button type="button" class="rf-an-pill active" data-an-mode="dishes" onclick="setAnalyticsChartMode('dishes')">🍔 Top Dishes</button>
+                    <button type="button" class="rf-an-pill" data-an-mode="categories" onclick="setAnalyticsChartMode('categories')">📂 Categories</button>
+                    <button type="button" class="rf-an-pill" data-an-mode="service" onclick="setAnalyticsChartMode('service')">🍽️ Tables vs 🛏️ Rooms</button>
+                    <button type="button" class="rf-an-pill" data-an-mode="payment" onclick="setAnalyticsChartMode('payment')">💳 Cash / UPI / Card</button>
+                </div>
+                <div id="analyticsDonutChartBody"></div>
+            </div>
+
+            <div class="rf-an-card">
+                <div class="rf-an-card-head">
+                    <h3 class="rf-an-card-title">⏰ Peak Hours Velocity</h3>
+                    <span style="font-size: 11px; font-weight: 700; color: #94a3b8;" id="analyticsPeakScopeHint">Local time buckets</span>
+                </div>
+                <div id="analyticsPeakHoursBody"></div>
+            </div>
+        </div>
+
+        <div class="rf-an-card">
+            <div class="rf-an-card-head">
+                <h3 class="rf-an-card-title">📋 Dish Performance Leaderboard</h3>
+                <div class="rf-an-table-tools">
+                    <input type="search" id="analyticsDishSearchInput" class="rf-an-search"
+                        placeholder="Search dish or category..." oninput="setAnalyticsDishSearch(this.value)">
+                    <select id="analyticsDishSortSelect" class="rf-an-sort" onchange="setAnalyticsDishSort(this.value)">
+                        <option value="qty">Sort: Qty Sold</option>
+                        <option value="revenue">Sort: Revenue (₹)</option>
+                        <option value="share">Sort: Share (%)</option>
+                        <option value="name">Sort: Dish Name (A-Z)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="rf-an-table-wrap">
+                <table class="rf-an-table">
+                    <thead>
+                        <tr>
+                            <th>Dish Name</th>
+                            <th>Category</th>
+                            <th>Qty Sold</th>
+                            <th>Revenue ₹</th>
+                            <th>Share %</th>
+                        </tr>
+                    </thead>
+                    <tbody id="analyticsDishTableBody"></tbody>
+                </table>
+            </div>
+            <details class="rf-an-slow-box" id="analyticsSlowItemsDetails">
+                <summary style="cursor: pointer; font-size: 13px; font-weight: 800; color: #e2e8f0;">
+                    ❄️ Slow / Zero-Sale Menu Items (<span id="analyticsSlowCount">0</span>)
+                </summary>
+                <div class="rf-an-slow-chips" id="analyticsSlowItemsChips"></div>
+            </details>
+        </div>
+    </div>
+
     <div class="container admin-panel" id="adminDashboard">
         <button class="action-btn" onclick="launchKitchenDisplaySystemModule()"
             style="background:#e67e22; color:white; margin-bottom: 15px; font-weight:bold;">👨‍🍳 Open Live Kitchen
@@ -3301,7 +4324,7 @@
         </div>
         <h3>📈 Real-time Popularity & Dish Analytics</h3>
         <div
-            style="background:white; padding:15px; border-radius:12px; border:1px solid #ccc; margin-bottom:20px; text-align:left;">
+            style="background:#ffffff; padding:16px; border-radius:16px; border:1px solid #e4e4e7; box-shadow:0 4px 16px rgba(15, 23, 42, 0.05); margin-bottom:20px; text-align:left;">
             <div id="adminAnalyticsLiveOutputGrid"></div>
         </div>
 
@@ -4396,13 +5419,15 @@
                     })
                     .subscribe((status, err) => handleRealtimeSubscribeStatus('room_pins', status, err));
 
-                // Live Fallback Sync Polling + Visibility Refresh while Admin Dashboard is open
+                // Live Fallback Sync Polling + Visibility Refresh while Admin Dashboard OR Analytics Studio is open
                 if (window.adminBillingLiveRefreshTimer) {
                     clearInterval(window.adminBillingLiveRefreshTimer);
                 }
                 window.adminBillingLiveRefreshTimer = setInterval(() => {
                     const adminDash = document.getElementById('adminDashboard');
-                    if (adminDash && adminDash.style.display === 'block' && !document.hidden) {
+                    const analyticsDash = document.getElementById('analyticsDashboard');
+                    const isWorkspaceOpen = (adminDash && adminDash.style.display === 'block') || (analyticsDash && analyticsDash.style.display === 'block');
+                    if (isWorkspaceOpen && !document.hidden) {
                         if (typeof queueDebouncedBillRender === "function") queueDebouncedBillRender();
                     }
                 }, 5000);
@@ -4411,7 +5436,9 @@
                     window.hasAdminBillingVisibilityBound = true;
                     document.addEventListener('visibilitychange', () => {
                         const adminDash = document.getElementById('adminDashboard');
-                        if (!document.hidden && adminDash && adminDash.style.display === 'block') {
+                        const analyticsDash = document.getElementById('analyticsDashboard');
+                        const isWorkspaceOpen = (adminDash && adminDash.style.display === 'block') || (analyticsDash && analyticsDash.style.display === 'block');
+                        if (!document.hidden && isWorkspaceOpen) {
                             if (typeof queueDebouncedBillRender === "function") queueDebouncedBillRender();
                         }
                     });
@@ -4575,6 +5602,12 @@
 
                 if (typeof generateAdminTableGrid === "function") {
                     generateAdminTableGrid();
+                }
+
+                const adminDashEl = document.getElementById('adminDashboard');
+                const analyticsDashEl = document.getElementById('analyticsDashboard');
+                if (((adminDashEl && adminDashEl.style.display === 'block') || (analyticsDashEl && analyticsDashEl.style.display === 'block')) && typeof renderAnalyticsDashboard === 'function') {
+                    renderAnalyticsDashboard(false);
                 }
             }, 250);
         }
@@ -5318,10 +6351,12 @@
             const adminDash = document.getElementById('adminDashboard');
             const kdsDash = document.getElementById('kitchenDashboard');
             const saDash = document.getElementById('superAdminDashboard');
+            const analyticsDash = document.getElementById('analyticsDashboard');
             return !!(
                 (adminDash && adminDash.style.display === 'block') ||
                 (kdsDash && kdsDash.style.display === 'block') ||
-                (saDash && saDash.style.display === 'block')
+                (saDash && saDash.style.display === 'block') ||
+                (analyticsDash && analyticsDash.style.display === 'block')
             );
         }
 
@@ -6456,6 +7491,13 @@
         }
         function setupGlobalKeyboardBindings() {
             window.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    const settleModal = document.getElementById('adminSettlePaymentModal');
+                    if (settleModal && settleModal.style.display === 'flex' && typeof closeAdminSettlePaymentModal === 'function') {
+                        closeAdminSettlePaymentModal();
+                        return;
+                    }
+                }
                 if (activeGameMode === 'SPACE') {
                     if (e.key === 'ArrowLeft') spaceMoveDir = -6;
                     if (e.key === 'ArrowRight') spaceMoveDir = 6;
@@ -8842,6 +9884,20 @@
             if (!(await ensureAdminAuthenticatedForSecurityWrite())) return;
             let targetTable = tableKey || clientCurrentActiveTable;
             const normTarget = normalizeTableKeyParts(targetTable);
+
+            try {
+                const preResetData = await fetchTableCloudInvoiceData(targetTable);
+                if (preResetData && Array.isArray(preResetData.targetBill) && preResetData.targetBill.length > 0) {
+                    await archiveAndSyncSettledBill({
+                        tableKey: targetTable,
+                        preloadedCloudData: preResetData,
+                        paymentMode: 'UPI'
+                    });
+                }
+            } catch (archErr) {
+                console.warn('Analytics archive skipped during table reset:', archErr);
+            }
+
             floorData.forEach(floor => {
                 if (floor && floor.tables) {
                     floor.tables.forEach(t => {
@@ -8862,182 +9918,2154 @@
             if (document.getElementById('invoiceBillModal')) document.getElementById('invoiceBillModal').style.display = 'none';
 
             // Sync clear state parameters directly to cloud engine database corridors (preserves static table_qr_tokens)
-            syncLiveSessionToSupabase(targetTable, [], 0, false, 'PENDING');
+            await syncLiveSessionToSupabase(targetTable, [], 0, false, 'PENDING');
+            if (Array.isArray(window.latestAdminCloudSessions)) {
+                window.latestAdminCloudSessions = window.latestAdminCloudSessions.map(s => {
+                    if (!s || !s.table_id) return s;
+                    const rem = parseSessionRemainderAfterHotel(s.table_id, hotelGlobalScopeID) || '';
+                    if (normalizeTableKeyParts(rem).normKey === normTarget.normKey) {
+                        return { ...s, live_bill: [], discount_claimed: 0, payment_status: 'PENDING' };
+                    }
+                    return s;
+                });
+            }
 
             saveAdminConfig();
             generateAdminTableGrid();
+            if (typeof renderAnalyticsDashboard === 'function') renderAnalyticsDashboard(true);
 
             showOnScreenNotification(`💳 Payment captured successfully! Table ${targetTable} is now automatically Empty.`);
         }
 
-        function renderAnalyticsDashboard() {
-            let outputGrid = document.getElementById('adminAnalyticsLiveOutputGrid');
-            if (!outputGrid) return;
+        // ===================================================================
+        // 📈 REAL-TIME ANALYTICS STUDIO ENGINE (HYBRID CLOUD + LOCAL-FIRST)
+        // ===================================================================
+        const RF_ANALYTICS_INLINE_PALETTE = ['#10b981', '#27272a', '#71717a'];
+        const RF_ANALYTICS_DARK_PALETTE = ['#10b981', '#f8fafc', '#f59e0b', '#38bdf8', '#94a3b8', '#475569'];
+        const RF_ANALYTICS_MAX_RECORDS = 2000;
+        const RF_CLOUD_SUMMARY_TTL_MS = 45000;
+        const RF_ANALYTICS_QUEUE_MAX = 200;
 
-            outputGrid.innerHTML = '';
-            let globalAnalyticsData = safeJsonParse(localStorage.getItem('restaurant_order_analytics_map'), {});
-            if (!globalAnalyticsData || typeof globalAnalyticsData !== 'object' || Array.isArray(globalAnalyticsData)) globalAnalyticsData = {};
-            let activeOutletRecords = globalAnalyticsData[hotelGlobalScopeID] || {};
-            let itemKeysArray = Object.keys(activeOutletRecords);
+        window.__rfCloudAnalyticsCache = window.__rfCloudAnalyticsCache || {};
+        window.__rfActiveSettlementLocks = window.__rfActiveSettlementLocks || {};
+        window.__rfSettleModalState = window.__rfSettleModalState || null;
+        window.__rfSettleModalInFlight = false;
 
-            if (itemKeysArray.length === 0) {
-                outputGrid.innerHTML = `<span style="color:#999; font-style:italic; font-size:12px;">No sales metrics history tracked yet for outlet.</span>`;
-                return;
+        window.rfAnalyticsState = window.rfAnalyticsState || {
+            range: 'today',
+            includeLive: true,
+            chartMode: 'dishes',
+            dishMetric: 'qty',
+            sortBy: 'qty',
+            searchQuery: '',
+            activeSliceIdx: null,
+            lockedSliceIdx: null,
+            lastModel: null,
+            recentArchiveKeys: {},
+            cloudReachable: null
+        };
+
+        function getBusinessDateKey(tsMs = Date.now()) {
+            let ms = typeof tsMs === 'number' ? tsMs : Date.parse(String(tsMs || ''));
+            if (!Number.isFinite(ms) || ms <= 0) ms = Date.now();
+            const shifted = new Date(ms - (4 * 60 * 60 * 1000));
+            try {
+                const parts = new Intl.DateTimeFormat('en-CA', {
+                    timeZone: 'Asia/Kolkata',
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit'
+                }).formatToParts(shifted);
+                const y = parts.find(p => p.type === 'year')?.value;
+                const m = parts.find(p => p.type === 'month')?.value;
+                const d = parts.find(p => p.type === 'day')?.value;
+                if (y && m && d) return `${y}-${m}-${d}`;
+            } catch (e) { }
+            return new Date(shifted.getTime() + (330 * 60 * 1000)).toISOString().slice(0, 10);
+        }
+        window.getBusinessDateKey = getBusinessDateKey;
+
+        function getIstHourBucket(tsMs = Date.now()) {
+            let ms = typeof tsMs === 'number' ? tsMs : Date.parse(String(tsMs || ''));
+            if (!Number.isFinite(ms) || ms <= 0) ms = Date.now();
+            let hour = 12;
+            try {
+                const parts = new Intl.DateTimeFormat('en-GB', {
+                    timeZone: 'Asia/Kolkata',
+                    hour: '2-digit',
+                    hourCycle: 'h23'
+                }).formatToParts(new Date(ms));
+                const hVal = parseInt(parts.find(p => p.type === 'hour')?.value, 10);
+                if (Number.isFinite(hVal)) hour = hVal % 24;
+            } catch (e) {
+                hour = new Date(ms + (330 * 60 * 1000)).getUTCHours();
+            }
+            if (hour >= 6 && hour <= 10) return 'morning';
+            if (hour >= 11 && hour <= 14) return 'lunch';
+            if (hour >= 15 && hour <= 18) return 'evening';
+            if (hour >= 19 && hour <= 22) return 'dinner';
+            return 'late';
+        }
+        window.getIstHourBucket = getIstHourBucket;
+
+        function shiftBusinessDateKey(dateKey, deltaDays) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ''));
+            if (!m) return getBusinessDateKey();
+            const baseUtc = Date.UTC(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+            return new Date(baseUtc + (Number(deltaDays) || 0) * 86400000).toISOString().slice(0, 10);
+        }
+
+        function normalizePaymentModeCode(raw) {
+            const code = String(raw || '').trim().toUpperCase();
+            if (code === 'UPI') return 'UPI';
+            if (code === 'CARD') return 'CARD';
+            return 'CASH';
+        }
+
+        function normalizeDishSizeCode(raw) {
+            const code = String(raw || '').trim().toUpperCase();
+            if (code === 'S' || code === 'M' || code === 'L') return code;
+            return 'M';
+        }
+
+        function formatAnalyticsInr(val) {
+            const num = Math.round(Number(val) || 0);
+            return '₹' + num.toLocaleString('en-IN');
+        }
+
+        function escapeCsvCell(val) {
+            let s = String(val === null || val === undefined ? '' : val);
+            if (/^[=+\-@\t\r]/.test(s)) {
+                s = "'" + s;
+            }
+            if (/[",\r\n]/.test(s)) {
+                return '"' + s.replace(/"/g, '""') + '"';
+            }
+            return s;
+        }
+
+        function buildDishCategoryLookupMap() {
+            const map = {};
+            const cats = Array.isArray(menuCategories) ? menuCategories : [];
+            cats.forEach(cat => {
+                if (!cat) return;
+                const catName = String(cat.categoryName || 'Uncategorized').trim() || 'Uncategorized';
+                const items = Array.isArray(cat.items) ? cat.items : [];
+                items.forEach(item => {
+                    if (!item || !item.name) return;
+                    map[String(item.name).trim().toLowerCase()] = catName;
+                });
+            });
+            return map;
+        }
+
+        function lookupDishMenuUnitPrice(dishName, sizeCode = 'M') {
+            const targetName = String(dishName || '').trim().toLowerCase();
+            if (!targetName) return 0;
+            const sizeKey = String(sizeCode || 'M').trim().toLowerCase();
+            const cats = Array.isArray(menuCategories) ? menuCategories : [];
+            for (const cat of cats) {
+                const items = (cat && Array.isArray(cat.items)) ? cat.items : [];
+                const found = items.find(d => d && d.name && String(d.name).trim().toLowerCase() === targetName);
+                if (found) {
+                    return Math.max(0, parseFloat(found[sizeKey]) || parseFloat(found.m) || parseFloat(found.s) || parseFloat(found.l) || 0);
+                }
+            }
+            return 0;
+        }
+
+        function resolveUnitServiceType(tableKey) {
+            const norm = normalizeTableKeyParts(tableKey);
+            let matchedFloor = null;
+            const floors = Array.isArray(floorData) ? floorData : [];
+            for (const fl of floors) {
+                if (!fl || !Array.isArray(fl.tables)) continue;
+                const flNorm = String(fl.floorName || '').trim().toLowerCase();
+                if (norm.normFloor && flNorm !== norm.normFloor) continue;
+                const hit = fl.tables.find(t => t && String(t.id || '').trim().toLowerCase() === norm.normUnit);
+                if (hit) {
+                    matchedFloor = fl;
+                    break;
+                }
+            }
+            return isRoomUnit(norm.unit, matchedFloor) ? 'ROOM' : 'TABLE';
+        }
+
+        function normalizeCompactAnalyticsRecord(raw, catMapOverride = null) {
+            if (!raw || typeof raw !== 'object') return null;
+            const catMap = catMapOverride || buildDishCategoryLookupMap();
+            const rawItems = Array.isArray(raw.items) ? raw.items : [];
+            const items = rawItems.map(it => {
+                if (!it || typeof it !== 'object') return null;
+                const n = String(it.n !== undefined ? it.n : (it.name || 'Dish')).trim() || 'Dish';
+                const s = normalizeDishSizeCode(it.s !== undefined ? it.s : it.size);
+                const q = Math.max(1, parseInt(it.q !== undefined ? it.q : it.qty, 10) || 1);
+                const pVal = Number(it.p !== undefined ? it.p : it.price);
+                const p = Number.isFinite(pVal) && pVal >= 0 ? Number(pVal.toFixed(2)) : lookupDishMenuUnitPrice(n, s);
+                const c = String(it.c !== undefined ? it.c : (it.category || catMap[n.toLowerCase()] || 'Other')).trim() || 'Other';
+                return { n, s, q, p, c };
+            }).filter(Boolean);
+
+            if (items.length === 0 && !(Number(raw.gt !== undefined ? raw.gt : raw.grand_total) > 0)) {
+                return null;
             }
 
-            itemKeysArray.forEach(dishName => {
-                const orderCount = Math.max(0, parseInt(activeOutletRecords[dishName], 10) || 0);
-                const safeBarWidth = Math.min(orderCount * 8, 100);
-                outputGrid.innerHTML += `
-            <div style="margin-bottom: 10px; border-bottom: 1px dashed #eee; padding-bottom: 6px;">
-                <div style="display:flex; justify-content:space-between; font-weight:bold; color:var(--dark-charcoal);">
-                    <span>🍔 ${escapeHtml(dishName)}</span> <span style="color:var(--tbl-orange);">Count: ${escapeHtml(orderCount)} times</span>
-                </div>
-                <div style="background:#eef2f7; width:100%; height:8px; border-radius:4px; margin-top:4px; overflow:hidden;">
-                    <div style="background:linear-gradient(90deg, #3498db, #2980b9); height:100%; width: ${safeBarWidth}%;"></div>
-                </div>
-            </div>`;
+            const t = String(raw.t !== undefined ? raw.t : (raw.table_id || 'T1')).trim() || 'T1';
+            const stRaw = String(raw.st !== undefined ? raw.st : (raw.service_type || 'TABLE')).trim().toUpperCase();
+            const st = stRaw === 'ROOM' ? 'ROOM' : 'TABLE';
+            const pm = normalizePaymentModeCode(raw.pm !== undefined ? raw.pm : raw.payment_mode);
+            const sub = Math.max(0, Number(Number(raw.sub !== undefined ? raw.sub : (raw.subtotal || 0)).toFixed(2)) || 0);
+            const dp = Math.min(100, Math.max(0, Number(Number(raw.dp !== undefined ? raw.dp : (raw.discount_pct || 0)).toFixed(2)) || 0));
+            const da = Math.max(0, Number(Number(raw.da !== undefined ? raw.da : (raw.discount_amount || 0)).toFixed(2)) || 0);
+            const tx = Math.max(0, Number(Number(raw.tx !== undefined ? raw.tx : (raw.tax_amount || 0)).toFixed(2)) || 0);
+            const gt = Math.max(0, Number(Number(raw.gt !== undefined ? raw.gt : (raw.grand_total || 0)).toFixed(2)) || 0);
+            const rawAt = String(raw.at !== undefined ? raw.at : (raw.settled_at || '')).trim();
+            const parsedAt = Date.parse(rawAt);
+            const atMs = Number.isFinite(parsedAt) ? parsedAt : Date.now();
+            const at = new Date(atMs).toISOString();
+            const rawBd = String(raw.bd || raw.business_date || '').trim();
+            const bd = /^\d{4}-\d{2}-\d{2}$/.test(rawBd) ? rawBd : getBusinessDateKey(atMs);
+            const rawHb = String(raw.hb || raw.hour_bucket || '').trim().toLowerCase();
+            const hb = ['morning', 'lunch', 'evening', 'dinner', 'late'].includes(rawHb) ? rawHb : getIstHourBucket(atMs);
+            const id = String(raw.id || '').trim() || `rf_s_${atMs}_${Math.random().toString(36).slice(2, 8)}`;
+
+            return { id, bd, t, st, pm, sub, dp, da, tx, gt, at, hb, items };
+        }
+
+        function writeLocalAnalyticsLedger(rows) {
+            if (!hotelGlobalScopeID || hotelGlobalScopeID === 'Default_HQ_Arena') return [];
+            const key = getScopedStorageKey('rf_local_analytics_v1');
+            const list = (Array.isArray(rows) ? rows : [])
+                .map(r => normalizeCompactAnalyticsRecord(r))
+                .filter(Boolean)
+                .sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
+
+            const deduped = [];
+            const seen = new Set();
+            for (const item of list) {
+                if (seen.has(item.id)) continue;
+                seen.add(item.id);
+                deduped.push(item);
+                if (deduped.length >= RF_ANALYTICS_MAX_RECORDS) break;
+            }
+
+            const limitsToTry = [RF_ANALYTICS_MAX_RECORDS, 1000, 500, 200];
+            for (const cap of limitsToTry) {
+                const sliced = deduped.slice(0, cap);
+                try {
+                    localStorage.setItem(key, JSON.stringify(sliced));
+                    return sliced;
+                } catch (quotaErr) {
+                    console.warn(`Local analytics storage quota retry at ${cap} records:`, quotaErr && quotaErr.message);
+                }
+            }
+            return deduped;
+        }
+
+        function readLocalAnalyticsLedger() {
+            if (!hotelGlobalScopeID || hotelGlobalScopeID === 'Default_HQ_Arena') return [];
+            const v1Key = getScopedStorageKey('rf_local_analytics_v1');
+            const legacyKey = getScopedStorageKey('rf_analytics_ledger_cache');
+            const catMap = buildDishCategoryLookupMap();
+
+            const rawV1 = safeJsonParse(localStorage.getItem(v1Key), []);
+            const normalizedV1 = Array.isArray(rawV1)
+                ? rawV1.map(r => normalizeCompactAnalyticsRecord(r, catMap)).filter(Boolean)
+                : [];
+
+            // Automatically migrate any prior rf_analytics_ledger_cache rows into rf_local_analytics_v1
+            const rawLegacy = safeJsonParse(localStorage.getItem(legacyKey), []);
+            if (Array.isArray(rawLegacy) && rawLegacy.length > 0) {
+                const migrated = rawLegacy.map(r => normalizeCompactAnalyticsRecord(r, catMap)).filter(Boolean);
+                const merged = writeLocalAnalyticsLedger([...normalizedV1, ...migrated]);
+                try { localStorage.removeItem(legacyKey); } catch (e) { }
+                return merged;
+            }
+
+            return normalizedV1;
+        }
+
+        function readAnalyticsSyncQueue() {
+            if (!hotelGlobalScopeID || hotelGlobalScopeID === 'Default_HQ_Arena') return [];
+            const key = getScopedStorageKey('rf_analytics_sync_queue_v1');
+            const raw = safeJsonParse(localStorage.getItem(key), []);
+            return Array.isArray(raw)
+                ? raw.filter(it => it && typeof it === 'object' && String(it.p_settlement_id || '').trim() && /^\d{4}-\d{2}-\d{2}$/.test(String(it.p_business_date || '')))
+                : [];
+        }
+
+        function writeAnalyticsSyncQueue(queue) {
+            if (!hotelGlobalScopeID || hotelGlobalScopeID === 'Default_HQ_Arena') return [];
+            const key = getScopedStorageKey('rf_analytics_sync_queue_v1');
+            const clean = [];
+            const seen = new Set();
+            const arr = Array.isArray(queue) ? queue : [];
+            for (const item of arr) {
+                if (!item || typeof item !== 'object') continue;
+                const sid = String(item.p_settlement_id || '').trim();
+                if (!sid || seen.has(sid)) continue;
+                seen.add(sid);
+                clean.push(item);
+            }
+            const bounded = clean.length > RF_ANALYTICS_QUEUE_MAX
+                ? clean.slice(clean.length - RF_ANALYTICS_QUEUE_MAX)
+                : clean;
+            try {
+                if (bounded.length === 0) {
+                    localStorage.removeItem(key);
+                } else {
+                    localStorage.setItem(key, JSON.stringify(bounded));
+                }
+            } catch (e) {
+                console.warn('Unable to persist analytics sync queue:', e && e.message);
+            }
+            return bounded;
+        }
+
+        function enqueueAnalyticsSyncItem(payload) {
+            if (!payload || !payload.p_settlement_id) return [];
+            const existing = readAnalyticsSyncQueue();
+            existing.push(payload);
+            return writeAnalyticsSyncQueue(existing);
+        }
+
+        async function flushAnalyticsSyncQueue() {
+            if (window.__rfSyncQueueFlushing) return 0;
+            const hid = String(hotelGlobalScopeID || '').trim().toLowerCase();
+            if (!hid || hid === 'default_hq_arena') return 0;
+            const isMockOffline = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
+            if (isMockOffline || !navigator.onLine) {
+                updateAnalyticsCloudBadge();
+                return 0;
+            }
+
+            const queue = readAnalyticsSyncQueue();
+            if (queue.length === 0) {
+                updateAnalyticsCloudBadge();
+                return 0;
+            }
+
+            window.__rfSyncQueueFlushing = true;
+            let flushedCount = 0;
+            const remaining = [];
+            let stopRetrying = false;
+
+            try {
+                for (let i = 0; i < queue.length; i++) {
+                    const item = queue[i];
+                    if (stopRetrying) {
+                        remaining.push(item);
+                        continue;
+                    }
+                    try {
+                        const normalizedPayload = {
+                            ...item,
+                            p_hotel_id: String(item.p_hotel_id || hid).trim().toLowerCase()
+                        };
+                        const { data, error } = await supabaseClient.rpc('record_daily_sales_settlement', normalizedPayload);
+                        if (!error && data && data.success) {
+                            flushedCount++;
+                            window.rfAnalyticsState.cloudReachable = true;
+                        } else if (data && data.code === 'INVALID_INPUT') {
+                            // Drop permanently malformed payloads so they do not block newer queue items
+                            continue;
+                        } else {
+                            if (error) window.rfAnalyticsState.cloudReachable = false;
+                            remaining.push(item);
+                            stopRetrying = true;
+                        }
+                    } catch (rpcEx) {
+                        window.rfAnalyticsState.cloudReachable = false;
+                        remaining.push(item);
+                        stopRetrying = true;
+                    }
+                }
+                writeAnalyticsSyncQueue(remaining);
+                if (flushedCount > 0 && window.__rfCloudAnalyticsCache) {
+                    delete window.__rfCloudAnalyticsCache[hid];
+                }
+            } finally {
+                window.__rfSyncQueueFlushing = false;
+                updateAnalyticsCloudBadge();
+            }
+            return flushedCount;
+        }
+        window.flushAnalyticsSyncQueue = flushAnalyticsSyncQueue;
+
+        if (!window.__rfAnalyticsOnlineBound) {
+            window.__rfAnalyticsOnlineBound = true;
+            window.addEventListener('online', () => {
+                if (!isOwnerWorkspaceActive()) return;
+                flushAnalyticsSyncQueue().then(cnt => {
+                    if (cnt > 0 && typeof renderAnalyticsDashboard === 'function') {
+                        renderAnalyticsDashboard(true);
+                    }
+                }).catch(() => { });
             });
+        }
+
+        async function archiveAndSyncSettledBill(opts = {}) {
+            const rawHid = String(hotelGlobalScopeID || '').trim();
+            const hid = rawHid.toLowerCase();
+            if (!hid || hid === 'default_hq_arena') return null;
+
+            const tableKey = opts.tableKey || '';
+            const norm = normalizeTableKeyParts(tableKey);
+            const lockKey = `${hid}|${norm.normKey || String(tableKey).trim().toLowerCase()}`;
+            if (window.__rfActiveSettlementLocks[lockKey]) {
+                return null;
+            }
+            window.__rfActiveSettlementLocks[lockKey] = true;
+
+            try {
+                const cloudData = opts.preloadedCloudData || await fetchTableCloudInvoiceData(tableKey);
+                const bill = (cloudData && Array.isArray(cloudData.targetBill)) ? cloudData.targetBill : [];
+                if (bill.length === 0) return null;
+
+                const catMap = buildDishCategoryLookupMap();
+                const discPct = Math.min(100, Math.max(0, Number(cloudData.targetDisc) || 0));
+                const invoiceMath = calculateUnifiedMasterInvoice(bill, discPct, taxConfig);
+                const taxSum = Math.max(0, Number((invoiceMath.cgst + invoiceMath.sgst + invoiceMath.service).toFixed(2)));
+
+                const paymentMode = normalizePaymentModeCode(
+                    opts.paymentMode ||
+                    (String(cloudData.paymentStatusToken || '').trim().toUpperCase() === 'SUCCESS_PAID' ? 'UPI' : 'CASH')
+                );
+                const serviceType = resolveUnitServiceType(norm.key || tableKey);
+                const settledMs = Number.isFinite(opts.settledAtMs) && opts.settledAtMs > 0
+                    ? opts.settledAtMs
+                    : (typeof getServerSyncedNowMs === 'function' ? getServerSyncedNowMs() : Date.now());
+                const settledIso = new Date(settledMs).toISOString();
+                const businessDate = getBusinessDateKey(settledMs);
+                const hourBucket = getIstHourBucket(settledMs);
+
+                const compactItems = bill.map(it => {
+                    const n = String(it && it.name ? it.name : 'Dish').trim() || 'Dish';
+                    const s = normalizeDishSizeCode(it && it.size);
+                    const q = Math.max(1, parseInt(it && it.qty, 10) || 1);
+                    const p = Math.max(0, Number(it && it.price) || lookupDishMenuUnitPrice(n, s));
+                    return { n, s, q, p, c: catMap[n.toLowerCase()] || 'Other' };
+                });
+
+                const fingerprint = `${hid}|${norm.normKey}|${invoiceMath.grandTotal}|${compactItems.length}`;
+                const prevTs = window.rfAnalyticsState.recentArchiveKeys[fingerprint] || 0;
+                if (Date.now() - prevTs < 5000) {
+                    return null;
+                }
+                window.rfAnalyticsState.recentArchiveKeys[fingerprint] = Date.now();
+
+                const settlementId = `rf_s_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+                const entry = normalizeCompactAnalyticsRecord({
+                    id: settlementId,
+                    bd: businessDate,
+                    t: norm.key || String(tableKey || 'T1').trim(),
+                    st: serviceType,
+                    pm: paymentMode,
+                    sub: invoiceMath.subtotal,
+                    dp: invoiceMath.discountRate,
+                    da: invoiceMath.discountValue,
+                    tx: taxSum,
+                    gt: invoiceMath.grandTotal,
+                    at: settledIso,
+                    hb: hourBucket,
+                    items: compactItems
+                }, catMap);
+
+                const existing = readLocalAnalyticsLedger();
+                writeLocalAnalyticsLedger([entry, ...existing]);
+
+                const rpcPayload = {
+                    p_hotel_id: hid,
+                    p_business_date: businessDate,
+                    p_settlement_id: settlementId,
+                    p_service_type: serviceType,
+                    p_payment_mode: paymentMode,
+                    p_subtotal: Number(invoiceMath.subtotal.toFixed(2)),
+                    p_discount_amount: Number(invoiceMath.discountValue.toFixed(2)),
+                    p_tax_amount: taxSum,
+                    p_grand_total: Number(invoiceMath.grandTotal.toFixed(2)),
+                    p_hour_bucket: hourBucket,
+                    p_items: compactItems
+                };
+
+                const isMockOffline = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
+                if (isMockOffline || !navigator.onLine) {
+                    window.rfAnalyticsState.cloudReachable = false;
+                    enqueueAnalyticsSyncItem(rpcPayload);
+                } else {
+                    try {
+                        const { data: rpcData, error: rpcErr } = await supabaseClient.rpc('record_daily_sales_settlement', rpcPayload);
+                        if (!rpcErr && rpcData && rpcData.success) {
+                            window.rfAnalyticsState.cloudReachable = true;
+                            if (window.__rfCloudAnalyticsCache) {
+                                delete window.__rfCloudAnalyticsCache[hid];
+                            }
+                        } else {
+                            window.rfAnalyticsState.cloudReachable = false;
+                            enqueueAnalyticsSyncItem(rpcPayload);
+                        }
+                    } catch (rpcEx) {
+                        window.rfAnalyticsState.cloudReachable = false;
+                        enqueueAnalyticsSyncItem(rpcPayload);
+                    }
+                }
+                updateAnalyticsCloudBadge();
+                return entry;
+            } catch (err) {
+                console.warn('archiveAndSyncSettledBill warning:', err);
+                return null;
+            } finally {
+                delete window.__rfActiveSettlementLocks[lockKey];
+            }
+        }
+        window.archiveAndSyncSettledBill = archiveAndSyncSettledBill;
+
+        function getAnalyticsWindowBounds(range, todayBd) {
+            if (range === 'today') {
+                const prevBd = shiftBusinessDateKey(todayBd, -1);
+                return {
+                    currStart: todayBd,
+                    currEnd: todayBd,
+                    prevStart: prevBd,
+                    prevEnd: prevBd,
+                    fetchStart: prevBd,
+                    isAll: false,
+                    prevLabel: 'vs yesterday'
+                };
+            }
+            if (range === '7d') {
+                const currStart = shiftBusinessDateKey(todayBd, -6);
+                const prevEnd = shiftBusinessDateKey(todayBd, -7);
+                const prevStart = shiftBusinessDateKey(todayBd, -13);
+                return {
+                    currStart,
+                    currEnd: todayBd,
+                    prevStart,
+                    prevEnd,
+                    fetchStart: prevStart,
+                    isAll: false,
+                    prevLabel: 'vs prev 7d'
+                };
+            }
+            if (range === '30d') {
+                const currStart = shiftBusinessDateKey(todayBd, -29);
+                const prevEnd = shiftBusinessDateKey(todayBd, -30);
+                const prevStart = shiftBusinessDateKey(todayBd, -59);
+                return {
+                    currStart,
+                    currEnd: todayBd,
+                    prevStart,
+                    prevEnd,
+                    fetchStart: prevStart,
+                    isAll: false,
+                    prevLabel: 'vs prev 30d'
+                };
+            }
+            return {
+                currStart: null,
+                currEnd: null,
+                prevStart: null,
+                prevEnd: null,
+                fetchStart: null,
+                isAll: true,
+                prevLabel: ''
+            };
+        }
+
+        async function fetchDailyCloudSummaries(forceRefresh = false, requestedRange = null) {
+            const hid = String(hotelGlobalScopeID || '').trim().toLowerCase();
+            if (!hid || hid === 'default_hq_arena') return { rows: [], reachable: false, fromCache: true };
+
+            const isMockOffline = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
+            const range = requestedRange || window.rfAnalyticsState.range || 'today';
+            const todayBd = getBusinessDateKey();
+            const bounds = getAnalyticsWindowBounds(range, todayBd);
+
+            window.__rfCloudAnalyticsCache = window.__rfCloudAnalyticsCache || {};
+            const cached = window.__rfCloudAnalyticsCache[hid];
+
+            const cacheCoversRange = cached && (
+                cached.isAll ||
+                (!bounds.isAll && cached.earliestDateFetched && bounds.fetchStart && cached.earliestDateFetched <= bounds.fetchStart)
+            );
+            if (!forceRefresh && cached && (Date.now() - cached.fetchedAt) < RF_CLOUD_SUMMARY_TTL_MS && cacheCoversRange) {
+                window.rfAnalyticsState.cloudReachable = cached.reachable;
+                return { rows: cached.rows, reachable: cached.reachable, fromCache: true };
+            }
+
+            if (isMockOffline || !navigator.onLine) {
+                window.rfAnalyticsState.cloudReachable = false;
+                return { rows: cached ? cached.rows : [], reachable: false, fromCache: true };
+            }
+
+            try {
+                let query = supabaseClient
+                    .from('daily_sales_summary')
+                    .select('*')
+                    .eq('hotel_id', hid)
+                    .order('business_date', { ascending: false });
+
+                if (!bounds.isAll && bounds.fetchStart) {
+                    query = query.gte('business_date', bounds.fetchStart);
+                }
+
+                const { data, error } = await query;
+                if (error) {
+                    console.warn('daily_sales_summary query skipped:', error.message);
+                    window.rfAnalyticsState.cloudReachable = false;
+                    return { rows: cached ? cached.rows : [], reachable: false, fromCache: true };
+                }
+
+                const rows = Array.isArray(data) ? data : [];
+                window.__rfCloudAnalyticsCache[hid] = {
+                    rows,
+                    fetchedAt: Date.now(),
+                    earliestDateFetched: bounds.fetchStart,
+                    isAll: bounds.isAll,
+                    reachable: true
+                };
+                window.rfAnalyticsState.cloudReachable = true;
+                return { rows, reachable: true, fromCache: false };
+            } catch (err) {
+                console.warn('daily_sales_summary fetch exception:', err);
+                window.rfAnalyticsState.cloudReachable = false;
+                return { rows: cached ? cached.rows : [], reachable: false, fromCache: true };
+            }
+        }
+        window.fetchDailyCloudSummaries = fetchDailyCloudSummaries;
+
+        function updateAnalyticsCloudBadge() {
+            const pillEl = document.getElementById('analyticsCloudSyncBadge');
+            const txtEl = document.getElementById('analyticsCloudSyncBadgeText');
+            if (!pillEl || !txtEl) return;
+
+            const queueLen = readAnalyticsSyncQueue().length;
+            const isSynced = (window.rfAnalyticsState.cloudReachable === true) && queueLen === 0 && navigator.onLine;
+            pillEl.classList.toggle('is-synced', isSynced);
+            pillEl.classList.toggle('is-pending', !isSynced);
+            if (isSynced) {
+                txtEl.textContent = '☁️ Cloud Daily Sync Active (1 row/day)';
+            } else if (queueLen > 0) {
+                txtEl.textContent = `💾 Local Device Mode (${queueLen} Sync Pending)`;
+            } else {
+                txtEl.textContent = '💾 Local Device Mode (Sync Pending)';
+            }
+        }
+
+        function refreshAnalyticsStudioData({ force = false, silent = false } = {}) {
+            const hid = String(hotelGlobalScopeID || '').trim();
+            if (!hid || hid === 'Default_HQ_Arena') return null;
+
+            if (force) {
+                flushAnalyticsSyncQueue().then(() => renderAnalyticsDashboard(true)).catch(() => renderAnalyticsDashboard(true));
+                if (!silent) showOnScreenNotification('📈 Refreshing cloud & local analytics...', false);
+            } else {
+                renderAnalyticsDashboard(false);
+            }
+            return computeAnalyticsViewModel();
+        }
+        window.refreshAnalyticsStudioData = refreshAnalyticsStudioData;
+
+        function collectLiveUnsettledSessionRecords() {
+            const sessions = Array.isArray(window.latestAdminCloudSessions) ? window.latestAdminCloudSessions : [];
+            const catMap = buildDishCategoryLookupMap();
+            const hidPrefix = String(hotelGlobalScopeID || '').trim().toLowerCase() + '_';
+            const records = [];
+            const nowMs = Date.now();
+            const liveBd = getBusinessDateKey(nowMs);
+
+            sessions.forEach(sess => {
+                if (!sess) return;
+                const bill = parseSafeBillArray(sess.live_bill);
+                if (bill.length === 0) return;
+                const rawTid = String(sess.table_id || '').trim();
+                const cleanKey = rawTid.toLowerCase().startsWith(hidPrefix) ? rawTid.slice(hidPrefix.length) : rawTid;
+                const discPct = Math.min(100, Math.max(0, parseInt(sess.discount_claimed, 10) || 0));
+                const math = calculateUnifiedMasterInvoice(bill, discPct, taxConfig);
+                const taxSum = Math.max(0, Number((math.cgst + math.sgst + math.service).toFixed(2)));
+                const payMode = normalizePaymentModeCode(String(sess.payment_status || '').trim().toUpperCase() === 'SUCCESS_PAID' ? 'UPI' : 'CASH');
+                const svcType = resolveUnitServiceType(cleanKey);
+                const ts = sess.updated_at || sess.created_at || new Date(nowMs).toISOString();
+
+                records.push({
+                    id: `live_${rawTid}`,
+                    bd: liveBd,
+                    t: cleanKey || rawTid,
+                    st: svcType,
+                    pm: payMode,
+                    sub: Number(math.subtotal.toFixed(2)),
+                    dp: Number(math.discountRate.toFixed(2)),
+                    da: Number(math.discountValue.toFixed(2)),
+                    tx: taxSum,
+                    gt: Number(math.grandTotal.toFixed(2)),
+                    hb: getIstHourBucket(Date.parse(ts) || nowMs),
+                    items: bill.map(it => {
+                        const n = String(it && it.name ? it.name : 'Dish').trim() || 'Dish';
+                        const s = normalizeDishSizeCode(it && it.size);
+                        return {
+                            n,
+                            s,
+                            q: Math.max(1, parseInt(it && it.qty, 10) || 1),
+                            p: Math.max(0, Number(it && it.price) || lookupDishMenuUnitPrice(n, s)),
+                            c: catMap[n.toLowerCase()] || 'Other'
+                        };
+                    }),
+                    at: ts,
+                    __isLive: true
+                });
+            });
+            return records;
+        }
+
+        function computeTrendDelta(currVal, prevVal, label) {
+            if (!label || !Number.isFinite(prevVal) || prevVal <= 0) return null;
+            const pct = Math.round(((currVal - prevVal) / prevVal) * 100);
+            return {
+                pct,
+                direction: pct > 0 ? 'up' : (pct < 0 ? 'down' : 'flat'),
+                text: pct > 0 ? `↑ +${pct}% ${label}` : (pct < 0 ? `↓ ${pct}% ${label}` : `0% ${label}`)
+            };
+        }
+
+        function computeAnalyticsViewModel(overrides = {}) {
+            const st = window.rfAnalyticsState;
+            const hid = String(hotelGlobalScopeID || '').trim().toLowerCase();
+            const range = overrides.range || st.range || 'today';
+            const includeLive = (overrides.includeLive !== undefined) ? !!overrides.includeLive : !!st.includeLive;
+            const catMap = buildDishCategoryLookupMap();
+            const todayBd = getBusinessDateKey();
+            const bounds = getAnalyticsWindowBounds(range, todayBd);
+
+            const cachedEntry = (window.__rfCloudAnalyticsCache && hid) ? window.__rfCloudAnalyticsCache[hid] : null;
+            const cloudRows = (cachedEntry && Array.isArray(cachedEntry.rows)) ? cachedEntry.rows : [];
+            const localRows = readLocalAnalyticsLedger();
+            const queueRows = readAnalyticsSyncQueue();
+            const liveRows = collectLiveUnsettledSessionRecords();
+
+            const cloudByDate = {};
+            cloudRows.forEach(row => {
+                if (row && row.business_date) {
+                    cloudByDate[String(row.business_date).slice(0, 10)] = row;
+                }
+            });
+
+            const localByDate = {};
+            localRows.forEach(rec => {
+                const bd = rec.bd || getBusinessDateKey(rec.at);
+                if (!localByDate[bd]) localByDate[bd] = [];
+                localByDate[bd].push(rec);
+            });
+
+            const queueByDate = {};
+            queueRows.forEach(q => {
+                const bd = String(q.p_business_date || '').slice(0, 10);
+                if (!bd) return;
+                if (!queueByDate[bd]) queueByDate[bd] = [];
+                queueByDate[bd].push(q);
+            });
+
+            const allCandidateDates = Array.from(new Set([
+                ...Object.keys(cloudByDate),
+                ...Object.keys(localByDate),
+                ...Object.keys(queueByDate)
+            ])).filter(bd => /^\d{4}-\d{2}-\d{2}$/.test(bd));
+
+            const inDateBounds = (bd, startBd, endBd) => {
+                if (!startBd && !endBd) return true;
+                if (startBd && bd < startBd) return false;
+                if (endBd && bd > endBd) return false;
+                return true;
+            };
+
+            const aggregateWindow = (startBd, endBd, includeLiveFlag, reconcileLegacyAllTime) => {
+                let totalBills = 0;
+                let totalDishes = 0;
+                let grossSubtotal = 0;
+                let discountAmount = 0;
+                let taxAmount = 0;
+                let netRevenue = 0;
+                let cashRevenue = 0;
+                let upiRevenue = 0;
+                let cardRevenue = 0;
+                let cashBills = 0;
+                let upiBills = 0;
+                let cardBills = 0;
+                let tableBills = 0;
+                let roomBills = 0;
+                let tableRevenue = 0;
+                let roomRevenue = 0;
+                let arcadeDiscountedBills = 0;
+                let arcadeAttributedRevenue = 0;
+
+                const dishStats = {};
+                const categoryStats = {};
+                const peakBuckets = [
+                    { key: 'morning', label: '6–11 AM', orders: 0, revenue: 0 },
+                    { key: 'lunch', label: '11 AM–3 PM', orders: 0, revenue: 0 },
+                    { key: 'evening', label: '3–7 PM', orders: 0, revenue: 0 },
+                    { key: 'dinner', label: '7–11 PM', orders: 0, revenue: 0 },
+                    { key: 'late', label: '11 PM+', orders: 0, revenue: 0 }
+                ];
+                const bucketMap = {
+                    morning: peakBuckets[0],
+                    lunch: peakBuckets[1],
+                    evening: peakBuckets[2],
+                    dinner: peakBuckets[3],
+                    late: peakBuckets[4]
+                };
+                const recordsList = [];
+                const accountedDishQty = {};
+
+                const ensureDishEntry = (name, explicitCat) => {
+                    const cleanName = String(name || 'Dish').trim() || 'Dish';
+                    const key = cleanName.toLowerCase();
+                    if (!dishStats[key]) {
+                        dishStats[key] = {
+                            name: cleanName,
+                            category: explicitCat || catMap[key] || 'Other',
+                            qty: 0,
+                            revenue: 0,
+                            sizes: { S: 0, M: 0, L: 0 }
+                        };
+                    }
+                    return dishStats[key];
+                };
+
+                const ensureCatEntry = (catName) => {
+                    const label = String(catName || 'Other').trim() || 'Other';
+                    if (!categoryStats[label]) {
+                        categoryStats[label] = { name: label, qty: 0, revenue: 0 };
+                    }
+                    return categoryStats[label];
+                };
+
+                const mergeIndividualRecord = (rec) => {
+                    const sub = Math.max(0, Number(rec.sub) || 0);
+                    const disc = Math.max(0, Number(rec.da) || 0);
+                    const tax = Math.max(0, Number(rec.tx) || 0);
+                    const grand = Math.max(0, Number(rec.gt) || 0);
+
+                    totalBills += 1;
+                    grossSubtotal += sub;
+                    discountAmount += disc;
+                    taxAmount += tax;
+                    netRevenue += grand;
+
+                    if (disc > 0) {
+                        arcadeDiscountedBills += 1;
+                        arcadeAttributedRevenue += grand;
+                    }
+
+                    const svc = String(rec.st || 'TABLE').toUpperCase();
+                    if (svc === 'ROOM') {
+                        roomBills += 1;
+                        roomRevenue += grand;
+                    } else {
+                        tableBills += 1;
+                        tableRevenue += grand;
+                    }
+
+                    const pay = normalizePaymentModeCode(rec.pm);
+                    if (pay === 'UPI') {
+                        upiBills += 1;
+                        upiRevenue += grand;
+                    } else if (pay === 'CARD') {
+                        cardBills += 1;
+                        cardRevenue += grand;
+                    } else {
+                        cashBills += 1;
+                        cashRevenue += grand;
+                    }
+
+                    const hbKey = ['morning', 'lunch', 'evening', 'dinner', 'late'].includes(rec.hb) ? rec.hb : getIstHourBucket(rec.at);
+                    if (bucketMap[hbKey]) {
+                        bucketMap[hbKey].orders += 1;
+                        bucketMap[hbKey].revenue += grand;
+                    }
+
+                    const items = Array.isArray(rec.items) ? rec.items : [];
+                    items.forEach(it => {
+                        if (!it) return;
+                        const q = Math.max(1, parseInt(it.q, 10) || 1);
+                        const sz = normalizeDishSizeCode(it.s);
+                        const unitP = Math.max(0, Number(it.p) || lookupDishMenuUnitPrice(it.n, sz));
+                        const lineRev = unitP * q;
+                        const d = ensureDishEntry(it.n, it.c);
+                        d.qty += q;
+                        d.revenue += lineRev;
+                        d.sizes[sz] = (d.sizes[sz] || 0) + q;
+                        totalDishes += q;
+                        const dk = d.name.toLowerCase();
+                        accountedDishQty[dk] = (accountedDishQty[dk] || 0) + q;
+
+                        const c = ensureCatEntry(d.category);
+                        c.qty += q;
+                        c.revenue += lineRev;
+                    });
+
+                    recordsList.push(rec);
+                };
+
+                const mergeQueuePayload = (q) => {
+                    mergeIndividualRecord({
+                        id: q.p_settlement_id,
+                        bd: q.p_business_date,
+                        t: 'Offline Queued Settlement',
+                        st: q.p_service_type || 'TABLE',
+                        pm: q.p_payment_mode || 'CASH',
+                        sub: q.p_subtotal || 0,
+                        dp: 0,
+                        da: q.p_discount_amount || 0,
+                        tx: q.p_tax_amount || 0,
+                        gt: q.p_grand_total || 0,
+                        hb: q.p_hour_bucket || 'dinner',
+                        at: q.p_business_date,
+                        items: Array.isArray(q.p_items) ? q.p_items : [],
+                        __isQueued: true
+                    });
+                };
+
+                allCandidateDates.forEach(bd => {
+                    if (!inDateBounds(bd, startBd, endBd)) return;
+                    const cloudRow = cloudByDate[bd];
+                    if (cloudRow) {
+                        const bills = Math.max(0, parseInt(cloudRow.total_bills, 10) || 0);
+                        const dishesCount = Math.max(0, parseInt(cloudRow.total_dishes, 10) || 0);
+                        const sub = Math.max(0, Number(cloudRow.gross_subtotal) || 0);
+                        const disc = Math.max(0, Number(cloudRow.discount_amount) || 0);
+                        const tax = Math.max(0, Number(cloudRow.tax_amount) || 0);
+                        const net = Math.max(0, Number(cloudRow.net_revenue) || 0);
+                        const cashTot = Math.max(0, Number(cloudRow.cash_total) || 0);
+                        const upiTot = Math.max(0, Number(cloudRow.upi_total) || 0);
+                        const cardTot = Math.max(0, Number(cloudRow.card_total) || 0);
+                        const tblRev = Math.max(0, Number(cloudRow.table_revenue) || 0);
+                        const rmRev = Math.max(0, Number(cloudRow.room_revenue) || 0);
+                        const tblCnt = Math.max(0, parseInt(cloudRow.table_bills, 10) || 0);
+                        const rmCnt = Math.max(0, parseInt(cloudRow.room_bills, 10) || 0);
+                        const arcBills = Math.max(0, parseInt(cloudRow.arcade_discounted_bills, 10) || 0);
+                        const arcRev = Math.max(0, Number(cloudRow.arcade_attributed_revenue) || 0);
+
+                        totalBills += bills;
+                        totalDishes += dishesCount;
+                        grossSubtotal += sub;
+                        discountAmount += disc;
+                        taxAmount += tax;
+                        netRevenue += net;
+                        cashRevenue += cashTot;
+                        upiRevenue += upiTot;
+                        cardRevenue += cardTot;
+                        tableRevenue += tblRev;
+                        roomRevenue += rmRev;
+                        tableBills += tblCnt;
+                        roomBills += rmCnt;
+                        arcadeDiscountedBills += arcBills;
+                        arcadeAttributedRevenue += arcRev;
+
+                        if (cashTot > 0) cashBills += 1;
+                        if (upiTot > 0) upiBills += 1;
+                        if (cardTot > 0) cardBills += 1;
+
+                        const breakdown = (cloudRow.dish_breakdown && typeof cloudRow.dish_breakdown === 'object') ? cloudRow.dish_breakdown : {};
+                        Object.values(breakdown).forEach(val => {
+                            if (!val || typeof val !== 'object') return;
+                            const dName = String(val.name || '').trim();
+                            const q = Math.max(0, parseInt(val.q, 10) || 0);
+                            const r = Math.max(0, Number(val.r) || 0);
+                            if (!dName || q <= 0) return;
+                            const d = ensureDishEntry(dName, val.c || null);
+                            d.qty += q;
+                            d.revenue += r;
+                            const szObj = (val.sizes && typeof val.sizes === 'object') ? val.sizes : {};
+                            d.sizes.S += Math.max(0, parseInt(szObj.S, 10) || 0);
+                            d.sizes.M += Math.max(0, parseInt(szObj.M, 10) || 0);
+                            d.sizes.L += Math.max(0, parseInt(szObj.L, 10) || 0);
+                            const dk = d.name.toLowerCase();
+                            accountedDishQty[dk] = (accountedDishQty[dk] || 0) + q;
+
+                            const c = ensureCatEntry(d.category);
+                            c.qty += q;
+                            c.revenue += r;
+                        });
+
+                        const hb = (cloudRow.hourly_buckets && typeof cloudRow.hourly_buckets === 'object') ? cloudRow.hourly_buckets : {};
+                        const bucketOrdersSum = ['morning', 'lunch', 'evening', 'dinner', 'late'].reduce((sum, k) => sum + Math.max(0, parseInt(hb[k], 10) || 0), 0);
+                        ['morning', 'lunch', 'evening', 'dinner', 'late'].forEach(k => {
+                            const ordCnt = Math.max(0, parseInt(hb[k], 10) || 0);
+                            if (bucketMap[k] && ordCnt > 0) {
+                                bucketMap[k].orders += ordCnt;
+                                if (bucketOrdersSum > 0) {
+                                    bucketMap[k].revenue += net * (ordCnt / bucketOrdersSum);
+                                }
+                            }
+                        });
+
+                        recordsList.push({
+                            id: `cloud_${bd}`,
+                            t: `Cloud Summary (${bills} bill(s))`,
+                            st: rmCnt > 0 && tblCnt > 0 ? 'TABLE+ROOM' : (rmCnt > 0 ? 'ROOM' : 'TABLE'),
+                            pm: 'CLOUD_DAILY',
+                            sub,
+                            da: disc,
+                            tx: tax,
+                            gt: net,
+                            at: bd,
+                            __isCloudSummary: true
+                        });
+
+                        const processedIds = new Set(Array.isArray(cloudRow.processed_settlement_ids) ? cloudRow.processed_settlement_ids : []);
+                        const pendingForDate = Array.isArray(queueByDate[bd]) ? queueByDate[bd] : [];
+                        pendingForDate.forEach(q => {
+                            if (!processedIds.has(q.p_settlement_id)) {
+                                mergeQueuePayload(q);
+                            }
+                        });
+                    } else {
+                        const localForDate = Array.isArray(localByDate[bd]) ? localByDate[bd] : [];
+                        const localIds = new Set();
+                        localForDate.forEach(rec => {
+                            localIds.add(rec.id);
+                            mergeIndividualRecord(rec);
+                        });
+                        const pendingForDate = Array.isArray(queueByDate[bd]) ? queueByDate[bd] : [];
+                        pendingForDate.forEach(q => {
+                            if (!localIds.has(q.p_settlement_id)) {
+                                mergeQueuePayload(q);
+                            }
+                        });
+                    }
+                });
+
+                if (includeLiveFlag) {
+                    liveRows.forEach(rec => mergeIndividualRecord(rec));
+                }
+
+                if (reconcileLegacyAllTime) {
+                    const legacyGlobal = safeJsonParse(localStorage.getItem('restaurant_order_analytics_map'), {});
+                    const legacyOutlet = (legacyGlobal && typeof legacyGlobal === 'object' && legacyGlobal[hotelGlobalScopeID]) ? legacyGlobal[hotelGlobalScopeID] : {};
+                    if (legacyOutlet && Object.keys(legacyOutlet).length > 0 && cloudRows.length === 0) {
+                        Object.keys(legacyOutlet).forEach(dn => {
+                            const k = String(dn).trim().toLowerCase();
+                            const lq = Math.max(0, parseInt(legacyOutlet[dn], 10) || 0);
+                            const accounted = accountedDishQty[k] || 0;
+                            const extraQty = Math.max(0, lq - accounted);
+                            if (extraQty > 0) {
+                                const d = ensureDishEntry(dn, null);
+                                const estRev = lookupDishMenuUnitPrice(d.name, 'M') * extraQty;
+                                d.qty += extraQty;
+                                d.revenue += estRev;
+                                d.sizes.M += extraQty;
+                                totalDishes += extraQty;
+                                const c = ensureCatEntry(d.category);
+                                c.qty += extraQty;
+                                c.revenue += estRev;
+                            }
+                        });
+                    }
+                }
+
+                return {
+                    totalBills,
+                    totalDishes,
+                    grossSubtotal: Number(grossSubtotal.toFixed(2)),
+                    discountAmount: Number(discountAmount.toFixed(2)),
+                    taxAmount: Number(taxAmount.toFixed(2)),
+                    netRevenue: Number(netRevenue.toFixed(2)),
+                    avgBill: totalBills > 0 ? Number((netRevenue / totalBills).toFixed(2)) : 0,
+                    cashRevenue: Number(cashRevenue.toFixed(2)),
+                    upiRevenue: Number(upiRevenue.toFixed(2)),
+                    cardRevenue: Number(cardRevenue.toFixed(2)),
+                    cashBills,
+                    upiBills,
+                    cardBills,
+                    tableBills,
+                    roomBills,
+                    tableRevenue: Number(tableRevenue.toFixed(2)),
+                    roomRevenue: Number(roomRevenue.toFixed(2)),
+                    arcadeDiscountedBills,
+                    arcadeAttributedRevenue: Number(arcadeAttributedRevenue.toFixed(2)),
+                    dishStats,
+                    categoryStats,
+                    peakBuckets,
+                    recordsList
+                };
+            };
+
+            const curr = aggregateWindow(bounds.currStart, bounds.currEnd, includeLive, range === 'all');
+            const prev = (!bounds.isAll && bounds.prevStart && bounds.prevEnd)
+                ? aggregateWindow(bounds.prevStart, bounds.prevEnd, false, false)
+                : null;
+
+            const revTrend = prev ? computeTrendDelta(curr.netRevenue, prev.netRevenue, bounds.prevLabel) : null;
+            const billsTrend = prev ? computeTrendDelta(curr.totalBills, prev.totalBills, bounds.prevLabel) : null;
+
+            const dishes = Object.values(curr.dishStats).map(d => ({
+                ...d,
+                revenue: Number(d.revenue.toFixed(2)),
+                qtyShare: curr.totalDishes > 0 ? (d.qty / curr.totalDishes) * 100 : 0,
+                revShare: 0
+            }));
+            const totalDishRev = dishes.reduce((s, d) => s + d.revenue, 0);
+            dishes.forEach(d => {
+                d.revShare = totalDishRev > 0 ? (d.revenue / totalDishRev) * 100 : 0;
+            });
+
+            const categories = Object.values(curr.categoryStats).map(c => ({
+                ...c,
+                revenue: Number(c.revenue.toFixed(2))
+            }));
+
+            const sortedByQty = [...dishes].sort((a, b) => (b.qty - a.qty) || (b.revenue - a.revenue));
+            const topDish = sortedByQty[0] || null;
+
+            const soldSet = new Set(dishes.filter(d => d.qty > 0).map(d => d.name.trim().toLowerCase()));
+            const slowItems = [];
+            (Array.isArray(menuCategories) ? menuCategories : []).forEach(cat => {
+                if (!cat) return;
+                const catName = String(cat.categoryName || 'Uncategorized').trim() || 'Uncategorized';
+                (Array.isArray(cat.items) ? cat.items : []).forEach(item => {
+                    if (!item || !item.name) return;
+                    const key = String(item.name).trim().toLowerCase();
+                    if (!soldSet.has(key)) {
+                        slowItems.push({ name: String(item.name).trim(), category: catName });
+                    }
+                });
+            });
+
+            const model = {
+                range,
+                includeLive,
+                totalBills: curr.totalBills,
+                totalDishes: curr.totalDishes,
+                grossSubtotal: curr.grossSubtotal,
+                discountAmount: curr.discountAmount,
+                taxAmount: curr.taxAmount,
+                netRevenue: curr.netRevenue,
+                avgBill: curr.avgBill,
+                tableBills: curr.tableBills,
+                roomBills: curr.roomBills,
+                tableRevenue: curr.tableRevenue,
+                roomRevenue: curr.roomRevenue,
+                cashRevenue: curr.cashRevenue,
+                upiRevenue: curr.upiRevenue,
+                cardRevenue: curr.cardRevenue,
+                cashBills: curr.cashBills,
+                upiBills: curr.upiBills,
+                cardBills: curr.cardBills,
+                arcadeDiscountedBills: curr.arcadeDiscountedBills,
+                arcadeAttributedRevenue: curr.arcadeAttributedRevenue,
+                revTrend,
+                billsTrend,
+                topDish,
+                dishes,
+                categories,
+                peakBuckets: curr.peakBuckets,
+                slowItems,
+                records: curr.recordsList,
+                hasAllTimeFallbackHint: (range === 'today' && (cloudRows.length > 0 || localRows.length > 0) && curr.recordsList.length === 0)
+            };
+            st.lastModel = model;
+            return model;
+        }
+
+        function renderAnalyticsInlineSummaryCard() {
+            const outputGrid = document.getElementById('adminAnalyticsLiveOutputGrid');
+            if (!outputGrid) return;
+
+            let model = computeAnalyticsViewModel({ range: 'today', includeLive: true });
+            let scopeBadge = 'Today (Live + Settled)';
+            if (model.totalDishes === 0 && model.totalBills === 0) {
+                const allTimeModel = computeAnalyticsViewModel({ range: 'all', includeLive: true });
+                if (allTimeModel.totalDishes > 0 || allTimeModel.totalBills > 0) {
+                    model = allTimeModel;
+                    scopeBadge = 'All-Time Snapshot';
+                }
+            }
+
+            const top3 = [...model.dishes].sort((a, b) => (b.qty - a.qty) || (b.revenue - a.revenue)).slice(0, 3);
+            const maxQty = top3[0] ? Math.max(1, top3[0].qty) : 1;
+            const topDishName = model.topDish ? model.topDish.name : '—';
+            const topDishCount = model.topDish ? ` (${model.topDish.qty})` : '';
+            const queueLen = readAnalyticsSyncQueue().length;
+            const syncLabel = (window.rfAnalyticsState.cloudReachable === true && queueLen === 0) ? 'Cloud + Local' : 'Device local';
+
+            const barsHtml = top3.length > 0
+                ? top3.map((d, idx) => {
+                    const widthPct = Math.max(8, Math.round((d.qty / maxQty) * 100));
+                    const color = RF_ANALYTICS_INLINE_PALETTE[idx % RF_ANALYTICS_INLINE_PALETTE.length];
+                    return `
+                    <div style="margin-bottom: 10px;">
+                        <div style="display:flex; justify-content:space-between; font-size:12px; gap:8px;">
+                            <span style="font-weight:700; color:#111827; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${idx + 1}. ${escapeHtml(d.name)}</span>
+                            <span style="white-space:nowrap;"><strong style="color:#111827;">${d.qty} sold</strong> <span style="color:#52525b; font-weight:600;">• ${escapeHtml(formatAnalyticsInr(d.revenue))}</span></span>
+                        </div>
+                        <div style="background:#f1f5f9; width:100%; height:8px; border-radius:999px; margin-top:4px; overflow:hidden;">
+                            <div style="background:${color}; height:100%; width:${widthPct}%; border-radius:999px;"></div>
+                        </div>
+                    </div>`;
+                }).join('')
+                : `<div style="padding: 12px; background: #f8fafc; border: 1px dashed #e4e4e7; border-radius: 10px; text-align: center; color: #52525b; font-size: 12px; font-weight: 600;">No sales recorded yet. Orders appear live as tables order or settle.</div>`;
+
+            outputGrid.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+                    <span style="font-size:11px; font-weight:800; color:#065f46; background:#ecfdf5; border:1px solid #a7f3d0; padding:3px 9px; border-radius:999px;">${escapeHtml(scopeBadge)}</span>
+                    <span style="font-size:11px; font-weight:700; color:#52525b;">${model.totalBills} bill(s) • ${escapeHtml(syncLabel)}</span>
+                </div>
+                <div class="rf-inline-an-stats">
+                    <div class="rf-inline-an-pill">
+                        <div class="rf-inline-an-pill-lbl">Net Revenue</div>
+                        <div class="rf-inline-an-pill-val" style="color:#059669;">${escapeHtml(formatAnalyticsInr(model.netRevenue))}</div>
+                    </div>
+                    <div class="rf-inline-an-pill">
+                        <div class="rf-inline-an-pill-lbl">Dishes Sold</div>
+                        <div class="rf-inline-an-pill-val" style="color:#111827;">${model.totalDishes}</div>
+                    </div>
+                    <div class="rf-inline-an-pill">
+                        <div class="rf-inline-an-pill-lbl">Top Dish</div>
+                        <div class="rf-inline-an-pill-val" style="color:#111827;" title="${escapeHtml(topDishName + topDishCount)}">${escapeHtml(topDishName)}<span style="color:#71717a; font-weight:600;">${escapeHtml(topDishCount)}</span></div>
+                    </div>
+                </div>
+                ${barsHtml}
+                <button type="button" class="rf-inline-an-studio-btn" onclick="launchAnalyticsDashboardModule()">📊 Open Full Analytics Studio</button>
+            `;
+        }
+
+        function describeDonutSectorPath(cx, cy, rOuter, rInner, startAngleDeg, endAngleDeg) {
+            const span = endAngleDeg - startAngleDeg;
+            if (span >= 359.99) {
+                const p1 = describeDonutSectorPath(cx, cy, rOuter, rInner, 0, 180);
+                const p2 = describeDonutSectorPath(cx, cy, rOuter, rInner, 180, 360);
+                return `${p1} ${p2}`;
+            }
+            const rad = Math.PI / 180;
+            const a0 = (startAngleDeg - 90) * rad;
+            const a1 = (endAngleDeg - 90) * rad;
+            const x0Out = cx + rOuter * Math.cos(a0);
+            const y0Out = cy + rOuter * Math.sin(a0);
+            const x1Out = cx + rOuter * Math.cos(a1);
+            const y1Out = cy + rOuter * Math.sin(a1);
+            const x1In = cx + rInner * Math.cos(a1);
+            const y1In = cy + rInner * Math.sin(a1);
+            const x0In = cx + rInner * Math.cos(a0);
+            const y0In = cy + rInner * Math.sin(a0);
+            const largeArc = span > 180 ? 1 : 0;
+            return [
+                `M ${x0Out.toFixed(2)} ${y0Out.toFixed(2)}`,
+                `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${x1Out.toFixed(2)} ${y1Out.toFixed(2)}`,
+                `L ${x1In.toFixed(2)} ${y1In.toFixed(2)}`,
+                `A ${rInner} ${rInner} 0 ${largeArc} 0 ${x0In.toFixed(2)} ${y0In.toFixed(2)}`,
+                'Z'
+            ].join(' ');
+        }
+
+        function buildChartSlicesForModel(model) {
+            const st = window.rfAnalyticsState;
+            const mode = st.chartMode || 'dishes';
+            const useRev = (mode === 'dishes' && st.dishMetric === 'revenue');
+            let rawItems = [];
+            let isCurrency = false;
+            let totalCaption = 'Total';
+
+            if (mode === 'dishes') {
+                isCurrency = useRev;
+                totalCaption = useRev ? 'Item Revenue' : 'Dishes Sold';
+                rawItems = model.dishes.map(d => ({
+                    name: d.name,
+                    value: useRev ? d.revenue : d.qty
+                }));
+            } else if (mode === 'categories') {
+                isCurrency = true;
+                totalCaption = 'Category Rev';
+                rawItems = model.categories.map(c => ({
+                    name: c.name,
+                    value: c.revenue > 0 ? c.revenue : c.qty
+                }));
+                if (model.categories.every(c => c.revenue === 0)) {
+                    isCurrency = false;
+                    totalCaption = 'Category Qty';
+                }
+            } else if (mode === 'service') {
+                const useBillCount = (model.tableRevenue + model.roomRevenue) === 0;
+                isCurrency = !useBillCount;
+                totalCaption = useBillCount ? 'Total Bills' : 'Service Rev';
+                rawItems = [
+                    { name: '🍽️ Dining Tables', value: useBillCount ? model.tableBills : model.tableRevenue },
+                    { name: '🛏️ Hotel Rooms', value: useBillCount ? model.roomBills : model.roomRevenue }
+                ];
+            } else {
+                const useBillCount = (model.upiRevenue + model.cashRevenue + model.cardRevenue) === 0;
+                isCurrency = !useBillCount;
+                totalCaption = useBillCount ? 'Total Bills' : 'Payment Mix';
+                rawItems = [
+                    { name: '📱 UPI', value: useBillCount ? model.upiBills : model.upiRevenue, fixedColor: '#10b981' },
+                    { name: '💵 Cash', value: useBillCount ? model.cashBills : model.cashRevenue, fixedColor: '#f8fafc' },
+                    { name: '💳 Card', value: useBillCount ? model.cardBills : model.cardRevenue, fixedColor: '#38bdf8' }
+                ];
+            }
+
+            rawItems = rawItems.filter(it => it && it.value > 0).sort((a, b) => b.value - a.value);
+            const grandSum = rawItems.reduce((s, it) => s + it.value, 0);
+            if (grandSum <= 0) {
+                return { slices: [], totalValue: 0, isCurrency, totalCaption };
+            }
+
+            let grouped = rawItems;
+            if (rawItems.length > 5) {
+                const top5 = rawItems.slice(0, 5);
+                const othersSum = rawItems.slice(5).reduce((s, it) => s + it.value, 0);
+                grouped = [...top5, { name: 'Others', value: Number(othersSum.toFixed(2)) }];
+            }
+
+            const slices = grouped.map((item, idx) => ({
+                idx,
+                name: item.name,
+                value: Number(item.value.toFixed(2)),
+                pct: (item.value / grandSum) * 100,
+                color: item.fixedColor || ((item.name === 'Others' && idx === 5) ? RF_ANALYTICS_DARK_PALETTE[5] : RF_ANALYTICS_DARK_PALETTE[idx % RF_ANALYTICS_DARK_PALETTE.length])
+            }));
+
+            return { slices, totalValue: grandSum, isCurrency, totalCaption };
+        }
+
+        function updateDonutCenterReadout(sliceIdx = null) {
+            const meta = window.rfAnalyticsState._donutMeta;
+            const lblEl = document.getElementById('analyticsDonutCenterLabel');
+            const valEl = document.getElementById('analyticsDonutCenterVal');
+            const pctEl = document.getElementById('analyticsDonutCenterPct');
+            if (!meta || !lblEl || !valEl || !pctEl) return;
+
+            if (sliceIdx !== null && sliceIdx !== undefined && meta.slices[sliceIdx]) {
+                const s = meta.slices[sliceIdx];
+                lblEl.textContent = s.name;
+                valEl.textContent = meta.isCurrency ? formatAnalyticsInr(s.value) : `${Math.round(s.value)} sold`;
+                pctEl.textContent = `${s.pct.toFixed(1)}% share`;
+            } else {
+                lblEl.textContent = meta.totalCaption || 'Total';
+                valEl.textContent = meta.isCurrency ? formatAnalyticsInr(meta.totalValue) : `${Math.round(meta.totalValue)}`;
+                pctEl.textContent = meta.slices.length > 0 ? '100% total' : '0%';
+            }
+        }
+
+        function highlightAnalyticsDonutSlice(idx = null, toggleLock = false) {
+            const st = window.rfAnalyticsState;
+            if (toggleLock) {
+                st.lockedSliceIdx = (st.lockedSliceIdx === idx) ? null : idx;
+                st.activeSliceIdx = st.lockedSliceIdx;
+            } else if (idx === null) {
+                st.activeSliceIdx = st.lockedSliceIdx;
+            } else {
+                st.activeSliceIdx = idx;
+            }
+
+            const effectiveIdx = st.activeSliceIdx;
+            document.querySelectorAll('#analyticsDonutChartBody .rf-an-slice').forEach(el => {
+                const sIdx = parseInt(el.getAttribute('data-slice-idx'), 10);
+                el.classList.toggle('is-active', effectiveIdx !== null && sIdx === effectiveIdx);
+                el.classList.toggle('is-dimmed', effectiveIdx !== null && sIdx !== effectiveIdx);
+            });
+            document.querySelectorAll('#analyticsDonutChartBody .rf-an-legend-row').forEach(el => {
+                const sIdx = parseInt(el.getAttribute('data-slice-idx'), 10);
+                el.classList.toggle('is-active', effectiveIdx !== null && sIdx === effectiveIdx);
+            });
+            updateDonutCenterReadout(effectiveIdx);
+        }
+        window.highlightAnalyticsDonutSlice = highlightAnalyticsDonutSlice;
+
+        function renderTrendBadgeHtml(trend) {
+            if (!trend) return '';
+            const cls = trend.direction === 'up' ? 'is-up' : (trend.direction === 'down' ? 'is-down' : 'is-flat');
+            return `<span class="rf-an-trend-pill ${cls}">${escapeHtml(trend.text)}</span>`;
+        }
+
+        function renderAnalyticsStudio() {
+            const st = window.rfAnalyticsState;
+            const model = computeAnalyticsViewModel();
+            st.activeSliceIdx = null;
+            st.lockedSliceIdx = null;
+
+            updateAnalyticsCloudBadge();
+
+            document.querySelectorAll('#analyticsDateRangePills .rf-an-pill').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-an-range') === st.range);
+            });
+            document.querySelectorAll('#analyticsChartModePills .rf-an-pill').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-an-mode') === st.chartMode);
+            });
+            document.querySelectorAll('#analyticsMetricSubToggle .rf-an-pill').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-an-metric') === st.dishMetric);
+            });
+            const subToggleWrap = document.getElementById('analyticsMetricSubToggle');
+            if (subToggleWrap) {
+                subToggleWrap.style.display = st.chartMode === 'dishes' ? 'flex' : 'none';
+            }
+            const liveToggleBtn = document.getElementById('analyticsLiveToggleBtn');
+            if (liveToggleBtn) {
+                liveToggleBtn.classList.toggle('is-on', !!st.includeLive);
+                liveToggleBtn.textContent = `⚡ Live Unsettled Tables: ${st.includeLive ? 'ON' : 'OFF'}`;
+            }
+            const badgeText = document.getElementById('analyticsLiveBadgeText');
+            if (badgeText) {
+                badgeText.textContent = st.includeLive ? 'LIVE + SETTLED' : 'SETTLED ONLY';
+            }
+
+            // Row 1: 4 Obsidian Minimalist KPI Cards + Period-over-Period Trends
+            const kpiGrid = document.getElementById('analyticsKpiGrid');
+            if (kpiGrid) {
+                const topName = model.topDish ? model.topDish.name : 'No orders yet';
+                const topSub = model.topDish
+                    ? `${model.topDish.qty} sold (${model.topDish.qtyShare.toFixed(1)}% share)`
+                    : 'Waiting for 1st dish sale';
+                kpiGrid.innerHTML = `
+                    <div class="rf-an-card rf-an-kpi-card">
+                        <div class="rf-an-kpi-top">
+                            <span class="rf-an-kpi-label">Net Revenue</span>
+                            ${renderTrendBadgeHtml(model.revTrend)}
+                        </div>
+                        <div class="rf-an-kpi-value" style="color:#34d399;">${escapeHtml(formatAnalyticsInr(model.netRevenue))}</div>
+                        <div class="rf-an-kpi-sub">Gross ${escapeHtml(formatAnalyticsInr(model.grossSubtotal))} • Disc -${escapeHtml(formatAnalyticsInr(model.discountAmount))} • Tax ${escapeHtml(formatAnalyticsInr(model.taxAmount))}</div>
+                    </div>
+                    <div class="rf-an-card rf-an-kpi-card ivory">
+                        <div class="rf-an-kpi-top">
+                            <span class="rf-an-kpi-label">Total Bills &amp; Dishes</span>
+                            ${renderTrendBadgeHtml(model.billsTrend)}
+                        </div>
+                        <div class="rf-an-kpi-value">${model.totalBills}</div>
+                        <div class="rf-an-kpi-sub">${model.totalDishes} dish unit(s) sold</div>
+                    </div>
+                    <div class="rf-an-card rf-an-kpi-card amber">
+                        <div class="rf-an-kpi-label">Average Bill Value</div>
+                        <div class="rf-an-kpi-value" style="color:#fbbf24;">${escapeHtml(formatAnalyticsInr(model.avgBill))}</div>
+                        <div class="rf-an-kpi-sub">${model.tableBills} Table(s) • ${model.roomBills} Room(s)</div>
+                    </div>
+                    <div class="rf-an-card rf-an-kpi-card sky">
+                        <div class="rf-an-kpi-label">#1 Bestseller</div>
+                        <div class="rf-an-kpi-value" style="font-size:20px;">${escapeHtml(topName)}</div>
+                        <div class="rf-an-kpi-sub">${escapeHtml(topSub)}</div>
+                    </div>
+                `;
+            }
+
+            // Arcade Game ROI Card
+            const roiContainer = document.getElementById('analyticsArcadeRoiContainer');
+            if (roiContainer) {
+                const discGiven = Math.max(0, Number(model.discountAmount) || 0);
+                const arcBills = Math.max(0, parseInt(model.arcadeDiscountedBills, 10) || 0);
+                const arcRev = Math.max(0, Number(model.arcadeAttributedRevenue) || 0);
+                const roiText = discGiven > 0 ? `${(arcRev / discGiven).toFixed(1)}x Return` : '—';
+                roiContainer.innerHTML = `
+                    <div class="rf-an-card rf-an-roi-card" id="analyticsArcadeRoiCard">
+                        <div class="rf-an-card-head" style="margin-bottom:4px;">
+                            <h3 class="rf-an-card-title">🎮 Arcade Game ROI</h3>
+                            <span style="font-size:11px; font-weight:700; color:#94a3b8;">Discount Attribution</span>
+                        </div>
+                        <div class="rf-an-roi-grid">
+                            <div class="rf-an-roi-stat">
+                                <div class="rf-an-roi-lbl">Arcade Discounts Given</div>
+                                <div class="rf-an-roi-val" style="color:#fbbf24;">${escapeHtml(formatAnalyticsInr(discGiven))}</div>
+                            </div>
+                            <div class="rf-an-roi-stat">
+                                <div class="rf-an-roi-lbl">Discounted Bills</div>
+                                <div class="rf-an-roi-val">${arcBills}</div>
+                            </div>
+                            <div class="rf-an-roi-stat">
+                                <div class="rf-an-roi-lbl">Billed Revenue on Discounted Orders</div>
+                                <div class="rf-an-roi-val" style="color:#34d399;">${escapeHtml(formatAnalyticsInr(arcRev))}</div>
+                            </div>
+                            <div class="rf-an-roi-stat">
+                                <div class="rf-an-roi-lbl">ROI Multiplier</div>
+                                <div class="rf-an-roi-val" style="color:#38bdf8;">${escapeHtml(roiText)}</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Row 2 Left: SVG Donut + Interactive Legend
+            const donutBody = document.getElementById('analyticsDonutChartBody');
+            if (donutBody) {
+                const chartData = buildChartSlicesForModel(model);
+                st._donutMeta = chartData;
+                if (chartData.slices.length === 0) {
+                    const extraHint = model.hasAllTimeFallbackHint
+                        ? 'No settled or live bills for Today yet. Switch to "All Time" to inspect saved history.'
+                        : 'Metrics populate automatically as tables order or settle bills.';
+                    donutBody.innerHTML = `
+                        <div class="rf-an-donut-layout">
+                            <div class="rf-an-svg-wrap">
+                                <svg viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="No sales data yet">
+                                    <circle cx="110" cy="110" r="69" fill="none" stroke="#232936" stroke-width="34"></circle>
+                                    <circle cx="110" cy="110" r="50" fill="#131720"></circle>
+                                </svg>
+                                <div class="rf-an-donut-center">
+                                    <div class="rf-an-center-label">No Sales</div>
+                                    <div class="rf-an-center-val">0%</div>
+                                </div>
+                            </div>
+                            <div style="background:#171c28; border:1px dashed #2b3345; border-radius:12px; padding:16px; color:#cbd5e1; font-size:13px; line-height:1.55;">
+                                <strong>No records in this filter range yet.</strong><br>${escapeHtml(extraHint)}
+                            </div>
+                        </div>`;
+                } else {
+                    let curDeg = 0;
+                    const pathsSvg = chartData.slices.map(s => {
+                        const sweep = (s.pct / 100) * 360;
+                        const dAttr = describeDonutSectorPath(110, 110, 88, 50, curDeg, curDeg + sweep);
+                        curDeg += sweep;
+                        return `<path class="rf-an-slice" data-slice-idx="${s.idx}" d="${dAttr}" fill="${s.color}" stroke="#131720" stroke-width="${chartData.slices.length > 1 ? 2 : 0}" tabindex="0" onmouseenter="highlightAnalyticsDonutSlice(${s.idx}, false)" onmouseleave="highlightAnalyticsDonutSlice(null, false)" onclick="highlightAnalyticsDonutSlice(${s.idx}, true)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();highlightAnalyticsDonutSlice(${s.idx}, true);}"></path>`;
+                    }).join('');
+
+                    const legendHtml = chartData.slices.map(s => {
+                        const valLabel = chartData.isCurrency ? formatAnalyticsInr(s.value) : `${Math.round(s.value)} sold`;
+                        return `
+                        <div class="rf-an-legend-row" data-slice-idx="${s.idx}" onmouseenter="highlightAnalyticsDonutSlice(${s.idx}, false)" onmouseleave="highlightAnalyticsDonutSlice(null, false)" onclick="highlightAnalyticsDonutSlice(${s.idx}, true)">
+                            <div class="rf-an-legend-left">
+                                <span class="rf-an-swatch" style="background:${s.color};"></span>
+                                <span class="rf-an-legend-name" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</span>
+                            </div>
+                            <span class="rf-an-legend-meta">${escapeHtml(valLabel)} (${s.pct.toFixed(1)}%)</span>
+                        </div>`;
+                    }).join('');
+
+                    donutBody.innerHTML = `
+                        <div class="rf-an-donut-layout">
+                            <div class="rf-an-svg-wrap">
+                                <svg viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="Sales distribution donut chart">
+                                    ${pathsSvg}
+                                    <circle cx="110" cy="110" r="50" fill="#131720"></circle>
+                                </svg>
+                                <div class="rf-an-donut-center">
+                                    <div class="rf-an-center-label" id="analyticsDonutCenterLabel"></div>
+                                    <div class="rf-an-center-val" id="analyticsDonutCenterVal"></div>
+                                    <div class="rf-an-center-pct" id="analyticsDonutCenterPct"></div>
+                                </div>
+                            </div>
+                            <div class="rf-an-legend">${legendHtml}</div>
+                        </div>`;
+                    updateDonutCenterReadout(null);
+                }
+            }
+
+            // Row 2 Right: Peak Hours Velocity Vertical Bar Chart
+            const peakBody = document.getElementById('analyticsPeakHoursBody');
+            if (peakBody) {
+                const maxOrders = Math.max(1, ...model.peakBuckets.map(b => b.orders));
+                peakBody.innerHTML = `<div class="rf-an-peak-vgrid">${model.peakBuckets.map(b => {
+                    const pct = b.orders > 0 ? Math.max(10, Math.round((b.orders / maxOrders) * 100)) : 0;
+                    return `
+                    <div class="rf-an-peak-vcol" title="${escapeHtml(b.label)}: ${b.orders} bill(s) • ${escapeHtml(formatAnalyticsInr(b.revenue))}">
+                        <div class="rf-an-peak-vtop">${b.orders}</div>
+                        <div class="rf-an-peak-vrev">${escapeHtml(formatAnalyticsInr(b.revenue))}</div>
+                        <div class="rf-an-peak-vtrack">
+                            <div class="rf-an-peak-vfill" style="height:${pct}%;"></div>
+                        </div>
+                        <div class="rf-an-peak-vlbl">${escapeHtml(b.label)}</div>
+                    </div>`;
+                }).join('')}</div>`;
+            }
+
+            // Row 3: Searchable & Sortable Dish Performance Table + Size Pills + Slow Items
+            const tableBody = document.getElementById('analyticsDishTableBody');
+            if (tableBody) {
+                const q = String(st.searchQuery || '').trim().toLowerCase();
+                let list = model.dishes.filter(d => {
+                    if (!q) return true;
+                    return d.name.toLowerCase().includes(q) || d.category.toLowerCase().includes(q);
+                });
+                const sortBy = st.sortBy || 'qty';
+                list.sort((a, b) => {
+                    if (sortBy === 'revenue') return (b.revenue - a.revenue) || (b.qty - a.qty);
+                    if (sortBy === 'share') return (b.qtyShare - a.qtyShare) || (b.revenue - a.revenue);
+                    if (sortBy === 'name') return a.name.localeCompare(b.name);
+                    return (b.qty - a.qty) || (b.revenue - a.revenue);
+                });
+
+                if (list.length === 0) {
+                    tableBody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:18px;">No matching dish sales for the selected filter.</td></tr>`;
+                } else {
+                    tableBody.innerHTML = list.map(d => {
+                        const shareW = Math.min(100, Math.max(2, Math.round(d.qtyShare)));
+                        const sz = d.sizes || {};
+                        const sizeParts = ['S', 'M', 'L']
+                            .map(code => ({ code, count: Math.max(0, parseInt(sz[code], 10) || 0) }))
+                            .filter(x => x.count > 0)
+                            .map(x => `${x.code}: ${x.count}`);
+                        const sizesHtml = sizeParts.length > 0
+                            ? `<div class="rf-an-size-pills">${escapeHtml(sizeParts.join(' • '))}</div>`
+                            : '';
+                        return `
+                        <tr>
+                            <td>${escapeHtml(d.name)}${sizesHtml}</td>
+                            <td style="color:#94a3b8;">${escapeHtml(d.category)}</td>
+                            <td>${d.qty}</td>
+                            <td style="color:#34d399;">${escapeHtml(formatAnalyticsInr(d.revenue))}</td>
+                            <td>
+                                <div class="rf-an-share-wrap">
+                                    <div class="rf-an-share-track"><div class="rf-an-share-fill" style="width:${d.qtyShare > 0 ? shareW : 0}%;"></div></div>
+                                    <span>${d.qtyShare.toFixed(1)}%</span>
+                                </div>
+                            </td>
+                        </tr>`;
+                    }).join('');
+                }
+            }
+
+            const slowCountEl = document.getElementById('analyticsSlowCount');
+            const slowChipsEl = document.getElementById('analyticsSlowItemsChips');
+            if (slowCountEl) slowCountEl.textContent = String(model.slowItems.length);
+            if (slowChipsEl) {
+                if (model.slowItems.length === 0) {
+                    slowChipsEl.innerHTML = `<span style="font-size:12px; color:#34d399; font-weight:700;">🎉 Every dish on your menu has sales in this period!</span>`;
+                } else {
+                    slowChipsEl.innerHTML = model.slowItems.map(item =>
+                        `<span class="rf-an-slow-chip">❄️ ${escapeHtml(item.name)} • ${escapeHtml(item.category)}</span>`
+                    ).join('');
+                }
+            }
+        }
+
+        function launchAnalyticsDashboardModule() {
+            const adminDash = document.getElementById('adminDashboard');
+            const kdsDash = document.getElementById('kitchenDashboard');
+            const analyticsDash = document.getElementById('analyticsDashboard');
+            if (adminDash) adminDash.style.display = 'none';
+            if (kdsDash) kdsDash.style.display = 'none';
+            if (analyticsDash) analyticsDash.style.display = 'block';
+            try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { }
+            renderAnalyticsStudio();
+            flushAnalyticsSyncQueue()
+                .then(() => fetchDailyCloudSummaries(true, window.rfAnalyticsState.range))
+                .then(() => {
+                    const el = document.getElementById('analyticsDashboard');
+                    if (el && el.style.display === 'block') {
+                        renderAnalyticsStudio();
+                    }
+                })
+                .catch(() => { });
+        }
+        window.launchAnalyticsDashboardModule = launchAnalyticsDashboardModule;
+
+        function exitAnalyticsDashboardModule() {
+            const analyticsDash = document.getElementById('analyticsDashboard');
+            const adminDash = document.getElementById('adminDashboard');
+            if (analyticsDash) analyticsDash.style.display = 'none';
+            if (adminDash) adminDash.style.display = 'block';
+            renderAnalyticsInlineSummaryCard();
+        }
+        window.exitAnalyticsDashboardModule = exitAnalyticsDashboardModule;
+
+        function setAnalyticsDateRange(range) {
+            if (!['today', '7d', '30d', 'all'].includes(range)) return;
+            window.rfAnalyticsState.range = range;
+            renderAnalyticsDashboard(false);
+        }
+        window.setAnalyticsDateRange = setAnalyticsDateRange;
+
+        function toggleAnalyticsLiveTables() {
+            window.rfAnalyticsState.includeLive = !window.rfAnalyticsState.includeLive;
+            renderAnalyticsStudio();
+        }
+        window.toggleAnalyticsLiveTables = toggleAnalyticsLiveTables;
+
+        function setAnalyticsChartMode(mode) {
+            if (!['dishes', 'categories', 'service', 'payment'].includes(mode)) return;
+            window.rfAnalyticsState.chartMode = mode;
+            renderAnalyticsStudio();
+        }
+        window.setAnalyticsChartMode = setAnalyticsChartMode;
+
+        function setAnalyticsDishMetricMode(metric) {
+            if (!['qty', 'revenue'].includes(metric)) return;
+            window.rfAnalyticsState.dishMetric = metric;
+            renderAnalyticsStudio();
+        }
+        window.setAnalyticsDishMetricMode = setAnalyticsDishMetricMode;
+
+        function setAnalyticsDishSort(sortKey) {
+            window.rfAnalyticsState.sortBy = sortKey || 'qty';
+            renderAnalyticsStudio();
+        }
+        window.setAnalyticsDishSort = setAnalyticsDishSort;
+
+        function setAnalyticsDishSearch(val) {
+            window.rfAnalyticsState.searchQuery = String(val || '');
+            renderAnalyticsStudio();
+        }
+        window.setAnalyticsDishSearch = setAnalyticsDishSearch;
+
+        function shareAnalyticsWhatsAppReport() {
+            const model = window.rfAnalyticsState.lastModel || computeAnalyticsViewModel();
+            const brandInput = document.getElementById('cfgHotelIdentityScopeKey');
+            const brandName = (brandInput && brandInput.value.trim())
+                || (hotelGlobalScopeID && localStorage.getItem('restroflow_actual_brand_name_' + hotelGlobalScopeID))
+                || 'RestroFlow';
+            const rangeLabels = {
+                today: 'Today',
+                '7d': 'Last 7 Days',
+                '30d': 'Last 30 Days',
+                all: 'All Time'
+            };
+            const periodLabel = rangeLabels[model.range] || 'Today';
+            const top5 = [...model.dishes]
+                .sort((a, b) => (b.qty - a.qty) || (b.revenue - a.revenue))
+                .slice(0, 5);
+            const topLines = top5.length > 0
+                ? top5.map((d, idx) => `${idx + 1}. ${d.name} - ${d.qty} sold (${formatAnalyticsInr(d.revenue)})`).join('\n')
+                : 'No dish sales recorded in this period.';
+
+            const reportText = [
+                `*${brandName} - Closing Sales Report*`,
+                `Period: ${periodLabel} (${model.includeLive ? 'Live + Settled' : 'Settled Only'})`,
+                ``,
+                `Net Revenue: ${formatAnalyticsInr(model.netRevenue)}`,
+                `Gross Subtotal: ${formatAnalyticsInr(model.grossSubtotal)}`,
+                `Game Discounts: -${formatAnalyticsInr(model.discountAmount)}`,
+                `Taxes: ${formatAnalyticsInr(model.taxAmount)}`,
+                `Bills & Dishes: ${model.totalBills} bill(s) | ${model.totalDishes} dish unit(s)`,
+                `Service Split: Tables ${model.tableBills} (${formatAnalyticsInr(model.tableRevenue)}) | Rooms ${model.roomBills} (${formatAnalyticsInr(model.roomRevenue)})`,
+                `Payment Split: Cash ${formatAnalyticsInr(model.cashRevenue)} | UPI ${formatAnalyticsInr(model.upiRevenue)} | Card ${formatAnalyticsInr(model.cardRevenue)}`,
+                ``,
+                `Top 5 Bestselling Dishes:`,
+                topLines
+            ].join('\n');
+
+            const waUrl = `https://wa.me/?text=${encodeURIComponent(reportText)}`;
+            window.__rfLastWhatsAppReportText = reportText;
+            window.__rfLastWhatsAppReportUrl = waUrl;
+            try {
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    navigator.clipboard.writeText(reportText).catch(() => { });
+                }
+            } catch (e) { }
+            try {
+                window.open(waUrl, '_blank', 'noopener,noreferrer');
+            } catch (e) { }
+            showOnScreenNotification('📲 WhatsApp closing report ready!', false);
+            return waUrl;
+        }
+        window.shareAnalyticsWhatsAppReport = shareAnalyticsWhatsAppReport;
+
+        function exportAnalyticsCsvReport() {
+            const model = window.rfAnalyticsState.lastModel || computeAnalyticsViewModel();
+            const lines = [];
+            lines.push(['RestroFlow Analytics Export'].map(escapeCsvCell).join(','));
+            lines.push(['Range', model.range, 'Include Live Tables', model.includeLive ? 'YES' : 'NO', 'Generated At', new Date().toISOString()].map(escapeCsvCell).join(','));
+            lines.push(['Net Revenue (INR)', model.netRevenue, 'Gross Subtotal (INR)', model.grossSubtotal, 'Game Discounts (INR)', model.discountAmount, 'Taxes (INR)', model.taxAmount, 'Cash (INR)', model.cashRevenue, 'UPI (INR)', model.upiRevenue, 'Card (INR)', model.cardRevenue, 'Total Bills', model.totalBills, 'Dishes Sold', model.totalDishes, 'Avg Bill (INR)', model.avgBill].map(escapeCsvCell).join(','));
+            lines.push('');
+            lines.push(['Dish Performance Leaderboard'].map(escapeCsvCell).join(','));
+            lines.push(['Dish Name', 'Category', 'Qty Sold', 'Sizes (S/M/L)', 'Revenue (INR)', 'Share (%)'].map(escapeCsvCell).join(','));
+            model.dishes.forEach(d => {
+                const sz = d.sizes || {};
+                const sizeTxt = `S:${sz.S || 0} M:${sz.M || 0} L:${sz.L || 0}`;
+                lines.push([d.name, d.category, d.qty, sizeTxt, d.revenue.toFixed(2), d.qtyShare.toFixed(2)].map(escapeCsvCell).join(','));
+            });
+            lines.push('');
+            lines.push(['Bills & Summaries'].map(escapeCsvCell).join(','));
+            lines.push(['Source', 'Table / Room', 'Service Type', 'Payment Mode', 'Subtotal (INR)', 'Discount (INR)', 'Tax (INR)', 'Grand Total (INR)', 'Timestamp'].map(escapeCsvCell).join(','));
+            model.records.forEach(r => {
+                const src = r.__isLive ? 'LIVE_UNSETTLED' : (r.__isCloudSummary ? 'CLOUD_DAILY_SUMMARY' : (r.__isQueued ? 'QUEUED_LOCAL' : 'SETTLED_LOCAL'));
+                lines.push([src, r.t, r.st, r.pm, r.sub, r.da, r.tx, r.gt, r.at].map(escapeCsvCell).join(','));
+            });
+
+            const csvText = '\uFEFF' + lines.join('\r\n');
+            const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateSlug = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `restroflow-analytics-${model.range}-${dateSlug}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showOnScreenNotification('⬇️ Analytics CSV exported!', false);
+        }
+        window.exportAnalyticsCsvReport = exportAnalyticsCsvReport;
+
+        function backupAnalyticsJsonReport() {
+            const records = readLocalAnalyticsLedger();
+            const payload = {
+                app: 'RestroFlow',
+                version: 2,
+                exportedAt: new Date().toISOString(),
+                records
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateSlug = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `restroflow-analytics-backup-${dateSlug}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showOnScreenNotification(`💾 JSON backup downloaded (${records.length} bill(s))!`, false);
+        }
+        window.backupAnalyticsJsonReport = backupAnalyticsJsonReport;
+
+        function triggerRestoreAnalyticsJson() {
+            const inp = document.getElementById('analyticsRestoreJsonInput');
+            if (inp) inp.click();
+        }
+        window.triggerRestoreAnalyticsJson = triggerRestoreAnalyticsJson;
+
+        function restoreAnalyticsJsonFile(inputEl) {
+            try {
+                const file = inputEl && inputEl.files ? inputEl.files[0] : null;
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    try {
+                        const parsed = safeJsonParse(String(reader.result || ''), null);
+                        const rawArr = Array.isArray(parsed)
+                            ? parsed
+                            : (parsed && Array.isArray(parsed.records) ? parsed.records : null);
+                        if (!rawArr) {
+                            showOnScreenNotification('❌ Invalid analytics JSON backup file.', true);
+                            return;
+                        }
+                        const catMap = buildDishCategoryLookupMap();
+                        const incoming = rawArr.map(r => normalizeCompactAnalyticsRecord(r, catMap)).filter(Boolean);
+                        const existing = readLocalAnalyticsLedger();
+                        const beforeIds = new Set(existing.map(r => r.id));
+                        const merged = writeLocalAnalyticsLedger([...incoming, ...existing]);
+                        const restoredCount = merged.reduce((cnt, r) => cnt + (beforeIds.has(r.id) ? 0 : 1), 0);
+                        renderAnalyticsDashboard(false);
+                        showOnScreenNotification(`📂 Restored ${incoming.length} backup bill(s) (${restoredCount} new local record(s))!`, false);
+                    } catch (parseErr) {
+                        console.error('Analytics JSON restore error:', parseErr);
+                        showOnScreenNotification('❌ Unable to parse analytics JSON backup.', true);
+                    } finally {
+                        if (inputEl) inputEl.value = '';
+                    }
+                };
+                reader.readAsText(file);
+            } catch (err) {
+                console.error('Restore trigger error:', err);
+                if (inputEl) inputEl.value = '';
+            }
+        }
+        window.restoreAnalyticsJsonFile = restoreAnalyticsJsonFile;
+
+        function clearLocalAnalyticsHistory() {
+            if (!confirm('⚠️ Clear ONLY this device\'s local analytics cache & unsynced queue? Cloud daily summaries remain preserved on Supabase and reload on refresh.')) {
+                return;
+            }
+            if (hotelGlobalScopeID && hotelGlobalScopeID !== 'Default_HQ_Arena') {
+                try { localStorage.removeItem(getScopedStorageKey('rf_local_analytics_v1')); } catch (e) { }
+                try { localStorage.removeItem(getScopedStorageKey('rf_analytics_sync_queue_v1')); } catch (e) { }
+                try { localStorage.removeItem(getScopedStorageKey('rf_analytics_ledger_cache')); } catch (e) { }
+                try {
+                    const legacyGlobal = safeJsonParse(localStorage.getItem('restaurant_order_analytics_map'), {});
+                    if (legacyGlobal && typeof legacyGlobal === 'object' && legacyGlobal[hotelGlobalScopeID]) {
+                        delete legacyGlobal[hotelGlobalScopeID];
+                        localStorage.setItem('restaurant_order_analytics_map', JSON.stringify(legacyGlobal));
+                    }
+                } catch (e) { }
+            }
+            window.rfAnalyticsState.lastModel = null;
+            renderAnalyticsDashboard(false);
+            showOnScreenNotification('🗑️ Local cache & sync queue cleared (cloud summaries preserved on Supabase).', false);
+        }
+        window.clearLocalAnalyticsHistory = clearLocalAnalyticsHistory;
+
+        function renderAnalyticsDashboard(forceCloudRefresh = false) {
+            renderAnalyticsInlineSummaryCard();
+            const studioEl = document.getElementById('analyticsDashboard');
+            if (studioEl && studioEl.style.display === 'block') {
+                renderAnalyticsStudio();
+            }
+
+            const range = (window.rfAnalyticsState && window.rfAnalyticsState.range) ? window.rfAnalyticsState.range : 'today';
+            fetchDailyCloudSummaries(!!forceCloudRefresh, range)
+                .then(res => {
+                    updateAnalyticsCloudBadge();
+                    if (!res || (!res.fromCache || forceCloudRefresh)) {
+                        renderAnalyticsInlineSummaryCard();
+                        const openStudio = document.getElementById('analyticsDashboard');
+                        if (openStudio && openStudio.style.display === 'block') {
+                            renderAnalyticsStudio();
+                        }
+                    }
+                })
+                .catch(() => {
+                    updateAnalyticsCloudBadge();
+                });
         }
         window.renderAnalyticsDashboard = renderAnalyticsDashboard;
 
         // ===================================================================
         // 📊 FIXED: ADMIN BILL SETTLEMENT MASTER (WIPES DISHES, PRICES & DISCOUNTS)
         // ===================================================================
+        // ===================================================================
+        // 📊 1-TAP SETTLEMENT PAYMENT MODAL & CLOUD WIPE CONTROLLER
+        // ===================================================================
+        function selectAdminSettlePaymentMode(mode) {
+            const cleanMode = normalizePaymentModeCode(mode);
+            if (window.__rfSettleModalState) {
+                window.__rfSettleModalState.selectedMode = cleanMode;
+            }
+            document.querySelectorAll('#settleModalModesGrid .rf-settle-mode-btn').forEach(btn => {
+                btn.classList.toggle('is-selected', btn.getAttribute('data-pay-mode') === cleanMode);
+            });
+        }
+        window.selectAdminSettlePaymentMode = selectAdminSettlePaymentMode;
+
+        function closeAdminSettlePaymentModal(forceClose = false) {
+            if (window.__rfSettleModalInFlight && !forceClose) return;
+            const modalEl = document.getElementById('adminSettlePaymentModal');
+            if (modalEl) modalEl.style.display = 'none';
+            window.__rfSettleModalState = null;
+        }
+        window.closeAdminSettlePaymentModal = closeAdminSettlePaymentModal;
+
         async function executeAdminManualBillWipeSettlement() {
             if (!(await ensureAdminAuthenticatedForSecurityWrite())) return;
-            let activeOwnerAuditTable = document.getElementById('adminBillingViewerTableSelect').value;
+            const tableSelect = document.getElementById('adminBillingViewerTableSelect');
+            const activeOwnerAuditTable = tableSelect ? String(tableSelect.value || '').trim() : '';
 
             if (!activeOwnerAuditTable) {
-                alert("❌ No table selected for settlement audit.");
+                showOnScreenNotification('❌ No table selected for settlement.', true);
                 return;
             }
 
-            if (confirm(`⚠️ CRITICAL COMMAND: Wipe/Clear all archived items, live orders, and payment tokens for Table ${activeOwnerAuditTable}? This will reset the table to a brand-new state.`)) {
+            try {
+                const preWipeData = await fetchTableCloudInvoiceData(activeOwnerAuditTable);
+                const bill = (preWipeData && Array.isArray(preWipeData.targetBill)) ? preWipeData.targetBill : [];
+                const normAudit = normalizeTableKeyParts(activeOwnerAuditTable);
+                const svcType = resolveUnitServiceType(normAudit.key || activeOwnerAuditTable);
+                const discPct = Math.min(100, Math.max(0, Number(preWipeData && preWipeData.targetDisc) || 0));
+                const invoiceMath = calculateUnifiedMasterInvoice(bill, discPct, taxConfig);
+                const taxSum = Math.max(0, Number((invoiceMath.cgst + invoiceMath.sgst + invoiceMath.service).toFixed(2)));
+                const itemUnits = bill.reduce((sum, it) => sum + Math.max(1, parseInt(it && it.qty, 10) || 1), 0);
+                const defaultMode = String(preWipeData && preWipeData.paymentStatusToken || '').trim().toUpperCase() === 'SUCCESS_PAID'
+                    ? 'UPI'
+                    : 'CASH';
 
-                try {
-                    const normAudit = normalizeTableKeyParts(activeOwnerAuditTable);
-                    let cleanTableId = normAudit.unit;
-                    const compositeTableKey = `${hotelGlobalScopeID}_${normAudit.key}`;
+                window.__rfSettleModalState = {
+                    tableKey: activeOwnerAuditTable,
+                    preWipeData,
+                    isEmpty: bill.length === 0,
+                    selectedMode: defaultMode
+                };
 
-                    // STEP 1: FORCE-PURGE FRONTEND MEMORY POINTERS IMMEDIATELY
-                    [activeOwnerAuditTable, normAudit.key, cleanTableId].forEach(k => {
-                        if (!k) return;
-                        localStorage.removeItem('bill_map_' + k);
-                        localStorage.removeItem('discount_map_' + k);
-                        localStorage.removeItem('payment_status_map_' + k);
-                        localStorage.removeItem('bill_map_' + hotelGlobalScopeID + '_' + k);
-                        localStorage.removeItem('discount_map_' + hotelGlobalScopeID + '_' + k);
-                        localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + k);
-                    });
-                    localStorage.removeItem('restroflow_max_discount');
+                const titleEl = document.getElementById('settleModalTitle');
+                const subEl = document.getElementById('settleModalSubtitle');
+                const summaryBox = document.getElementById('settleModalSummaryBox');
+                const modeSection = document.getElementById('settleModalPaymentModeSection');
+                const confirmBtn = document.getElementById('settleModalConfirmBtn');
+                const cancelBtn = document.getElementById('settleModalCancelBtn');
+                const modalEl = document.getElementById('adminSettlePaymentModal');
 
-                    // STEP 2: HARD DELETE ALL MATCHING TABLE SESSION VARIANTS FROM CLOUD (keeps static table_qr_tokens)
-                    const hotelSessions = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
-                    const matchedSessions = hotelSessions ? findMatchingCloudSessionRowsAll(hotelSessions, hotelGlobalScopeID, normAudit.key) : [];
-                    const sessionIdsToDelete = Array.from(new Set([
-                        compositeTableKey,
-                        `${hotelGlobalScopeID}_${activeOwnerAuditTable.trim()}`,
-                        ...matchedSessions.map(s => s.table_id)
-                    ].filter(Boolean)));
-
-                    if (sessionIdsToDelete.length > 0) {
-                        const { error: delSessErr } = await supabaseClient
-                            .from('table_sessions')
-                            .delete()
-                            .in('table_id', sessionIdsToDelete);
-                        if (delSessErr) console.warn("⚠️ Table session delete warning:", delSessErr.message);
-
-                        const { error: delPinErr } = await supabaseClient
-                            .from('room_access_pins')
-                            .delete()
-                            .in('table_id', sessionIdsToDelete);
-                        if (delPinErr) console.warn("⚠️ Room access PIN delete warning:", delPinErr.message);
-
-                        sessionIdsToDelete.forEach(sid => {
-                            setAdminConsecutiveRejects(sid, 0);
-                            clearCustomerClaimSecret(sid);
-                        });
-                        if (typeof clearQrStaticCache === 'function') clearQrStaticCache();
-                    }
-
-                    // STEP 3: DELETE ALL MATCHING ACTIVE ORDERS FROM KITCHEN (KDS)
-                    const normScope = String(hotelGlobalScopeID || '').trim().toLowerCase();
-                    const escapedScopeLike = String(hotelGlobalScopeID || '').trim().replace(/[\\%_]/g, '\\$&');
-                    const { data: allHotelOrders } = await supabaseClient
-                        .from('active_orders')
-                        .select('id, hotel_id, table_id')
-                        .ilike('hotel_id', escapedScopeLike);
-
-                    const ordersToClear = Array.isArray(allHotelOrders)
-                        ? allHotelOrders.filter(o =>
-                            String(o.hotel_id || '').trim().toLowerCase() === normScope &&
-                            isMatchingActiveOrderTable(o.table_id, hotelGlobalScopeID, normAudit.key)
-                        )
-                        : [];
-
-                    if (ordersToClear.length > 0) {
-                        const orderIds = ordersToClear.map(o => o.id);
-                        const { error: delItemsErr } = await supabaseClient.from('order_items').delete().in('order_id', orderIds);
-                        if (delItemsErr) console.warn("⚠️ Order items delete warning:", delItemsErr.message);
-                        const { error: delOrdersErr } = await supabaseClient.from('active_orders').delete().in('id', orderIds);
-                        if (delOrdersErr) console.warn("⚠️ Active orders delete warning:", delOrdersErr.message);
-                    }
-
-                    // STEP 4: UPDATE UI STATE TO EMPTY (ORANGE) & FLUSH ALL PAYMENT TOKENS
-                    floorData.forEach(floor => {
-                        if (floor && floor.tables) {
-                            floor.tables.forEach(t => {
-                                let currentCompoundKey = `${String(floor.floorName || '').trim()}_${String(t.id || '').trim()}`;
-                                let isMatchedUnit = currentCompoundKey.toLowerCase() === normAudit.normKey ||
-                                    (!normAudit.normFloor && String(t.id || '').trim().toLowerCase() === normAudit.normUnit && isUnitUniqueAcrossFloors(normAudit.normUnit));
-
-                                if (isMatchedUnit) {
-                                    t.state = 0;
-                                    t.paymentStatus = 'PENDING';
-                                    t.waiterBell = false;
-                                    t.isRoomCheckedIn = false;
-                                    t.hasWaitingApproval = false;
-                                    t.hostDeviceId = null;
-                                    t.sessionMode = 'IDLE';
-                                    t.isPinLocked = false;
-                                    t.guestName = '';
-                                    delete t.custom_color;
-
-                                    localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + currentCompoundKey);
-                                    localStorage.removeItem('payment_status_map_' + currentCompoundKey);
-                                    localStorage.removeItem('payment_status_map_' + t.id.trim());
-                                    localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + t.id.trim());
-                                }
-                            });
-                        }
-                    });
-
-                    // Local memory variables reset
-                    localLiveRunningBill = [];
-                    maximumClaimedDisc = 0;
-                    globalRunningInvoiceSumTotal = 0;
-
-                    let badge = document.getElementById('liveCoinBadge');
-                    if (badge) badge.innerText = "0%";
-
-                    // STEP 5: SAVE & RE-RENDER
-                    localStorage.setItem(getScopedStorageKey('restaurantFloors'), JSON.stringify(floorData));
-
-                    saveAdminConfig();
-                    generateAdminTableGrid();
-                    auditSelectedTableBillInvoiceLive();
-
-                    showOnScreenNotification(`🧹 Table ${activeOwnerAuditTable} has been fully reset to 0%!`, false);
-                    alert(`🧹 Success! Table session, kitchen tickets, and discounts COMPLETELY DELETED from Supabase Cloud.`);
-
-                } catch (err) {
-                    console.error("🚨 CRITICAL CORE WIPEOUT FAILURE:", err);
-                    alert("An architectural error occurred during full database wipe sequences.");
+                if (titleEl) {
+                    titleEl.textContent = bill.length === 0 ? '🧹 Reset Empty Session' : '🧾 Settle & Archive Bill';
                 }
+                if (subEl) {
+                    subEl.textContent = `${svcType === 'ROOM' ? '🛏️ Room' : '🍽️ Table'}: ${normAudit.floor ? normAudit.floor + ' - ' + normAudit.unit : activeOwnerAuditTable}`;
+                }
+                if (summaryBox) {
+                    if (bill.length === 0) {
+                        summaryBox.innerHTML = `<div style="font-size:13px; color:#cbd5e1; line-height:1.5;">This table has <strong>0 billed items</strong> (₹0). Resetting will clear the cloud session, PIN, and waiter bell without recording a ₹0 sale.</div>`;
+                    } else {
+                        summaryBox.innerHTML = `
+                            <div class="rf-settle-row"><span>Items</span><strong>${itemUnits} unit(s)</strong></div>
+                            <div class="rf-settle-row"><span>Gross Subtotal</span><strong>${escapeHtml(formatAnalyticsInr(invoiceMath.subtotal))}</strong></div>
+                            <div class="rf-settle-row"><span>Game Discount (${discPct}%)</span><strong style="color:#fbbf24;">-${escapeHtml(formatAnalyticsInr(invoiceMath.discountValue))}</strong></div>
+                            <div class="rf-settle-row"><span>Taxes</span><strong>${escapeHtml(formatAnalyticsInr(taxSum))}</strong></div>
+                            <div class="rf-settle-row total"><span>Net Payable</span><span style="color:#34d399;">${escapeHtml(formatAnalyticsInr(invoiceMath.grandTotal))}</span></div>
+                        `;
+                    }
+                }
+                if (modeSection) {
+                    modeSection.style.display = bill.length === 0 ? 'none' : 'block';
+                }
+                selectAdminSettlePaymentMode(defaultMode);
+
+                if (confirmBtn) {
+                    confirmBtn.disabled = false;
+                    confirmBtn.textContent = bill.length === 0 ? 'Reset Empty Table Session' : '✅ Confirm & Settle Bill';
+                }
+                if (cancelBtn) cancelBtn.disabled = false;
+                if (modalEl) modalEl.style.display = 'flex';
+            } catch (err) {
+                console.error('Settle modal init failure:', err);
+                showOnScreenNotification('❌ Unable to load table invoice for settlement.', true);
             }
         }
         window.executeAdminManualBillWipeSettlement = executeAdminManualBillWipeSettlement;
+
+        async function confirmAdminSettlePaymentModal() {
+            if (window.__rfSettleModalInFlight) return;
+            const state = window.__rfSettleModalState;
+            if (!state || !state.tableKey) {
+                closeAdminSettlePaymentModal(true);
+                return;
+            }
+
+            const confirmBtn = document.getElementById('settleModalConfirmBtn');
+            const cancelBtn = document.getElementById('settleModalCancelBtn');
+            window.__rfSettleModalInFlight = true;
+            if (confirmBtn) {
+                confirmBtn.disabled = true;
+                confirmBtn.textContent = state.isEmpty ? '⏳ Resetting...' : '⏳ Settling...';
+            }
+            if (cancelBtn) cancelBtn.disabled = true;
+
+            try {
+                if (!(await ensureAdminAuthenticatedForSecurityWrite())) return;
+
+                const activeOwnerAuditTable = state.tableKey;
+                const preWipeData = state.preWipeData || await fetchTableCloudInvoiceData(activeOwnerAuditTable);
+                const bill = (preWipeData && Array.isArray(preWipeData.targetBill)) ? preWipeData.targetBill : [];
+                const normAudit = normalizeTableKeyParts(activeOwnerAuditTable);
+                const cleanTableId = normAudit.unit;
+                const compositeTableKey = `${hotelGlobalScopeID}_${normAudit.key}`;
+
+                if (bill.length > 0) {
+                    await archiveAndSyncSettledBill({
+                        tableKey: activeOwnerAuditTable,
+                        preloadedCloudData: preWipeData,
+                        paymentMode: state.selectedMode || 'CASH'
+                    });
+                }
+
+                // STEP 1: FORCE-PURGE FRONTEND MEMORY POINTERS IMMEDIATELY
+                [activeOwnerAuditTable, normAudit.key, cleanTableId].forEach(k => {
+                    if (!k) return;
+                    localStorage.removeItem('bill_map_' + k);
+                    localStorage.removeItem('discount_map_' + k);
+                    localStorage.removeItem('payment_status_map_' + k);
+                    localStorage.removeItem('bill_map_' + hotelGlobalScopeID + '_' + k);
+                    localStorage.removeItem('discount_map_' + hotelGlobalScopeID + '_' + k);
+                    localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + k);
+                });
+                localStorage.removeItem('restroflow_max_discount');
+
+                // STEP 2: HARD DELETE ALL MATCHING TABLE SESSION VARIANTS FROM CLOUD (keeps static table_qr_tokens)
+                const hotelSessions = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
+                const matchedSessions = hotelSessions ? findMatchingCloudSessionRowsAll(hotelSessions, hotelGlobalScopeID, normAudit.key) : [];
+                const sessionIdsToDelete = Array.from(new Set([
+                    compositeTableKey,
+                    `${hotelGlobalScopeID}_${activeOwnerAuditTable.trim()}`,
+                    ...matchedSessions.map(s => s.table_id)
+                ].filter(Boolean)));
+
+                if (sessionIdsToDelete.length > 0) {
+                    const { error: delSessErr } = await supabaseClient
+                        .from('table_sessions')
+                        .delete()
+                        .in('table_id', sessionIdsToDelete);
+                    if (delSessErr) console.warn("⚠️ Table session delete warning:", delSessErr.message);
+
+                    const { error: delPinErr } = await supabaseClient
+                        .from('room_access_pins')
+                        .delete()
+                        .in('table_id', sessionIdsToDelete);
+                    if (delPinErr) console.warn("⚠️ Room access PIN delete warning:", delPinErr.message);
+
+                    sessionIdsToDelete.forEach(sid => {
+                        setAdminConsecutiveRejects(sid, 0);
+                        clearCustomerClaimSecret(sid);
+                    });
+                    if (Array.isArray(window.latestAdminCloudSessions)) {
+                        const delSet = new Set(sessionIdsToDelete.map(x => String(x).toLowerCase()));
+                        window.latestAdminCloudSessions = window.latestAdminCloudSessions.filter(s =>
+                            !s || !s.table_id || !delSet.has(String(s.table_id).toLowerCase())
+                        );
+                    }
+                    if (typeof clearQrStaticCache === 'function') clearQrStaticCache();
+                }
+
+                // STEP 3: DELETE ALL MATCHING ACTIVE ORDERS FROM KITCHEN (KDS)
+                const normScope = String(hotelGlobalScopeID || '').trim().toLowerCase();
+                const escapedScopeLike = String(hotelGlobalScopeID || '').trim().replace(/[\\%_]/g, '\\$&');
+                const { data: allHotelOrders } = await supabaseClient
+                    .from('active_orders')
+                    .select('id, hotel_id, table_id')
+                    .ilike('hotel_id', escapedScopeLike);
+
+                const ordersToClear = Array.isArray(allHotelOrders)
+                    ? allHotelOrders.filter(o =>
+                        String(o.hotel_id || '').trim().toLowerCase() === normScope &&
+                        isMatchingActiveOrderTable(o.table_id, hotelGlobalScopeID, normAudit.key)
+                    )
+                    : [];
+
+                if (ordersToClear.length > 0) {
+                    const orderIds = ordersToClear.map(o => o.id);
+                    const { error: delItemsErr } = await supabaseClient.from('order_items').delete().in('order_id', orderIds);
+                    if (delItemsErr) console.warn("⚠️ Order items delete warning:", delItemsErr.message);
+                    const { error: delOrdersErr } = await supabaseClient.from('active_orders').delete().in('id', orderIds);
+                    if (delOrdersErr) console.warn("⚠️ Active orders delete warning:", delOrdersErr.message);
+                }
+
+                // STEP 4: UPDATE UI STATE TO EMPTY (ORANGE) & FLUSH ALL PAYMENT TOKENS
+                floorData.forEach(floor => {
+                    if (floor && floor.tables) {
+                        floor.tables.forEach(t => {
+                            let currentCompoundKey = `${String(floor.floorName || '').trim()}_${String(t.id || '').trim()}`;
+                            let isMatchedUnit = currentCompoundKey.toLowerCase() === normAudit.normKey ||
+                                (!normAudit.normFloor && String(t.id || '').trim().toLowerCase() === normAudit.normUnit && isUnitUniqueAcrossFloors(normAudit.normUnit));
+
+                            if (isMatchedUnit) {
+                                t.state = 0;
+                                t.paymentStatus = 'PENDING';
+                                t.waiterBell = false;
+                                t.isRoomCheckedIn = false;
+                                t.hasWaitingApproval = false;
+                                t.hostDeviceId = null;
+                                t.sessionMode = 'IDLE';
+                                t.isPinLocked = false;
+                                t.guestName = '';
+                                delete t.custom_color;
+
+                                localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + currentCompoundKey);
+                                localStorage.removeItem('payment_status_map_' + currentCompoundKey);
+                                localStorage.removeItem('payment_status_map_' + t.id.trim());
+                                localStorage.removeItem('payment_status_map_' + hotelGlobalScopeID + '_' + t.id.trim());
+                            }
+                        });
+                    }
+                });
+
+                // Local memory variables reset
+                localLiveRunningBill = [];
+                maximumClaimedDisc = 0;
+                globalRunningInvoiceSumTotal = 0;
+
+                let badge = document.getElementById('liveCoinBadge');
+                if (badge) badge.innerText = "0%";
+
+                // STEP 5: SAVE & RE-RENDER
+                localStorage.setItem(getScopedStorageKey('restaurantFloors'), JSON.stringify(floorData));
+
+                saveAdminConfig();
+                generateAdminTableGrid();
+                auditSelectedTableBillInvoiceLive();
+                closeAdminSettlePaymentModal(true);
+
+                if (typeof renderAnalyticsDashboard === 'function') renderAnalyticsDashboard(true);
+
+                showOnScreenNotification(
+                    bill.length > 0
+                        ? `✅ Settled (${state.selectedMode || 'CASH'}) & reset ${activeOwnerAuditTable}!`
+                        : `🧹 Empty session ${activeOwnerAuditTable} reset cleanly!`,
+                    false
+                );
+            } catch (err) {
+                console.error("🚨 CRITICAL CORE WIPEOUT FAILURE:", err);
+                showOnScreenNotification("❌ Unable to complete table settlement. Please retry.", true);
+            } finally {
+                window.__rfSettleModalInFlight = false;
+                if (confirmBtn) {
+                    confirmBtn.disabled = false;
+                    confirmBtn.textContent = (window.__rfSettleModalState && window.__rfSettleModalState.isEmpty)
+                        ? 'Reset Empty Table Session'
+                        : '✅ Confirm & Settle Bill';
+                }
+                if (cancelBtn) cancelBtn.disabled = false;
+            }
+        }
+        window.confirmAdminSettlePaymentModal = confirmAdminSettlePaymentModal;
 
 
         function generateCryptographicMockQrToken() {
@@ -11908,7 +14936,6 @@
                     clientCurrentActiveTable = 'T1';
                     window.clientCurrentActiveTable = clientCurrentActiveTable;
                     window.customerActiveTableIdentifier = clientCurrentActiveTable;
-                    initializeAdminRealtimeBillingTracker();
 
                     let isPlanValid = await verifySubscriptionGatekeeper(ownerEmail);
                     if (!isPlanValid && hasRazorpayReturnParams) {
@@ -11939,6 +14966,7 @@
                         if (paywallEl) paywallEl.style.display = 'none';
                         document.getElementById('customerView').style.display = 'none';
                         document.getElementById('adminDashboard').style.display = 'block';
+                        initializeAdminRealtimeBillingTracker();
                         console.log("✅ RestroFlow: Active Owner email verified successfully!");
                     }
                 } else {
@@ -12282,7 +15310,16 @@
                     updateFrontEndClassificationLabels();
                     setupGlobalKeyboardBindings();
                     populateWaiterPanelDropdownList();
-                    if (document.getElementById('adminDashboard').style.display === 'block') populateAdminForms();
+                    if (document.getElementById('adminDashboard').style.display === 'block') {
+                        populateAdminForms();
+                        if (typeof flushAnalyticsSyncQueue === 'function') {
+                            flushAnalyticsSyncQueue()
+                                .then(() => {
+                                    if (typeof renderAnalyticsDashboard === 'function') renderAnalyticsDashboard(true);
+                                })
+                                .catch(() => { });
+                        }
+                    }
                     if (window.isCustomerQrValidated && isCustomerQrSkeletonVisible()) {
                         setCustomerQrSkeletonVisible(false);
                     }
@@ -13218,6 +16255,9 @@
                 window.latestAdminCloudSessions = [];
                 window.latestAdminRoomPinRows = [];
                 window.__adminTableQrTokenMap = {};
+                window.__rfCloudAnalyticsCache = {};
+                window.__rfActiveSettlementLocks = {};
+                if (typeof closeAdminSettlePaymentModal === 'function') closeAdminSettlePaymentModal(true);
 
                 if (window.adminBillingLiveRefreshTimer) {
                     clearInterval(window.adminBillingLiveRefreshTimer);
@@ -13255,6 +16295,8 @@
 
                 const adminDashEl = document.getElementById('adminDashboard');
                 if (adminDashEl) adminDashEl.style.display = 'none';
+                const analyticsDashEl = document.getElementById('analyticsDashboard');
+                if (analyticsDashEl) analyticsDashEl.style.display = 'none';
                 const custViewEl = document.getElementById('customerView');
                 if (custViewEl) custViewEl.style.display = 'block';
 
@@ -13805,6 +16847,9 @@
 
                 showOnScreenNotification("✅ Order Completed & Dispatched!");
                 fetchActiveKitchenOrdersQueue();
+                if (typeof renderAnalyticsDashboard === 'function') {
+                    renderAnalyticsDashboard(true);
+                }
 
                 if (typeof auditSelectedTableBillInvoiceLive === "function" && document.getElementById('adminDashboard') && document.getElementById('adminDashboard').style.display === 'block') {
                     auditSelectedTableBillInvoiceLive();

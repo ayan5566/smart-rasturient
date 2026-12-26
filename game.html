@@ -8378,7 +8378,10 @@
             brCtx.shadowBlur = 0;
 
             // Level Title & Interactive Theme Chip
-            let activeLevelNameString = activePackMetadata.themes[Math.min(currentActiveLevelIndex - 1, activePackMetadata.themes.length - 1)] || ('LEVEL ' + currentActiveLevelIndex);
+            const activePackMetadata = (typeof totalBrickPacksDataMatrix !== 'undefined' && (totalBrickPacksDataMatrix[currentSelectedPackName] || totalBrickPacksDataMatrix['A'])) || { themes: [], layouts: [] };
+            const safeThemesList = Array.isArray(activePackMetadata.themes) ? activePackMetadata.themes : [];
+            const safeLayoutsList = Array.isArray(activePackMetadata.layouts) ? activePackMetadata.layouts : [];
+            let activeLevelNameString = (safeThemesList.length > 0 && safeThemesList[Math.min(currentActiveLevelIndex - 1, safeThemesList.length - 1)]) || ('LEVEL ' + currentActiveLevelIndex);
 
             brCtx.save();
             let lvlChipX = barX + barW + 8;
@@ -8395,7 +8398,7 @@
             brCtx.font = "bold 10px Segoe UI, sans-serif";
             brCtx.textAlign = "center";
             brCtx.textBaseline = "middle";
-            brCtx.fillText(`L${currentActiveLevelIndex}/${activePackMetadata.layouts.length}: ${activeLevelNameString.substring(0, 12).toUpperCase()}`, lvlChipX + (lvlChipW / 2), 21);
+            brCtx.fillText(`L${currentActiveLevelIndex}/${Math.max(1, safeLayoutsList.length)}: ${String(activeLevelNameString).substring(0, 12).toUpperCase()}`, lvlChipX + (lvlChipW / 2), 21);
             brCtx.restore();
 
             // Score with padded digits
