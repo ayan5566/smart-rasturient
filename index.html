@@ -25,6 +25,11 @@
             var lastPopupTriggerTime = 0;
             var isCheckingConnection = false;
             var restoredTimer = null;
+            var barRestoredTimer = null;
+            var reconnectBackoffTimer = null;
+            var reconnectAttemptCount = 0;
+            var RECONNECT_BACKOFF_MS = [5000, 10000, 20000, 30000];
+            var nativeFetch = (typeof window.fetch === 'function') ? window.fetch.bind(window) : null;
 
             var nativeConsoleError = console.error ? console.error.bind(console) : function () { };
             var nativeConsoleWarn = console.warn ? console.warn.bind(console) : function () { };
@@ -98,8 +103,7 @@
             }, true);
 
             // Fetch wrapper
-            if (typeof window.fetch === 'function') {
-                var originalFetch = window.fetch;
+            if (nativeFetch) {
                 window.fetch = async function () {
                     var args = Array.prototype.slice.call(arguments);
                     if (!navigator.onLine) {
@@ -107,7 +111,7 @@
                         throw new TypeError('Network connection offline');
                     }
                     try {
-                        return await originalFetch.apply(this, args);
+                        return await nativeFetch.apply(window, args);
                     } catch (err) {
                         if (!navigator.onLine || isNetworkError([err])) {
                             showOfflineNotification();
@@ -574,11 +578,50 @@
                 }
             }
 
+            function clearReconnectBackoffTimer() {
+                if (reconnectBackoffTimer !== null) {
+                    clearTimeout(reconnectBackoffTimer);
+                    reconnectBackoffTimer = null;
+                }
+                reconnectAttemptCount = 0;
+            }
+
+            function scheduleReconnectBackoff() {
+                if (!isCurrentlyOffline) return;
+                if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                    if (reconnectBackoffTimer !== null) {
+                        clearTimeout(reconnectBackoffTimer);
+                        reconnectBackoffTimer = null;
+                    }
+                    return;
+                }
+                if (reconnectBackoffTimer !== null) return;
+                var delay = RECONNECT_BACKOFF_MS[Math.min(reconnectAttemptCount, RECONNECT_BACKOFF_MS.length - 1)];
+                reconnectBackoffTimer = setTimeout(async function () {
+                    reconnectBackoffTimer = null;
+                    if (!isCurrentlyOffline) return;
+                    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+                    reconnectAttemptCount++;
+                    var isReachable = await restroflowProbeConnection({ manual: false });
+                    if (isReachable) {
+                        showOnlineRestored();
+                    } else if (isCurrentlyOffline) {
+                        scheduleReconnectBackoff();
+                    }
+                }, delay);
+            }
+
             function showOfflineNotification() {
+                clearTimeout(restoredTimer);
+                clearTimeout(barRestoredTimer);
                 var now = Date.now();
-                if (now - lastPopupTriggerTime < 400) return;
-                lastPopupTriggerTime = now;
+                var wasAlreadyOffline = isCurrentlyOffline;
                 isCurrentlyOffline = true;
+                if (now - lastPopupTriggerTime < 400 && wasAlreadyOffline) {
+                    scheduleReconnectBackoff();
+                    return;
+                }
+                lastPopupTriggerTime = now;
 
                 ensureOfflineUIInjected();
 
@@ -625,10 +668,15 @@
                     bar.style.display = 'flex';
                     bar.classList.remove('rf-bar-online');
                 }
+
+                scheduleReconnectBackoff();
             }
 
             function showOnlineRestored() {
                 isCurrentlyOffline = false;
+                clearReconnectBackoffTimer();
+                clearTimeout(restoredTimer);
+                clearTimeout(barRestoredTimer);
                 ensureOfflineUIInjected();
 
                 var modal = document.getElementById('restroflowOfflineModal');
@@ -677,7 +725,8 @@
                     bar.classList.add('rf-bar-online');
                     var barText = document.getElementById('rfBarText');
                     if (barText) barText.innerText = "🟢 Internet connection restored! Reconnecting...";
-                    setTimeout(function () {
+                    clearTimeout(barRestoredTimer);
+                    barRestoredTimer = setTimeout(function () {
                         bar.style.display = 'none';
                         bar.classList.remove('rf-bar-online');
                     }, 2500);
@@ -729,30 +778,82 @@
                 } catch (e) { }
             }
 
-            async function restroflowProbeConnection() {
-                if (!navigator.onLine) return false;
+            function resolveSupabaseUrl() {
                 try {
-                    var controller = new AbortController();
-                    var timer = setTimeout(function () { controller.abort(); }, 3500);
-                    var testUrl = (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL + "/rest/v1/?_rfping=" : "favicon.png?_rfping=") + Date.now();
-                    var resp = await fetch(testUrl, {
-                        method: 'HEAD',
-                        cache: 'no-store',
-                        signal: controller.signal
-                    });
-                    clearTimeout(timer);
-                    return resp.ok || resp.status < 500;
-                } catch (e) {
-                    return new Promise(function (resolve) {
-                        var img = new Image();
-                        img.onload = function () { resolve(true); };
-                        img.onerror = function () { resolve(false); };
-                        img.src = "favicon.png?_rfping=" + Date.now();
-                        setTimeout(function () { resolve(false); }, 3000);
-                    });
+                    if (typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL) return String(SUPABASE_URL).trim();
+                } catch (e) { }
+                if (window.SUPABASE_URL) return String(window.SUPABASE_URL).trim();
+                if (window.supabaseClient && window.supabaseClient.supabaseUrl) return String(window.supabaseClient.supabaseUrl).trim();
+                return '';
+            }
+
+            function resolveSupabaseAnonKey() {
+                try {
+                    if (typeof SUPABASE_ANON_KEY !== 'undefined' && SUPABASE_ANON_KEY) return String(SUPABASE_ANON_KEY).trim();
+                } catch (e) { }
+                if (window.SUPABASE_ANON_KEY) return String(window.SUPABASE_ANON_KEY).trim();
+                if (window.supabaseClient && window.supabaseClient.supabaseKey) return String(window.supabaseClient.supabaseKey).trim();
+                return '';
+            }
+
+            async function restroflowProbeConnection(options) {
+                var opts = (options && typeof options === 'object') ? options : {};
+                var manual = !!opts.manual;
+
+                if (typeof navigator !== 'undefined' && navigator.onLine === false && !manual) {
+                    return false;
+                }
+
+                if (window.__rfActiveProbePromise) {
+                    return window.__rfActiveProbePromise;
+                }
+
+                var sbUrl = resolveSupabaseUrl();
+                var sbAnonKey = resolveSupabaseAnonKey();
+                var probeFetch = nativeFetch || (typeof window.fetch === 'function' ? window.fetch.bind(window) : null);
+                if (!sbUrl || !sbAnonKey || !probeFetch) {
+                    return false;
+                }
+
+                var healthUrl = sbUrl.replace(/\/+$/, '') + '/auth/v1/health';
+                var probePromise = (async function () {
+                    var controller = (typeof AbortController === 'function') ? new AbortController() : null;
+                    var timer = controller ? setTimeout(function () {
+                        try { controller.abort(); } catch (err) { }
+                    }, 4000) : null;
+
+                    try {
+                        var resp = await probeFetch(healthUrl, {
+                            method: 'GET',
+                            cache: 'no-store',
+                            headers: {
+                                'apikey': sbAnonKey,
+                                'Authorization': 'Bearer ' + sbAnonKey
+                            },
+                            signal: controller ? controller.signal : undefined
+                        });
+                        return !!(resp && resp.ok);
+                    } catch (err) {
+                        return false;
+                    } finally {
+                        if (timer !== null) {
+                            clearTimeout(timer);
+                            timer = null;
+                        }
+                    }
+                })();
+
+                window.__rfActiveProbePromise = probePromise;
+                try {
+                    return await probePromise;
+                } finally {
+                    if (window.__rfActiveProbePromise === probePromise) {
+                        window.__rfActiveProbePromise = null;
+                    }
                 }
             }
 
+            window.restroflowProbeConnection = restroflowProbeConnection;
             window.showRestroFlowOfflinePopup = showOfflineNotification;
             window.showRestroFlowOnlineRestored = showOnlineRestored;
 
@@ -784,8 +885,12 @@
                 }
                 if (status) status.innerText = "Testing network connection...";
 
-                var isOnline = await restroflowProbeConnection();
-                isCheckingConnection = false;
+                var isOnline = false;
+                try {
+                    isOnline = await restroflowProbeConnection({ manual: true });
+                } finally {
+                    isCheckingConnection = false;
+                }
 
                 if (isOnline) {
                     showOnlineRestored();
@@ -801,6 +906,7 @@
                         void card.offsetWidth;
                         card.classList.add('rf-shake');
                     }
+                    scheduleReconnectBackoff();
                 }
             };
 
@@ -812,11 +918,18 @@
             };
 
             window.addEventListener('offline', function () {
+                clearReconnectBackoffTimer();
                 showOfflineNotification();
             });
 
-            window.addEventListener('online', function () {
-                showOnlineRestored();
+            window.addEventListener('online', async function () {
+                clearReconnectBackoffTimer();
+                var isOnline = await restroflowProbeConnection({ manual: false });
+                if (isOnline) {
+                    showOnlineRestored();
+                } else if (isCurrentlyOffline) {
+                    scheduleReconnectBackoff();
+                }
             });
 
             if (!navigator.onLine) {
@@ -854,6 +967,10 @@
         /* 🖨️ MASTER PRINT ISOLATION LAYER (NO MIXING / FIXED WHITE PREVIEW) */
         /* ================================================================= */
         @media print {
+
+            @page {
+                margin: 0 !important;
+            }
 
             /* Step 1: Bill aur QR ke alawa body ke saare direct elements ko hide karo */
             body>*:not(#qrPrintPreviewModal):not(#thermalReceiptInvoice) {
@@ -935,11 +1052,33 @@
 
 
             /* ------------------------------------------------------------- */
-            /* 🧾 ROUTE A: THERMAL RECEIPT ROLLOUT LAYOUT (UNTOUCHED & SAFE)  */
+            /* 🧾 ROUTE A: THERMAL RECEIPT ROLLOUT LAYOUT (COMPACT & ALIGNED)*/
             /* ------------------------------------------------------------- */
-            #thermalReceiptInvoice.print-active-bill,
-            #thermalReceiptInvoice.print-active-bill * {
+            #thermalReceiptInvoice.print-active-bill {
                 display: block !important;
+            }
+
+            #thermalReceiptInvoice.print-active-bill table {
+                display: table !important;
+                width: 100% !important;
+                border-collapse: collapse !important;
+            }
+
+            #thermalReceiptInvoice.print-active-bill thead {
+                display: table-header-group !important;
+            }
+
+            #thermalReceiptInvoice.print-active-bill tbody {
+                display: table-row-group !important;
+            }
+
+            #thermalReceiptInvoice.print-active-bill tr {
+                display: table-row !important;
+            }
+
+            #thermalReceiptInvoice.print-active-bill th,
+            #thermalReceiptInvoice.print-active-bill td {
+                display: table-cell !important;
             }
 
             #thermalReceiptInvoice {
@@ -949,13 +1088,13 @@
                 width: 58mm !important;
                 max-width: 58mm !important;
                 margin: 0 !important;
-                padding: 3mm !important;
+                padding: 3mm 2.5mm !important;
                 box-sizing: border-box !important;
                 background: #fff !important;
                 color: #000 !important;
                 font-family: 'Courier New', Courier, monospace !important;
-                font-size: 11px !important;
-                line-height: 1.3 !important;
+                font-size: 10.5px !important;
+                line-height: 1.2 !important;
                 word-wrap: break-word !important;
             }
 
@@ -967,7 +1106,7 @@
             #thermalReceiptInvoice hr {
                 border: 0 !important;
                 border-top: 1px dashed #000 !important;
-                margin: 5px 0 !important;
+                margin: 3px 0 !important;
             }
 
             .rf-public-footer,
@@ -2258,13 +2397,23 @@
         /* ⏳ CUSTOMER QR SKELETON & ADMIN CIRCULAR LOADER OVERLAY           */
         /* ================================================================= */
         @keyframes rfSkeletonShimmer {
-            0% { background-position: 200% 0; }
-            100% { background-position: -200% 0; }
+            0% {
+                background-position: 200% 0;
+            }
+
+            100% {
+                background-position: -200% 0;
+            }
         }
 
         @keyframes rfSpinCircle {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
         }
 
         .rf-skel-line,
@@ -2390,10 +2539,12 @@
         }
 
         @media (prefers-reduced-motion: reduce) {
+
             .rf-skel-line,
             .rf-skel-block {
                 animation: none;
             }
+
             .rf-circle-spinner {
                 animation-duration: 1.8s;
             }
@@ -2403,8 +2554,17 @@
         /* 📈 REAL-TIME ANALYTICS STUDIO (OBSIDIAN & EMERALD MINIMALIST)     */
         /* ================================================================= */
         @keyframes rfAnPulse {
-            0%, 100% { transform: scale(1); opacity: 1; }
-            50% { transform: scale(1.35); opacity: 0.55; }
+
+            0%,
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+
+            50% {
+                transform: scale(1.35);
+                opacity: 0.55;
+            }
         }
 
         #analyticsDashboard {
@@ -2665,9 +2825,17 @@
             gap: 6px;
         }
 
-        .rf-an-kpi-card.ivory { border-top-color: #f8fafc; }
-        .rf-an-kpi-card.amber { border-top-color: #f59e0b; }
-        .rf-an-kpi-card.sky { border-top-color: #38bdf8; }
+        .rf-an-kpi-card.ivory {
+            border-top-color: #f8fafc;
+        }
+
+        .rf-an-kpi-card.amber {
+            border-top-color: #f59e0b;
+        }
+
+        .rf-an-kpi-card.sky {
+            border-top-color: #38bdf8;
+        }
 
         .rf-an-kpi-label {
             font-size: 11px;
@@ -3084,18 +3252,23 @@
                 padding: 12px;
                 border-radius: 16px;
             }
+
             .rf-an-card {
                 padding: 14px;
             }
+
             .rf-an-donut-layout {
                 grid-template-columns: 1fr;
             }
+
             .rf-inline-an-stats {
                 grid-template-columns: 1fr;
             }
+
             .rf-an-peak-vgrid {
                 gap: 6px;
             }
+
             .rf-an-peak-vlbl {
                 font-size: 10px;
             }
@@ -3289,10 +3462,12 @@
         }
 
         @media print {
+
             #customerQrSkeletonScreen,
             #adminCircleLoader,
             #analyticsDashboard,
-            #adminSettlePaymentModal {
+            #adminSettlePaymentModal,
+            #deleteAccountModal {
                 display: none !important;
             }
         }
@@ -3306,7 +3481,8 @@
         style="position: fixed; top: 20px; left: 50%; transform: translateX(-50%); max-width: 340px; width: 88%; text-align: center; background: #2c3e50; color: white; padding: 15px 20px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); z-index: 99999; display: none; font-weight: 600; font-size: 14px; border-left: 6px solid #2ecc71; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
     </div>
 
-    <div id="adminCircleLoader" class="no-print" role="status" aria-live="polite" aria-busy="true" style="display: none;">
+    <div id="adminCircleLoader" class="no-print" role="status" aria-live="polite" aria-busy="true"
+        style="display: none;">
         <div class="rf-circle-loader-card">
             <div class="rf-circle-spinner" aria-hidden="true"></div>
             <div class="rf-circle-loader-title">RestroFlow Admin</div>
@@ -3404,12 +3580,11 @@
         <div class="modal-content" onclick="event.stopPropagation()" style="text-align: center;">
             <h3 id="qrPrintTitle">🖨️ Table QR Label Card</h3>
             <p id="qrPrintMetaSubText" style="font-size:12px; color:#666; margin-top:-5px;"></p>
-            <p id="qrTokenStatusMeta" style="font-size:11px; color:#15803d; font-weight:700; margin:4px 0 0 0;"></p>
             <div id="qrcodeCanvasOutputFrame"
                 style="display: flex; justify-content: center; margin: 20px 0; padding:10px; background:white; border:1px solid #ccc; display:inline-block;">
             </div>
-            <p style="font-size:11px; color:#7f8c8d;">Encrypted table-locked QR card. Customers can access ONLY this
-                table.</p>
+            <p style="font-size:11px; color:#7f8c8d;">Scan this QR code with your phone camera to order from this table.
+            </p>
             <button class="action-btn" onclick="executeNativeBrowserPrintTrigger()"
                 style="background:var(--neon-green); margin-bottom:6px;">Print Label Card</button>
             <button class="action-btn" onclick="document.getElementById('qrPrintPreviewModal').style.display='none'"
@@ -3467,7 +3642,8 @@
                         <span style="color: var(--neon-green); font-weight: 800; font-size: 16px;"
                             id="paywallMonthlyPriceDisplay">—</span>
                     </div>
-                    <button class="action-btn" id="paywallMonthlyPayBtn" onclick="initializeHostedCheckout('monthly', this)"
+                    <button class="action-btn" id="paywallMonthlyPayBtn"
+                        onclick="initializeHostedCheckout('monthly', this)"
                         style="background: var(--neon-green); color: white; padding: 8px; font-size: 12px; border-radius: 8px; font-weight: bold; border: none; cursor: pointer; width: 100%;">💳
                         Pay Monthly Rate</button>
                 </div>
@@ -3479,7 +3655,8 @@
                         <span style="color: var(--accent-gold); font-weight: 800; font-size: 16px;"
                             id="paywallYearlyPriceDisplay">—</span>
                     </div>
-                    <button class="action-btn" id="paywallYearlyPayBtn" onclick="initializeHostedCheckout('yearly', this)"
+                    <button class="action-btn" id="paywallYearlyPayBtn"
+                        onclick="initializeHostedCheckout('yearly', this)"
                         style="background: var(--accent-gold); color: black; padding: 8px; font-size: 12px; border-radius: 8px; font-weight: bold; border: none; cursor: pointer; width: 100%;">💎
                         Pay Yearly Rate</button>
                 </div>
@@ -3549,11 +3726,21 @@
                 <div class="rf-skel-line" style="width: 210px; height: 26px; border-radius: 999px;"></div>
             </div>
             <div class="rf-skel-tabs">
-                <div class="rf-skel-tab"><div class="rf-skel-line" style="width: 62px; height: 13px; border-radius: 8px;"></div></div>
-                <div class="rf-skel-tab"><div class="rf-skel-line" style="width: 74px; height: 13px; border-radius: 8px;"></div></div>
-                <div class="rf-skel-tab"><div class="rf-skel-line" style="width: 58px; height: 13px; border-radius: 8px;"></div></div>
-                <div class="rf-skel-tab"><div class="rf-skel-line" style="width: 68px; height: 13px; border-radius: 8px;"></div></div>
-                <div class="rf-skel-tab"><div class="rf-skel-line" style="width: 54px; height: 13px; border-radius: 8px;"></div></div>
+                <div class="rf-skel-tab">
+                    <div class="rf-skel-line" style="width: 62px; height: 13px; border-radius: 8px;"></div>
+                </div>
+                <div class="rf-skel-tab">
+                    <div class="rf-skel-line" style="width: 74px; height: 13px; border-radius: 8px;"></div>
+                </div>
+                <div class="rf-skel-tab">
+                    <div class="rf-skel-line" style="width: 58px; height: 13px; border-radius: 8px;"></div>
+                </div>
+                <div class="rf-skel-tab">
+                    <div class="rf-skel-line" style="width: 68px; height: 13px; border-radius: 8px;"></div>
+                </div>
+                <div class="rf-skel-tab">
+                    <div class="rf-skel-line" style="width: 54px; height: 13px; border-radius: 8px;"></div>
+                </div>
             </div>
             <div class="rf-skel-grid">
                 <div class="rf-skel-card">
@@ -3747,7 +3934,8 @@
             <nav aria-label="Legal and Policies"
                 style="display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; font-size: 12px; font-weight: 600;">
                 <a href="privacy.html" style="color: var(--dark-charcoal); text-decoration: none;">Privacy Policy</a>
-                <a href="terms.html" style="color: var(--dark-charcoal); text-decoration: none;">Terms &amp; Conditions</a>
+                <a href="terms.html" style="color: var(--dark-charcoal); text-decoration: none;">Terms &amp;
+                    Conditions</a>
                 <a href="refund.html" style="color: var(--dark-charcoal); text-decoration: none;">Refund Policy</a>
                 <a href="delivery.html" style="color: var(--dark-charcoal); text-decoration: none;">Service Delivery</a>
                 <a href="contact.html" style="color: var(--dark-charcoal); text-decoration: none;">Contact Us</a>
@@ -4065,8 +4253,6 @@
                     onclick="filterKdsView('PENDING')">Pending</button>
                 <button class="category-tab-btn" id="kdsFilterBtn_PREPARING"
                     onclick="filterKdsView('PREPARING')">Preparing</button>
-                <button class="category-tab-btn" id="kdsFilterBtn_COMPLETED"
-                    onclick="filterKdsView('COMPLETED')">Dispatched</button>
                 <button class="action-btn" onclick="exitKdsConsole()"
                     style="background: var(--danger-red); width: auto; padding: 8px 15px;">Exit KDS</button>
             </div>
@@ -4077,27 +4263,81 @@
         </div>
     </div>
 
-    <div class="modal-overlay no-print" id="adminSettlePaymentModal" style="display:none;" onclick="closeAdminSettlePaymentModal()">
-        <div class="rf-settle-modal-card" onclick="event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="settleModalTitle">
+    <div class="modal-overlay no-print" id="adminSettlePaymentModal" style="display:none;"
+        onclick="closeAdminSettlePaymentModal()">
+        <div class="rf-settle-modal-card" onclick="event.stopPropagation()" role="dialog" aria-modal="true"
+            aria-labelledby="settleModalTitle">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
                 <div>
-                    <h3 id="settleModalTitle" style="margin:0; font-size:17px; font-weight:800; color:#f8fafc;">🧾 Settle &amp; Archive Bill</h3>
-                    <div id="settleModalSubtitle" style="font-size:12px; font-weight:700; color:#94a3b8; margin-top:3px;">Table T1</div>
+                    <h3 id="settleModalTitle" style="margin:0; font-size:17px; font-weight:800; color:#f8fafc;">🧾
+                        Settle &amp; Archive Bill</h3>
+                    <div id="settleModalSubtitle"
+                        style="font-size:12px; font-weight:700; color:#94a3b8; margin-top:3px;">Table T1</div>
                 </div>
                 <button type="button" onclick="closeAdminSettlePaymentModal()" aria-label="Close settle modal"
                     style="background:#1e2433; color:#cbd5e1; border:1px solid #334155; border-radius:8px; width:30px; height:30px; font-weight:800; cursor:pointer; flex-shrink:0;">✕</button>
             </div>
             <div class="rf-settle-summary-box" id="settleModalSummaryBox"></div>
             <div id="settleModalPaymentModeSection">
-                <div style="font-size:11px; font-weight:800; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px;">Select Payment Mode (1-Tap)</div>
+                <div
+                    style="font-size:11px; font-weight:800; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px;">
+                    Select Payment Mode (1-Tap)</div>
                 <div class="rf-settle-modes-grid" id="settleModalModesGrid">
-                    <button type="button" class="rf-settle-mode-btn" data-pay-mode="CASH" onclick="selectAdminSettlePaymentMode('CASH')">💵 Cash</button>
-                    <button type="button" class="rf-settle-mode-btn" data-pay-mode="UPI" onclick="selectAdminSettlePaymentMode('UPI')">📱 UPI</button>
-                    <button type="button" class="rf-settle-mode-btn" data-pay-mode="CARD" onclick="selectAdminSettlePaymentMode('CARD')">💳 Card</button>
+                    <button type="button" class="rf-settle-mode-btn" data-pay-mode="CASH"
+                        onclick="selectAdminSettlePaymentMode('CASH')">💵 Cash</button>
+                    <button type="button" class="rf-settle-mode-btn" data-pay-mode="UPI"
+                        onclick="selectAdminSettlePaymentMode('UPI')">📱 UPI</button>
+                    <button type="button" class="rf-settle-mode-btn" data-pay-mode="CARD"
+                        onclick="selectAdminSettlePaymentMode('CARD')">💳 Card</button>
                 </div>
             </div>
-            <button type="button" class="rf-settle-confirm-btn" id="settleModalConfirmBtn" onclick="confirmAdminSettlePaymentModal()">✅ Confirm &amp; Settle Bill</button>
-            <button type="button" class="rf-settle-cancel-btn" id="settleModalCancelBtn" onclick="closeAdminSettlePaymentModal()">Cancel</button>
+            <button type="button" class="rf-settle-confirm-btn" id="settleModalConfirmBtn"
+                onclick="confirmAdminSettlePaymentModal()">✅ Confirm &amp; Settle Bill</button>
+            <button type="button" class="rf-settle-cancel-btn" id="settleModalCancelBtn"
+                onclick="closeAdminSettlePaymentModal()">Cancel</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay no-print" id="deleteAccountModal" style="display:none;"
+        onclick="closeDeleteAccountModal()">
+        <div class="modal-content" onclick="event.stopPropagation()" role="dialog" aria-modal="true"
+            aria-labelledby="deleteAccountModalTitle"
+            style="max-width:420px; width:92%; background:#ffffff; color:#1e293b; border-radius:18px; padding:22px; box-sizing:border-box; box-shadow:0 24px 56px rgba(0,0,0,0.35); text-align:left; border:1px solid #fecaca;">
+            <div
+                style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px;">
+                <h3 id="deleteAccountModalTitle" style="margin:0; font-size:17px; font-weight:800; color:#b91c1c;">🗑️
+                    Permanently Delete Account</h3>
+                <button type="button" onclick="closeDeleteAccountModal()" aria-label="Close delete account modal"
+                    style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:8px; width:30px; height:30px; font-weight:800; cursor:pointer; flex-shrink:0;">✕</button>
+            </div>
+            <p style="margin:0 0 10px 0; font-size:12.5px; color:#475569; line-height:1.5;">
+                This action is <strong>permanent and irreversible</strong>. It will erase your restaurant profile, menu,
+                dish photos, tables, QR codes, live bills, analytics history, subscription, and login credentials.
+            </p>
+            <div
+                style="background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:9px 11px; margin-bottom:12px; font-size:12px; color:#7f1d1d;">
+                Active Account: <strong id="deleteAccountEmailLabel" style="word-break:break-all;">—</strong>
+            </div>
+            <label for="deleteAccountPasswordInput"
+                style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:6px;">Account
+                Password (Required):</label>
+            <input type="password" id="deleteAccountPasswordInput" autocomplete="current-password"
+                placeholder="Enter your account password to confirm"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();executePermanentAccountDeletion();}"
+                style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:13px; box-sizing:border-box; margin-bottom:8px;">
+            <div id="deleteAccountErrorMsg"
+                style="display:none; font-size:12px; font-weight:700; color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:8px 10px; margin-bottom:10px;">
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px; margin-top:4px;">
+                <button type="button" id="deleteAccountConfirmBtn" onclick="executePermanentAccountDeletion()"
+                    style="width:100%; min-height:42px; background:#dc2626; color:#ffffff; border:none; border-radius:10px; font-size:13px; font-weight:800; cursor:pointer;">
+                    🗑️ Permanently Delete Account
+                </button>
+                <button type="button" id="deleteAccountCancelBtn" onclick="closeDeleteAccountModal()"
+                    style="width:100%; min-height:38px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:10px; font-size:13px; font-weight:700; cursor:pointer;">
+                    Cancel
+                </button>
+            </div>
         </div>
     </div>
 
@@ -4119,25 +4359,38 @@
                     Hybrid 1-row/day cloud summary + instant local device analytics
                 </div>
             </div>
-            <button type="button" class="rf-an-back-btn" onclick="exitAnalyticsDashboardModule()">← Back to Admin</button>
+            <button type="button" class="rf-an-back-btn" onclick="exitAnalyticsDashboardModule()">← Back to
+                Admin</button>
         </div>
 
         <div class="rf-an-controls">
             <div class="rf-an-pill-group" id="analyticsDateRangePills" role="group" aria-label="Date range filter">
-                <button type="button" class="rf-an-pill active" data-an-range="today" onclick="setAnalyticsDateRange('today')">Today</button>
-                <button type="button" class="rf-an-pill" data-an-range="7d" onclick="setAnalyticsDateRange('7d')">7 Days</button>
-                <button type="button" class="rf-an-pill" data-an-range="30d" onclick="setAnalyticsDateRange('30d')">30 Days</button>
-                <button type="button" class="rf-an-pill" data-an-range="all" onclick="setAnalyticsDateRange('all')">All Time</button>
+                <button type="button" class="rf-an-pill active" data-an-range="today"
+                    onclick="setAnalyticsDateRange('today')">Today</button>
+                <button type="button" class="rf-an-pill" data-an-range="7d" onclick="setAnalyticsDateRange('7d')">7
+                    Days</button>
+                <button type="button" class="rf-an-pill" data-an-range="30d" onclick="setAnalyticsDateRange('30d')">30
+                    Days</button>
+                <button type="button" class="rf-an-pill" data-an-range="all" onclick="setAnalyticsDateRange('all')">All
+                    Time</button>
             </div>
             <div class="rf-an-pill-group">
-                <button type="button" class="rf-an-toggle-pill is-on" id="analyticsLiveToggleBtn" onclick="toggleAnalyticsLiveTables()">⚡ Live Unsettled Tables: ON</button>
-                <button type="button" class="rf-an-action-btn" onclick="refreshAnalyticsStudioData({ force: true })">🔄 Refresh</button>
-                <button type="button" class="rf-an-action-btn" onclick="shareAnalyticsWhatsAppReport()">📲 WhatsApp Report</button>
-                <button type="button" class="rf-an-action-btn primary" onclick="exportAnalyticsCsvReport()">⬇️ Export CSV</button>
-                <button type="button" class="rf-an-action-btn" onclick="backupAnalyticsJsonReport()">💾 Backup JSON</button>
-                <button type="button" class="rf-an-action-btn" onclick="triggerRestoreAnalyticsJson()">📂 Restore JSON</button>
-                <input type="file" id="analyticsRestoreJsonInput" accept="application/json,.json" style="display:none;" onchange="restoreAnalyticsJsonFile(this)">
-                <button type="button" class="rf-an-action-btn danger" onclick="clearLocalAnalyticsHistory()">🗑️ Clear Local History</button>
+                <button type="button" class="rf-an-toggle-pill is-on" id="analyticsLiveToggleBtn"
+                    onclick="toggleAnalyticsLiveTables()">⚡ Live Unsettled Tables: ON</button>
+                <button type="button" class="rf-an-action-btn" onclick="refreshAnalyticsStudioData({ force: true })">🔄
+                    Refresh</button>
+                <button type="button" class="rf-an-action-btn" onclick="shareAnalyticsWhatsAppReport()">📲 WhatsApp
+                    Report</button>
+                <button type="button" class="rf-an-action-btn primary" onclick="exportAnalyticsCsvReport()">⬇️ Export
+                    CSV</button>
+                <button type="button" class="rf-an-action-btn" onclick="backupAnalyticsJsonReport()">💾 Backup
+                    JSON</button>
+                <button type="button" class="rf-an-action-btn" onclick="triggerRestoreAnalyticsJson()">📂 Restore
+                    JSON</button>
+                <input type="file" id="analyticsRestoreJsonInput" accept="application/json,.json" style="display:none;"
+                    onchange="restoreAnalyticsJsonFile(this)">
+                <button type="button" class="rf-an-action-btn danger" onclick="clearLocalAnalyticsHistory()">🗑️ Clear
+                    Local History</button>
             </div>
         </div>
 
@@ -4150,15 +4403,21 @@
                 <div class="rf-an-card-head">
                     <h3 class="rf-an-card-title">🍩 Revenue &amp; Popularity Mix</h3>
                     <div class="rf-an-pill-group" id="analyticsMetricSubToggle">
-                        <button type="button" class="rf-an-pill active" data-an-metric="qty" onclick="setAnalyticsDishMetricMode('qty')">Qty</button>
-                        <button type="button" class="rf-an-pill" data-an-metric="revenue" onclick="setAnalyticsDishMetricMode('revenue')">₹ Revenue</button>
+                        <button type="button" class="rf-an-pill active" data-an-metric="qty"
+                            onclick="setAnalyticsDishMetricMode('qty')">Qty</button>
+                        <button type="button" class="rf-an-pill" data-an-metric="revenue"
+                            onclick="setAnalyticsDishMetricMode('revenue')">₹ Revenue</button>
                     </div>
                 </div>
                 <div class="rf-an-pill-group" id="analyticsChartModePills" style="margin-bottom: 14px;">
-                    <button type="button" class="rf-an-pill active" data-an-mode="dishes" onclick="setAnalyticsChartMode('dishes')">🍔 Top Dishes</button>
-                    <button type="button" class="rf-an-pill" data-an-mode="categories" onclick="setAnalyticsChartMode('categories')">📂 Categories</button>
-                    <button type="button" class="rf-an-pill" data-an-mode="service" onclick="setAnalyticsChartMode('service')">🍽️ Tables vs 🛏️ Rooms</button>
-                    <button type="button" class="rf-an-pill" data-an-mode="payment" onclick="setAnalyticsChartMode('payment')">💳 Cash / UPI / Card</button>
+                    <button type="button" class="rf-an-pill active" data-an-mode="dishes"
+                        onclick="setAnalyticsChartMode('dishes')">🍔 Top Dishes</button>
+                    <button type="button" class="rf-an-pill" data-an-mode="categories"
+                        onclick="setAnalyticsChartMode('categories')">📂 Categories</button>
+                    <button type="button" class="rf-an-pill" data-an-mode="service"
+                        onclick="setAnalyticsChartMode('service')">🍽️ Tables vs 🛏️ Rooms</button>
+                    <button type="button" class="rf-an-pill" data-an-mode="payment"
+                        onclick="setAnalyticsChartMode('payment')">💳 Cash / UPI / Card</button>
                 </div>
                 <div id="analyticsDonutChartBody"></div>
             </div>
@@ -4166,7 +4425,8 @@
             <div class="rf-an-card">
                 <div class="rf-an-card-head">
                     <h3 class="rf-an-card-title">⏰ Peak Hours Velocity</h3>
-                    <span style="font-size: 11px; font-weight: 700; color: #94a3b8;" id="analyticsPeakScopeHint">Local time buckets</span>
+                    <span style="font-size: 11px; font-weight: 700; color: #94a3b8;" id="analyticsPeakScopeHint">Local
+                        time buckets</span>
                 </div>
                 <div id="analyticsPeakHoursBody"></div>
             </div>
@@ -4345,13 +4605,13 @@
             <!-- 🎯 DUAL ACTION BUTTONS -->
             <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
                 <!-- Button 1: SIRF BILL MEIN ADD HOGA -->
-                <button onclick="injectExtraItemFromBillPanel(false)"
+                <button id="waiterInjectBillOnlyBtn" onclick="injectExtraItemFromBillPanel(false)"
                     style="background: var(--dark-charcoal); color: white; border: none; padding: 12px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer;">
                     ➕ Add to Running Bill Only (No KDS)
                 </button>
 
                 <!-- Button 2: BILL + KDS DONO MEIN ADD HOGA -->
-                <button onclick="injectExtraItemFromBillPanel(true)"
+                <button id="waiterInjectBillAndKdsBtn" onclick="injectExtraItemFromBillPanel(true)"
                     style="background: var(--neon-green); color: white; border: none; padding: 12px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer;">
                     🔥 Add to Bill + Send to Kitchen (KDS)
                 </button>
@@ -4559,6 +4819,13 @@
             style="background: linear-gradient(135deg, #ffd700, #c5a059); color: #0b0c10; font-weight: bold; margin-top: 15px; border: 2px solid #ffd700;">
             👑 Founder Master Control
         </button>
+
+        <div style="display: flex; justify-content: flex-end; margin-top: 14px;">
+            <button type="button" id="adminDeleteAccountTriggerBtn" onclick="openDeleteAccountModal()"
+                style="padding: 6px 10px; font-size: 11px; font-weight: 700; border-radius: 7px; background: rgba(231, 76, 60, 0.1); color: #c0392b; border: 1px solid rgba(231, 76, 60, 0.35); cursor: pointer; width: auto; margin: 0;">
+                🗑️ Delete Account
+            </button>
+        </div>
     </div>
     <div class="container" id="superAdminDashboard"
         style="display: none; max-width: 600px; background: #0b0c10; color: #c5a059; border: 3px double #c5a059; border-radius: 20px; padding: 25px; box-sizing: border-box; margin: 20px auto;">
@@ -4579,8 +4846,10 @@
         <div
             style="background: #1f2833; padding: 15px; border-radius: 12px; text-align: left; border: 1px solid #ffd700; margin-bottom: 20px;">
             <p style="font-size: 12px; color: #e2e8f0; margin: 0; line-height: 1.5;">
-                Each restaurant/hotel's exact Razorpay subscription rate is stored <strong>per hotel in Supabase</strong>
-                (<code>subscriptions.monthly_price</code> and <code>subscriptions.yearly_price</code>). Select any hotel above
+                Each restaurant/hotel's exact Razorpay subscription rate is stored <strong>per hotel in
+                    Supabase</strong>
+                (<code>subscriptions.monthly_price</code> and <code>subscriptions.yearly_price</code>). Select any hotel
+                above
                 to set or update its custom deal pricing below—there are no global default fallback rates.
             </p>
         </div>
@@ -4624,7 +4893,8 @@
             </div>
             <div style="display: flex; gap: 10px; margin-top: 10px;">
                 <button type="button" class="action-btn" id="saGrantVpaEditBtn" onclick="grantSingleVPAEditToken()"
-                    style="background: #f59e0b; color: #0b0c10; font-weight: bold; flex: 1;">🔓 Grant 1-Time VPA Edit</button>
+                    style="background: #f59e0b; color: #0b0c10; font-weight: bold; flex: 1;">🔓 Grant 1-Time VPA
+                    Edit</button>
                 <button type="button" class="action-btn" id="saRevokeVpaEditBtn" onclick="revokeSingleVPAEditToken()"
                     style="background: #334155; color: #fff; font-weight: bold; flex: 1;">🔒 Lock VPA Edit</button>
             </div>
@@ -4633,7 +4903,8 @@
         <h3 style="color: #ffd700; margin-top: 25px;">💳 Recent Razorpay Payments Audit</h3>
         <div id="superAdminPaymentsAuditWrapper"
             style="background: #1f2833; border-radius: 12px; padding: 15px; max-height: 220px; overflow-y: auto; margin-bottom: 10px; text-align: left; border: 1px solid #334155;">
-            <span style="color:#7f8c8d; font-style:italic; font-size:12px;">Loading recent Razorpay payment logs...</span>
+            <span style="color:#7f8c8d; font-style:italic; font-size:12px;">Loading recent Razorpay payment
+                logs...</span>
         </div>
 
         <button class="action-btn" onclick="exitSuperAdminDashboardConsole()"
@@ -4733,6 +5004,8 @@
 
         const SUPABASE_URL = "https://dintuoiiaynpcxzwjxhf.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRpbnR1b2lpYXlucGN4endqeGhmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxMzAwNzAsImV4cCI6MjA5NTcwNjA3MH0.C3SSyuVl303mt77c3ZU57HPTZMAcDZGorXBe3Ep99Yw";
+        window.SUPABASE_URL = SUPABASE_URL;
+        window.SUPABASE_ANON_KEY = SUPABASE_ANON_KEY;
 
         // 🔥 1. SUPABASE CLIENT GLOBAL DECLARATION
         const rfHeaderClockFetch = (typeof fetch === 'function')
@@ -5223,12 +5496,13 @@
                 let rowSize = String(row.size || 'M').toUpperCase();
                 let rowPrice = Math.max(0, parseFloat(row.price) || 0);
                 let rowQty = Math.max(0, parseInt(row.qty, 10) || 0);
-                let rowCost = rowPrice * rowQty;
+                let rowCost = Math.round((rowPrice * rowQty) * 100) / 100;
                 subtotal += rowCost;
                 itemsRowsHTML += `
             <tr>
-                <td style="padding: 3px 0; font-size:11px; text-align: left;">${escapeHtml(row.name)}<br><small style="color:#555;">[${escapeHtml(rowSize)}] x${rowQty} @₹${rowPrice}</small></td>
-                <td style="text-align: right; vertical-align: top; padding: 3px 0; font-size:11px;">₹${rowCost}</td>
+                <td style="padding: 2px 2px 2px 0; font-size: 10.5px; text-align: left; vertical-align: top;">${escapeHtml(row.name)} <span style="font-size: 9.5px;">[${escapeHtml(rowSize)}]</span></td>
+                <td style="padding: 2px 4px; font-size: 10.5px; text-align: center; vertical-align: top; white-space: nowrap;">${rowQty}</td>
+                <td style="padding: 2px 0 2px 2px; font-size: 10.5px; text-align: right; vertical-align: top; white-space: nowrap;">₹${escapeHtml(rowCost)}</td>
             </tr>`;
             });
 
@@ -5255,7 +5529,11 @@
             let unitFormattedLabel = isRoomThermal
                 ? (normThermal.floor ? `${normThermal.floor} - Room ${cleanThermalUnit}` : `Room ${cleanThermalUnit}`)
                 : (normThermal.floor ? `${normThermal.floor} - Table ${cleanThermalUnit}` : `Table ${cleanThermalUnit}`);
-            let unitLabelKey = isRoomThermal ? 'Room No:' : 'Table No:';
+            let unitLabelKey = isRoomThermal ? 'Room:' : 'Table:';
+
+            const nowPrint = new Date();
+            const billDateStr = nowPrint.toLocaleDateString();
+            const billTimeStr = nowPrint.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
             const safeSubtotal = Math.max(0, Number(subtotal) || 0);
             const safeDiscPct = Math.min(100, Math.max(0, parseFloat(targetDisc) || 0));
@@ -5269,19 +5547,19 @@
             const safeFinalSum = Math.max(0, Number(finalBillSum) || 0);
 
             receiptContainer.innerHTML = `
-        <div style="width: 100%; text-align: center;">
-            <h3 style="margin: 0 0 2px 0; font-size: 13px; font-weight: bold;">${escapeHtml(realBrandName)}</h3>
-            <p style="margin: 0 0 6px 0; font-size: 9px; letter-spacing: 1px;">TAX INVOICE / RECEIPT</p>
-            <div style="text-align: left; font-size: 10px; line-height: 1.2;">
+        <div style="width: 100%; font-size: 10.5px; line-height: 1.2; color: #000;">
+            <div style="text-align: center; font-size: 12px; font-weight: bold; margin: 0 0 3px 0;">${escapeHtml(realBrandName)}</div>
+            <div style="text-align: left; font-size: 10px; line-height: 1.2; margin-bottom: 2px;">
                 <div><b>${escapeHtml(unitLabelKey)}</b> ${escapeHtml(unitFormattedLabel)}</div>
-                <div><b>Date:</b> ${escapeHtml(new Date().toLocaleDateString())} | ${escapeHtml(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</div>
+                <div><b>Date:</b> ${escapeHtml(billDateStr)} | ${escapeHtml(billTimeStr)}</div>
             </div>
             <hr>
-            <table style="width: 100%; font-size: 10px;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 10.5px;">
                 <thead>
-                    <tr style="font-weight: bold; border-bottom: 1px solid #000;">
-                        <th style="text-align: left; padding-bottom: 2px;">Item Description</th>
-                        <th style="text-align: right; padding-bottom: 2px;">Amount</th>
+                    <tr style="border-bottom: 1px dashed #000;">
+                        <th style="text-align: left; padding: 2px 2px 2px 0; font-size: 10px;">Item</th>
+                        <th style="text-align: center; padding: 2px 4px; font-size: 10px; width: 28px;">Qty</th>
+                        <th style="text-align: right; padding: 2px 0 2px 2px; font-size: 10px;">Amt</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -5289,16 +5567,16 @@
                 </tbody>
             </table>
             <hr>
-            <table style="width: 100%; font-size: 10px; line-height: 1.4;">
-                <tr><td>Gross Subtotal:</td><td style="text-align: right;">₹${escapeHtml(safeSubtotal)}</td></tr>
-                ${safeDiscPct > 0 ? `<tr style="color: red;"><td>Game Disc. (${escapeHtml(safeDiscPct)}%):</td><td style="text-align: right;">-₹${escapeHtml(safeDiscVal.toFixed(1))}</td></tr>` : ''}
-                ${taxConfig && taxConfig.cgstActive ? `<tr><td>CGST (${escapeHtml(safeCgstRate)}%):</td><td style="text-align: right;">₹${escapeHtml(safeCgstAmt.toFixed(1))}</td></tr>` : ''}
-                ${taxConfig && taxConfig.sgstActive ? `<tr><td>SGST (${escapeHtml(safeSgstRate)}%):</td><td style="text-align: right;">₹${escapeHtml(safeSgstAmt.toFixed(1))}</td></tr>` : ''}
-                ${taxConfig && taxConfig.serviceActive ? `<tr><td>Service Charge (${escapeHtml(safeServiceRate)}%):</td><td style="text-align: right;">₹${escapeHtml(safeServiceAmt.toFixed(1))}</td></tr>` : ''}
-                <tr style="font-size: 12px; font-weight: bold;"><td style="padding-top: 5px;">GRAND TOTAL:</td><td style="text-align: right; padding-top: 5px;">₹${escapeHtml(safeFinalSum)}</td></tr>
+            <table style="width: 100%; border-collapse: collapse; font-size: 10px; line-height: 1.25;">
+                <tr><td style="padding: 1.5px 0; text-align: left;">Subtotal</td><td style="padding: 1.5px 0; text-align: right;">₹${escapeHtml(safeSubtotal)}</td></tr>
+                ${safeDiscPct > 0 ? `<tr><td style="padding: 1.5px 0; text-align: left;">Discount (${escapeHtml(safeDiscPct)}%)</td><td style="padding: 1.5px 0; text-align: right;">-₹${escapeHtml(safeDiscVal.toFixed(1))}</td></tr>` : ''}
+                ${taxConfig && taxConfig.cgstActive ? `<tr><td style="padding: 1.5px 0; text-align: left;">CGST (${escapeHtml(safeCgstRate)}%)</td><td style="padding: 1.5px 0; text-align: right;">₹${escapeHtml(safeCgstAmt.toFixed(1))}</td></tr>` : ''}
+                ${taxConfig && taxConfig.sgstActive ? `<tr><td style="padding: 1.5px 0; text-align: left;">SGST (${escapeHtml(safeSgstRate)}%)</td><td style="padding: 1.5px 0; text-align: right;">₹${escapeHtml(safeSgstAmt.toFixed(1))}</td></tr>` : ''}
+                ${taxConfig && taxConfig.serviceActive ? `<tr><td style="padding: 1.5px 0; text-align: left;">Service (${escapeHtml(safeServiceRate)}%)</td><td style="padding: 1.5px 0; text-align: right;">₹${escapeHtml(safeServiceAmt.toFixed(1))}</td></tr>` : ''}
+                <tr style="font-size: 11.5px; font-weight: bold;"><td style="padding: 3px 0 1px 0; text-align: left;">GRAND TOTAL</td><td style="padding: 3px 0 1px 0; text-align: right;">₹${escapeHtml(safeFinalSum)}</td></tr>
             </table>
             <hr>
-            <p style="margin: 6px 0 0 0; font-size: 9px; font-style: italic;">~ RestroFlow Global Operational Node ~</p>
+            <div style="text-align: center; margin: 3px 0 0 0; font-size: 10px; font-weight: bold;">Thank you! Visit again.</div>
         </div>
     `;
 
@@ -7492,6 +7770,11 @@
         function setupGlobalKeyboardBindings() {
             window.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
+                    const deleteModal = document.getElementById('deleteAccountModal');
+                    if (deleteModal && deleteModal.style.display === 'flex' && typeof closeDeleteAccountModal === 'function') {
+                        closeDeleteAccountModal();
+                        return;
+                    }
                     const settleModal = document.getElementById('adminSettlePaymentModal');
                     if (settleModal && settleModal.style.display === 'flex' && typeof closeAdminSettlePaymentModal === 'function') {
                         closeAdminSettlePaymentModal();
@@ -7501,12 +7784,6 @@
                 if (activeGameMode === 'SPACE') {
                     if (e.key === 'ArrowLeft') spaceMoveDir = -6;
                     if (e.key === 'ArrowRight') spaceMoveDir = 6;
-                }
-                if (activeGameMode === 'SNAKE') {
-                    if (e.key === 'ArrowUp') setSnakeDirection('UP');
-                    if (e.key === 'ArrowDown') setSnakeDirection('DOWN');
-                    if (e.key === 'ArrowLeft') setSnakeDirection('LEFT');
-                    if (e.key === 'ArrowRight') setSnakeDirection('RIGHT');
                 }
             });
             window.addEventListener('keyup', (e) => {
@@ -9795,14 +10072,23 @@
         // ⚡ WAITER BILLING CONSOLE: DUAL ROUTING ENGINE (BILL & KDS)
         // ===================================================================
         async function injectExtraItemFromBillPanel(sendToKds = false) {
-            if (!(await ensureAdminAuthenticatedForSecurityWrite())) return;
+            if (window.__rfWaiterInjectInFlight) return;
+            window.__rfWaiterInjectInFlight = true;
+
+            const billOnlyBtn = document.getElementById('waiterInjectBillOnlyBtn');
+            const billAndKdsBtn = document.getElementById('waiterInjectBillAndKdsBtn');
+            if (billOnlyBtn) billOnlyBtn.disabled = true;
+            if (billAndKdsBtn) billAndKdsBtn.disabled = true;
+
             try {
+                if (!(await ensureAdminAuthenticatedForSecurityWrite())) return;
+
                 let selectedTargetTable = document.getElementById('waiterTableSelect').value;
                 let targetDishName = document.getElementById('waiterItemSelect').value;
                 let targetSize = document.getElementById('waiterSizeSelect').value;
 
                 if (!selectedTargetTable || !targetDishName || !targetSize) {
-                    alert("⚠️ Please select Table, Dish, and Size first!");
+                    showOnScreenNotification("⚠️ Please select Table, Dish, and Size first!", true);
                     return;
                 }
 
@@ -9819,7 +10105,14 @@
                 if (bp && targetSize) {
                     let cleanTableId = normalizeTableKeyParts(selectedTargetTable).unit || selectedTargetTable;
                     const normTarget = normalizeTableKeyParts(selectedTargetTable);
-                    const targetCompositeId = `${hotelGlobalScopeID}_${normTarget.key}`;
+                    let targetCompositeId = `${hotelGlobalScopeID}_${normTarget.key}`;
+                    if (Array.isArray(window.latestAdminCloudSessions) && typeof findMatchingCloudSessionRow === 'function') {
+                        const matchedSess = findMatchingCloudSessionRow(window.latestAdminCloudSessions, hotelGlobalScopeID, normTarget.key);
+                        if (matchedSess && matchedSess.table_id) {
+                            targetCompositeId = String(matchedSess.table_id).trim();
+                        }
+                    }
+
                     const isMockOffline = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
 
                     if (isMockOffline) {
@@ -9838,9 +10131,10 @@
                             p_send_to_kds: !!sendToKds
                         });
                         if (rpcErr || !rpcRes || !rpcRes.success) {
-                            const errMsg = (rpcErr && rpcErr.message) || (rpcRes && rpcRes.message) || 'Unable to append bill item.';
+                            const errCode = (rpcErr && rpcErr.code) || (rpcRes && rpcRes.code) || '';
+                            const errDetail = (rpcErr && rpcErr.message) || (rpcRes && rpcRes.message) || 'Unable to append bill item.';
+                            const errMsg = errCode ? `[${errCode}] ${errDetail}` : errDetail;
                             showOnScreenNotification('❌ ' + errMsg, true);
-                            alert('❌ Failed: ' + errMsg);
                             return;
                         }
                         if (Array.isArray(rpcRes.live_bill) && normTarget.normKey === normalizeTableKeyParts(clientCurrentActiveTable).normKey) {
@@ -9850,11 +10144,9 @@
 
                     // 2. Notification feedback
                     if (sendToKds) {
-                        showOnScreenNotification(`🔥 Item [${targetDishName}] added to Table ${cleanTableId} Bill & sent to Kitchen KDS!`);
-                        alert(`✅ SUCCESS:\n\n'${targetDishName}' [${targetSize.toUpperCase()}] has been added to Table ${cleanTableId}'s Running Bill AND sent directly to the Kitchen KDS Monitor!`);
+                        showOnScreenNotification(`🔥 '${targetDishName}' [${targetSize.toUpperCase()}] added to Table ${cleanTableId} Bill & Kitchen KDS!`);
                     } else {
-                        showOnScreenNotification(`📋 Item [${targetDishName}] added to Table ${cleanTableId} Bill only!`);
-                        alert(`✅ SUCCESS:\n\n'${targetDishName}' [${targetSize.toUpperCase()}] has been added to Table ${cleanTableId}'s Running Bill ONLY (Not sent to KDS).`);
+                        showOnScreenNotification(`📋 '${targetDishName}' [${targetSize.toUpperCase()}] added to Table ${cleanTableId} Bill only!`);
                     }
 
                     // UI Refresh for Cashier/Admin Live Viewer & Grid
@@ -9869,7 +10161,12 @@
                 }
             } catch (err) {
                 console.error("🚨 Waiter Inject Error:", err);
-                alert("❌ Failed to process waiter order injection: " + err.message);
+                const msg = (err && err.message) ? err.message : 'Unexpected failure';
+                showOnScreenNotification('❌ Failed to inject item: ' + msg, true);
+            } finally {
+                window.__rfWaiterInjectInFlight = false;
+                if (billOnlyBtn) billOnlyBtn.disabled = false;
+                if (billAndKdsBtn) billAndKdsBtn.disabled = false;
             }
         }
 
@@ -12130,10 +12427,8 @@
             const qrTitleEl = document.getElementById('qrPrintTitle');
             if (qrTitleEl) qrTitleEl.innerText = `${realBrandName} - ${unitPrefixQR} ${tableUnitID}`;
             const qrMetaEl = document.getElementById('qrPrintMetaSubText');
-            if (qrMetaEl) qrMetaEl.innerText = `${isRoomQR ? 'Wing/Floor' : 'Floor'}: ${floorName} | Sharp High-Res Matrix`;
+            if (qrMetaEl) qrMetaEl.innerText = `${isRoomQR ? 'Wing/Floor' : 'Floor'}: ${floorName}`;
 
-            const statusMetaEl = document.getElementById('qrTokenStatusMeta');
-            if (statusMetaEl) statusMetaEl.innerText = forceRotate ? '🔄 Rotating secret QR token...' : '🔐 Loading secret QR token...';
             qrCanvasFrame.innerHTML = '<div style="padding:45px 24px; color:#64748b; font-size:12px;">Generating secure QR...</div>';
             const qrModalEl = document.getElementById('qrPrintPreviewModal');
             if (qrModalEl) qrModalEl.style.display = 'flex';
@@ -12142,7 +12437,6 @@
             const tokenRes = await resolveAdminTableSecretQrToken(floorName, tableUnitID, forceRotate);
             if (!tokenRes || !tokenRes.success || !tokenRes.qr_token) {
                 qrCanvasFrame.innerHTML = '<div style="padding:20px; color:#dc2626; font-size:12px; font-weight:700;">❌ ' + escapeHtml((tokenRes && tokenRes.message) || 'Unable to generate secure QR.') + '</div>';
-                if (statusMetaEl) statusMetaEl.innerText = '⚠️ Secret token unavailable';
                 showOnScreenNotification('❌ ' + ((tokenRes && tokenRes.message) || 'QR token error'), true);
                 return;
             }
@@ -12152,10 +12446,6 @@
 
             qrCanvasFrame.innerHTML = '';
             new QRCode(qrCanvasFrame, { text: routingRawLinkURL, width: 150, height: 150, colorDark: "#2c3e50", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H });
-            if (statusMetaEl) {
-                const suffix = String(tokenRes.qr_token).slice(-6).toUpperCase();
-                statusMetaEl.innerText = `🔐 Active Secret Key: ••••${suffix}`;
-            }
         }
 
 
@@ -12989,6 +13279,12 @@
                 let activeTableId = normTarget.key;
                 let parsedItemQty = parseInt(customQty) || 1;
                 let resolvedCompositeKey = `${hotelGlobalScopeID}_${activeTableId}`;
+                if (Array.isArray(window.latestAdminCloudSessions) && typeof findMatchingCloudSessionRow === 'function') {
+                    const matchedSess = findMatchingCloudSessionRow(window.latestAdminCloudSessions, hotelGlobalScopeID, activeTableId);
+                    if (matchedSess && matchedSess.table_id) {
+                        resolvedCompositeKey = String(matchedSess.table_id).trim();
+                    }
+                }
 
                 try {
                     const isMockOffline = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
@@ -13005,8 +13301,11 @@
                             p_send_to_kds: false
                         });
                         if (rpcErr || !rpcRes || !rpcRes.success) {
-                            console.error("🚨 Admin append RPC failed:", (rpcErr && rpcErr.message) || (rpcRes && rpcRes.message));
-                            showOnScreenNotification("❌ Unable to append item: " + ((rpcErr && rpcErr.message) || (rpcRes && rpcRes.message) || 'Failed'), true);
+                            const errCode = (rpcErr && rpcErr.code) || (rpcRes && rpcRes.code) || '';
+                            const errDetail = (rpcErr && rpcErr.message) || (rpcRes && rpcRes.message) || 'Failed';
+                            const errMsg = errCode ? `[${errCode}] ${errDetail}` : errDetail;
+                            console.warn("Admin append RPC notice:", errMsg);
+                            showOnScreenNotification("❌ Unable to append item: " + errMsg, true);
                             return;
                         }
                         targetTableBill = Array.isArray(rpcRes.live_bill) ? rpcRes.live_bill : [];
@@ -15058,251 +15357,251 @@
                         console.warn("QR resolution error:", qrResolveErr);
                     }
 
-                if (!resolvedPayload || !resolvedPayload.success || !resolvedPayload.table_key || !resolvedPayload.hotel_id) {
-                    invalidateCustomerQrSessionCaches(urlQr);
-                    hotelGlobalScopeID = '';
-                    window.hotelGlobalScopeID = '';
-                    clientCurrentActiveTable = '';
-                    window.clientCurrentActiveTable = '';
-                    window.customerActiveTableIdentifier = '';
-                    setCustomerQrLockState(
-                        true,
-                        'Invalid or expired table QR',
-                        (resolvedPayload && resolvedPayload.message) || 'This table QR code is invalid or expired. Please scan the QR standee on your table.'
-                    );
-                    updateFrontEndClassificationLabels();
-                    return;
-                }
-
-                // Keep customer hotelGlobalScopeID strictly in memory (opaque public hash; never persist owner email to localStorage)
-                hotelGlobalScopeID = resolvedPayload.hotel_id;
-                window.hotelGlobalScopeID = hotelGlobalScopeID;
-                try {
-                    if (resolvedPayload.table_id) {
-                        sessionStorage.setItem('rf_qr_sess_' + urlQr, resolvedPayload.table_id);
-                    }
-                    localStorage.removeItem('rf_qr_sess_' + urlQr);
-                } catch (e) { }
-
-                clientCurrentActiveTable = resolvedPayload.table_key;
-                window.clientCurrentActiveTable = clientCurrentActiveTable;
-                window.customerActiveTableIdentifier = clientCurrentActiveTable;
-                window.validatedCustomerQrToken = urlQr;
-                window.validatedCustomerSessionTableId = resolvedPayload.table_id;
-                window.isCustomerQrValidated = true;
-                setCustomerQrLockState(false);
-
-                stripForgedCustomerUrlParams(urlQr);
-
-                if (resolvedPayload.session) {
-                    if (resolvedPayload.session.table_id && ((!resolvedPayload.session.has_host && !resolvedPayload.session.has_pending) || String(resolvedPayload.session.payment_status || '').toUpperCase() === 'SUCCESS_PAID')) {
-                        clearCustomerClaimSecret(resolvedPayload.session.table_id);
-                    }
-                    window.currentSessionState = resolvedPayload.session;
-                    localLiveRunningBill = parseSafeBillArray(resolvedPayload.session.live_bill);
-                    maximumClaimedDisc = Math.min(100, Math.max(0, parseInt(resolvedPayload.session.discount_claimed) || 0));
-                    window.maximumClaimedDisc = maximumClaimedDisc;
-                    let badge = document.getElementById('liveCoinBadge');
-                    if (badge) badge.innerText = maximumClaimedDisc + "%";
-                }
-                rfDebugLog("QR Token Resolved & Locked:", hotelGlobalScopeID, clientCurrentActiveTable, resolvedFromStaticCache ? '(cached)' : '(rpc)');
-            }
-
-            // 4. CLOUD CONFIG FETCH (Customer renders instantly from 15m localStorage cache if valid; Owner queries DB)
-            try {
-                let activeConfigRow = null;
-                const isMockOfflineCfg = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
-
-                if (!isOwnerWorkspaceActive() && !isMockOfflineCfg) {
-                    const cachedMenuEntry = readMenuConfigCache(getCustomerQrToken());
-                    if (cachedMenuEntry && cachedMenuEntry.data) {
-                        rfDebugLog('Instant customer menu render from 15m localStorage cache');
-                        if (Number.isFinite(cachedMenuEntry.serverTimeOffsetMs) && (!window.rfServerTimeOffsetMs || window.rfServerTimeOffsetMs === 0)) {
-                            window.rfServerTimeOffsetMs = cachedMenuEntry.serverTimeOffsetMs;
-                        }
-                        window.__rfCachedConfigVersion = cachedMenuEntry.configVersion ?? null;
-                        activeConfigRow = cachedMenuEntry.data;
-                        applySanitizedCustomerConfigRow(activeConfigRow);
-                        if (typeof renderCustomerMenu === 'function') renderCustomerMenu();
+                    if (!resolvedPayload || !resolvedPayload.success || !resolvedPayload.table_key || !resolvedPayload.hotel_id) {
+                        invalidateCustomerQrSessionCaches(urlQr);
+                        hotelGlobalScopeID = '';
+                        window.hotelGlobalScopeID = '';
+                        clientCurrentActiveTable = '';
+                        window.clientCurrentActiveTable = '';
+                        window.customerActiveTableIdentifier = '';
+                        setCustomerQrLockState(
+                            true,
+                            'Invalid or expired table QR',
+                            (resolvedPayload && resolvedPayload.message) || 'This table QR code is invalid or expired. Please scan the QR standee on your table.'
+                        );
                         updateFrontEndClassificationLabels();
-                        setCustomerQrSkeletonVisible(false);
-                    } else {
-                        activeConfigRow = await refreshHotelConfig({ force: true, withJitter: false });
-                    }
-                } else {
-                    const { data, error } = await supabaseClient
-                        .from('hotel_config')
-                        .select('menu_data, hotel_name, tax_data, rules_data, floors_data')
-                        .eq('id', hotelGlobalScopeID)
-                        .limit(1);
-                    if (!error) activeConfigRow = data?.[0] || null;
-                    if (activeConfigRow) {
-                        applySanitizedCustomerConfigRow(activeConfigRow);
-                    }
-                }
-            } catch (err) {
-                console.error("Config fetch error:", err);
-            }
-
-            if (window.isCustomerQrValidated) {
-                try {
-                    const invData = await fetchCustomerInvoiceViaRpc(clientCurrentActiveTable);
-                    if (invData && !invData.success && invData.code === 'INVALID_TABLE_TOKEN') {
-                        setCustomerQrLockState(true, 'Please scan the QR code on your table', invData.message);
                         return;
                     }
-                    if (invData && invData.success && invData.session) {
-                        const customerCloudRow = invData.session;
-                        window.__rfLastInvoiceStateSig = JSON.stringify({
-                            session: customerCloudRow,
-                            orders: Array.isArray(invData.orders) ? invData.orders.map(o => `${o.id}:${o.status}:${o.updated_at || ''}`) : []
-                        });
-                        window.currentSessionState = customerCloudRow;
-                        localLiveRunningBill = parseSafeBillArray(customerCloudRow.live_bill);
-                        maximumClaimedDisc = Math.min(100, Math.max(0, parseInt(customerCloudRow.discount_claimed) || 0));
-                        window.maximumClaimedDisc = maximumClaimedDisc;
 
+                    // Keep customer hotelGlobalScopeID strictly in memory (opaque public hash; never persist owner email to localStorage)
+                    hotelGlobalScopeID = resolvedPayload.hotel_id;
+                    window.hotelGlobalScopeID = hotelGlobalScopeID;
+                    try {
+                        if (resolvedPayload.table_id) {
+                            sessionStorage.setItem('rf_qr_sess_' + urlQr, resolvedPayload.table_id);
+                        }
+                        localStorage.removeItem('rf_qr_sess_' + urlQr);
+                    } catch (e) { }
+
+                    clientCurrentActiveTable = resolvedPayload.table_key;
+                    window.clientCurrentActiveTable = clientCurrentActiveTable;
+                    window.customerActiveTableIdentifier = clientCurrentActiveTable;
+                    window.validatedCustomerQrToken = urlQr;
+                    window.validatedCustomerSessionTableId = resolvedPayload.table_id;
+                    window.isCustomerQrValidated = true;
+                    setCustomerQrLockState(false);
+
+                    stripForgedCustomerUrlParams(urlQr);
+
+                    if (resolvedPayload.session) {
+                        if (resolvedPayload.session.table_id && ((!resolvedPayload.session.has_host && !resolvedPayload.session.has_pending) || String(resolvedPayload.session.payment_status || '').toUpperCase() === 'SUCCESS_PAID')) {
+                            clearCustomerClaimSecret(resolvedPayload.session.table_id);
+                        }
+                        window.currentSessionState = resolvedPayload.session;
+                        localLiveRunningBill = parseSafeBillArray(resolvedPayload.session.live_bill);
+                        maximumClaimedDisc = Math.min(100, Math.max(0, parseInt(resolvedPayload.session.discount_claimed) || 0));
+                        window.maximumClaimedDisc = maximumClaimedDisc;
                         let badge = document.getElementById('liveCoinBadge');
                         if (badge) badge.innerText = maximumClaimedDisc + "%";
+                    }
+                    rfDebugLog("QR Token Resolved & Locked:", hotelGlobalScopeID, clientCurrentActiveTable, resolvedFromStaticCache ? '(cached)' : '(rpc)');
+                }
 
-                        if (customerCloudRow.table_id && ((!customerCloudRow.has_host && !customerCloudRow.has_pending) || String(customerCloudRow.payment_status || '').toUpperCase() === 'SUCCESS_PAID')) {
-                            clearCustomerClaimSecret(customerCloudRow.table_id);
+                // 4. CLOUD CONFIG FETCH (Customer renders instantly from 15m localStorage cache if valid; Owner queries DB)
+                try {
+                    let activeConfigRow = null;
+                    const isMockOfflineCfg = !supabaseClient || (window.supabase && window.supabase._isOfflineMock);
+
+                    if (!isOwnerWorkspaceActive() && !isMockOfflineCfg) {
+                        const cachedMenuEntry = readMenuConfigCache(getCustomerQrToken());
+                        if (cachedMenuEntry && cachedMenuEntry.data) {
+                            rfDebugLog('Instant customer menu render from 15m localStorage cache');
+                            if (Number.isFinite(cachedMenuEntry.serverTimeOffsetMs) && (!window.rfServerTimeOffsetMs || window.rfServerTimeOffsetMs === 0)) {
+                                window.rfServerTimeOffsetMs = cachedMenuEntry.serverTimeOffsetMs;
+                            }
+                            window.__rfCachedConfigVersion = cachedMenuEntry.configVersion ?? null;
+                            activeConfigRow = cachedMenuEntry.data;
+                            applySanitizedCustomerConfigRow(activeConfigRow);
+                            if (typeof renderCustomerMenu === 'function') renderCustomerMenu();
+                            updateFrontEndClassificationLabels();
+                            setCustomerQrSkeletonVisible(false);
+                        } else {
+                            activeConfigRow = await refreshHotelConfig({ force: true, withJitter: false });
                         }
-                        const myDeviceId = getOrCreateDeviceId();
-                        const isMinePending = (typeof customerCloudRow.is_caller_pending === 'boolean')
-                            ? (customerCloudRow.is_caller_pending === true)
-                            : (customerCloudRow.pending_device_id === myDeviceId);
-                        const expMs = customerCloudRow.pending_expires_at ? Date.parse(customerCloudRow.pending_expires_at) : 0;
-                        if (customerCloudRow.session_mode === 'WAITING_APPROVAL' &&
-                            isMinePending &&
-                            expMs > getServerSyncedNowMs()) {
-                            window.__wasWaitingForCounterApproval = true;
-                            openCustomerWaitingModal(customerCloudRow.pending_expires_at);
+                    } else {
+                        const { data, error } = await supabaseClient
+                            .from('hotel_config')
+                            .select('menu_data, hotel_name, tax_data, rules_data, floors_data')
+                            .eq('id', hotelGlobalScopeID)
+                            .limit(1);
+                        if (!error) activeConfigRow = data?.[0] || null;
+                        if (activeConfigRow) {
+                            applySanitizedCustomerConfigRow(activeConfigRow);
                         }
                     }
-                } catch (custSyncErr) {
-                    console.log("Customer QR state sync fallback:", custSyncErr);
+                } catch (err) {
+                    console.error("Config fetch error:", err);
                 }
-                await initializeCustomerRealtimeTracker();
-            }
 
-            // 5. PURE CLOUD STATE SYNC FOR ALL TABLES (Authenticated Owner Workspace Only)
-            try {
-                if (isOwnerWorkspaceActive()) {
-                    await syncAdminServerClock();
-                    const globalCloudSessions = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
-                    window.latestAdminCloudSessions = Array.isArray(globalCloudSessions) ? globalCloudSessions : [];
+                if (window.isCustomerQrValidated) {
+                    try {
+                        const invData = await fetchCustomerInvoiceViaRpc(clientCurrentActiveTable);
+                        if (invData && !invData.success && invData.code === 'INVALID_TABLE_TOKEN') {
+                            setCustomerQrLockState(true, 'Please scan the QR code on your table', invData.message);
+                            return;
+                        }
+                        if (invData && invData.success && invData.session) {
+                            const customerCloudRow = invData.session;
+                            window.__rfLastInvoiceStateSig = JSON.stringify({
+                                session: customerCloudRow,
+                                orders: Array.isArray(invData.orders) ? invData.orders.map(o => `${o.id}:${o.status}:${o.updated_at || ''}`) : []
+                            });
+                            window.currentSessionState = customerCloudRow;
+                            localLiveRunningBill = parseSafeBillArray(customerCloudRow.live_bill);
+                            maximumClaimedDisc = Math.min(100, Math.max(0, parseInt(customerCloudRow.discount_claimed) || 0));
+                            window.maximumClaimedDisc = maximumClaimedDisc;
 
-                    const normScope = String(hotelGlobalScopeID || '').trim().toLowerCase();
-                    const escapedScopeLike = String(hotelGlobalScopeID || '').trim().replace(/[\\%_]/g, '\\$&');
-                    const { data: rawActiveOrders } = await supabaseClient
-                        .from('active_orders')
-                        .select('id, hotel_id, table_id, status, created_at')
-                        .ilike('hotel_id', escapedScopeLike)
-                        .neq('status', 'COMPLETED')
-                        .neq('status', 'CANCELLED');
+                            let badge = document.getElementById('liveCoinBadge');
+                            if (badge) badge.innerText = maximumClaimedDisc + "%";
 
-                    const globalActiveOrders = Array.isArray(rawActiveOrders)
-                        ? rawActiveOrders.filter(o => String(o.hotel_id || '').trim().toLowerCase() === normScope)
-                        : [];
-                    const waitingOrdersInit = globalActiveOrders.filter(o => o.status === 'WAITING_APPROVAL');
-                    const kdsOrdersInit = globalActiveOrders.filter(o => o.status !== 'WAITING_APPROVAL');
-                    window.latestAdminWaitingOrders = waitingOrdersInit;
-                    const nowMsInit = getServerSyncedNowMs();
-
-                    if (Array.isArray(globalCloudSessions)) {
-                        floorData.forEach(floor => {
-                            if (floor && floor.tables) {
-                                floor.tables.forEach(t => {
-                                    let fNameClean = String(floor.floorName || '').trim();
-                                    let tIdClean = String(t.id || '').trim();
-                                    let compoundKey = `${fNameClean}_${tIdClean}`;
-                                    let isRoom = isRoomUnit(tIdClean, floor);
-
-                                    let targetCloudRow = findMatchingCloudSessionRow(globalCloudSessions, hotelGlobalScopeID, compoundKey);
-                                    let hasKitchenOrders = kdsOrdersInit.some(k =>
-                                        isMatchingActiveOrderTable(k.table_id, hotelGlobalScopeID, compoundKey)
-                                    );
-                                    let expMs = (targetCloudRow && targetCloudRow.pending_expires_at) ? Date.parse(targetCloudRow.pending_expires_at) : 0;
-                                    let matchedWaiting = waitingOrdersInit.find(k => isMatchingActiveOrderTable(k.table_id, hotelGlobalScopeID, compoundKey)) || null;
-                                    let hasWaiting = !!(targetCloudRow && targetCloudRow.session_mode === 'WAITING_APPROVAL' && expMs > nowMsInit && matchedWaiting);
-
-                                    t.hasWaitingApproval = hasWaiting;
-                                    t.waitingOrderId = (hasWaiting && matchedWaiting) ? matchedWaiting.id : null;
-                                    t.waitingOrderTableId = (hasWaiting && matchedWaiting) ? (matchedWaiting.table_id || '') : '';
-                                    t.sessionTableId = targetCloudRow ? (targetCloudRow.table_id || '') : '';
-                                    t.pendingDeviceId = targetCloudRow ? (targetCloudRow.pending_device_id || '') : '';
-                                    t.pendingExpiresMs = (hasWaiting && expMs) ? expMs : 0;
-                                    t.hostDeviceId = targetCloudRow ? (targetCloudRow.host_device_id || null) : null;
-                                    t.sessionMode = targetCloudRow ? (targetCloudRow.session_mode || 'IDLE') : 'IDLE';
-                                    t.isRoomCheckedIn = !!(targetCloudRow && targetCloudRow.is_room_checked_in === true);
-
-                                    if (targetCloudRow) {
-                                        t.waiterBell = targetCloudRow.waiter_bell || false;
-                                        if (window.__knownWaiterBellMap && targetCloudRow.table_id) {
-                                            window.__knownWaiterBellMap[targetCloudRow.table_id] = !!t.waiterBell;
-                                        }
-
-                                        t.paymentStatus = String(targetCloudRow.payment_status || 'PENDING').trim().toUpperCase();
-                                        if (t.paymentStatus === 'SUCCESS_PAID') {
-                                            t.state = 1;
-                                        } else {
-                                            let serverBillPayload = parseSafeBillArray(targetCloudRow.live_bill);
-                                            t.state = (serverBillPayload.length > 0 || hasKitchenOrders || (!isRoom && (t.sessionMode === 'HOST_LOCKED' || t.sessionMode === 'PRE_APPROVED')) || (isRoom && t.isRoomCheckedIn)) ? 1 : 0;
-                                        }
-                                    } else if (hasKitchenOrders) {
-                                        t.state = 1;
-                                        t.paymentStatus = 'PENDING';
-                                    } else {
-                                        t.state = 0;
-                                        t.waiterBell = false;
-                                        t.paymentStatus = 'PENDING';
-                                    }
-                                });
+                            if (customerCloudRow.table_id && ((!customerCloudRow.has_host && !customerCloudRow.has_pending) || String(customerCloudRow.payment_status || '').toUpperCase() === 'SUCCESS_PAID')) {
+                                clearCustomerClaimSecret(customerCloudRow.table_id);
                             }
-                        });
+                            const myDeviceId = getOrCreateDeviceId();
+                            const isMinePending = (typeof customerCloudRow.is_caller_pending === 'boolean')
+                                ? (customerCloudRow.is_caller_pending === true)
+                                : (customerCloudRow.pending_device_id === myDeviceId);
+                            const expMs = customerCloudRow.pending_expires_at ? Date.parse(customerCloudRow.pending_expires_at) : 0;
+                            if (customerCloudRow.session_mode === 'WAITING_APPROVAL' &&
+                                isMinePending &&
+                                expMs > getServerSyncedNowMs()) {
+                                window.__wasWaitingForCounterApproval = true;
+                                openCustomerWaitingModal(customerCloudRow.pending_expires_at);
+                            }
+                        }
+                    } catch (custSyncErr) {
+                        console.log("Customer QR state sync fallback:", custSyncErr);
+                    }
+                    await initializeCustomerRealtimeTracker();
+                }
 
-                        const adminDashEl = document.getElementById('adminDashboard');
-                        if (adminDashEl && adminDashEl.style.display === 'block') {
-                            if (typeof renderAdminPendingApprovalsQueue === 'function') {
-                                await renderAdminPendingApprovalsQueue(waitingOrdersInit, globalCloudSessions);
-                            }
-                            const pinDataInit = await fetchAdminRoomPinsSafely();
-                            window.latestAdminRoomPinRows = pinDataInit;
-                            if (typeof renderAdminRoomPinLockAlerts === 'function') {
-                                renderAdminRoomPinLockAlerts(pinDataInit);
-                            }
-                            if (pinDataInit.length > 0) {
-                                floorData.forEach(floor => {
-                                    if (floor && floor.tables) {
-                                        floor.tables.forEach(t => {
-                                            const cmp = `${String(floor.floorName || '').trim()}_${String(t.id || '').trim()}`;
-                                            const pinR = pinDataInit.find(p => {
-                                                const rem = parseSessionRemainderAfterHotel(p.table_id, hotelGlobalScopeID) || '';
-                                                return normalizeTableKeyParts(rem).normKey === normalizeTableKeyParts(cmp).normKey;
-                                            });
-                                            if (pinR) {
-                                                t.guestName = pinR.guest_name || '';
-                                                t.isPinLocked = !!(pinR.locked_until && Date.parse(pinR.locked_until) > nowMsInit);
+                // 5. PURE CLOUD STATE SYNC FOR ALL TABLES (Authenticated Owner Workspace Only)
+                try {
+                    if (isOwnerWorkspaceActive()) {
+                        await syncAdminServerClock();
+                        const globalCloudSessions = await fetchCloudSessionsForHotel(hotelGlobalScopeID);
+                        window.latestAdminCloudSessions = Array.isArray(globalCloudSessions) ? globalCloudSessions : [];
+
+                        const normScope = String(hotelGlobalScopeID || '').trim().toLowerCase();
+                        const escapedScopeLike = String(hotelGlobalScopeID || '').trim().replace(/[\\%_]/g, '\\$&');
+                        const { data: rawActiveOrders } = await supabaseClient
+                            .from('active_orders')
+                            .select('id, hotel_id, table_id, status, created_at')
+                            .ilike('hotel_id', escapedScopeLike)
+                            .neq('status', 'COMPLETED')
+                            .neq('status', 'CANCELLED');
+
+                        const globalActiveOrders = Array.isArray(rawActiveOrders)
+                            ? rawActiveOrders.filter(o => String(o.hotel_id || '').trim().toLowerCase() === normScope)
+                            : [];
+                        const waitingOrdersInit = globalActiveOrders.filter(o => o.status === 'WAITING_APPROVAL');
+                        const kdsOrdersInit = globalActiveOrders.filter(o => o.status !== 'WAITING_APPROVAL');
+                        window.latestAdminWaitingOrders = waitingOrdersInit;
+                        const nowMsInit = getServerSyncedNowMs();
+
+                        if (Array.isArray(globalCloudSessions)) {
+                            floorData.forEach(floor => {
+                                if (floor && floor.tables) {
+                                    floor.tables.forEach(t => {
+                                        let fNameClean = String(floor.floorName || '').trim();
+                                        let tIdClean = String(t.id || '').trim();
+                                        let compoundKey = `${fNameClean}_${tIdClean}`;
+                                        let isRoom = isRoomUnit(tIdClean, floor);
+
+                                        let targetCloudRow = findMatchingCloudSessionRow(globalCloudSessions, hotelGlobalScopeID, compoundKey);
+                                        let hasKitchenOrders = kdsOrdersInit.some(k =>
+                                            isMatchingActiveOrderTable(k.table_id, hotelGlobalScopeID, compoundKey)
+                                        );
+                                        let expMs = (targetCloudRow && targetCloudRow.pending_expires_at) ? Date.parse(targetCloudRow.pending_expires_at) : 0;
+                                        let matchedWaiting = waitingOrdersInit.find(k => isMatchingActiveOrderTable(k.table_id, hotelGlobalScopeID, compoundKey)) || null;
+                                        let hasWaiting = !!(targetCloudRow && targetCloudRow.session_mode === 'WAITING_APPROVAL' && expMs > nowMsInit && matchedWaiting);
+
+                                        t.hasWaitingApproval = hasWaiting;
+                                        t.waitingOrderId = (hasWaiting && matchedWaiting) ? matchedWaiting.id : null;
+                                        t.waitingOrderTableId = (hasWaiting && matchedWaiting) ? (matchedWaiting.table_id || '') : '';
+                                        t.sessionTableId = targetCloudRow ? (targetCloudRow.table_id || '') : '';
+                                        t.pendingDeviceId = targetCloudRow ? (targetCloudRow.pending_device_id || '') : '';
+                                        t.pendingExpiresMs = (hasWaiting && expMs) ? expMs : 0;
+                                        t.hostDeviceId = targetCloudRow ? (targetCloudRow.host_device_id || null) : null;
+                                        t.sessionMode = targetCloudRow ? (targetCloudRow.session_mode || 'IDLE') : 'IDLE';
+                                        t.isRoomCheckedIn = !!(targetCloudRow && targetCloudRow.is_room_checked_in === true);
+
+                                        if (targetCloudRow) {
+                                            t.waiterBell = targetCloudRow.waiter_bell || false;
+                                            if (window.__knownWaiterBellMap && targetCloudRow.table_id) {
+                                                window.__knownWaiterBellMap[targetCloudRow.table_id] = !!t.waiterBell;
                                             }
-                                        });
-                                    }
-                                });
+
+                                            t.paymentStatus = String(targetCloudRow.payment_status || 'PENDING').trim().toUpperCase();
+                                            if (t.paymentStatus === 'SUCCESS_PAID') {
+                                                t.state = 1;
+                                            } else {
+                                                let serverBillPayload = parseSafeBillArray(targetCloudRow.live_bill);
+                                                t.state = (serverBillPayload.length > 0 || hasKitchenOrders || (!isRoom && (t.sessionMode === 'HOST_LOCKED' || t.sessionMode === 'PRE_APPROVED')) || (isRoom && t.isRoomCheckedIn)) ? 1 : 0;
+                                            }
+                                        } else if (hasKitchenOrders) {
+                                            t.state = 1;
+                                            t.paymentStatus = 'PENDING';
+                                        } else {
+                                            t.state = 0;
+                                            t.waiterBell = false;
+                                            t.paymentStatus = 'PENDING';
+                                        }
+                                    });
+                                }
+                            });
+
+                            const adminDashEl = document.getElementById('adminDashboard');
+                            if (adminDashEl && adminDashEl.style.display === 'block') {
+                                if (typeof renderAdminPendingApprovalsQueue === 'function') {
+                                    await renderAdminPendingApprovalsQueue(waitingOrdersInit, globalCloudSessions);
+                                }
+                                const pinDataInit = await fetchAdminRoomPinsSafely();
+                                window.latestAdminRoomPinRows = pinDataInit;
+                                if (typeof renderAdminRoomPinLockAlerts === 'function') {
+                                    renderAdminRoomPinLockAlerts(pinDataInit);
+                                }
+                                if (pinDataInit.length > 0) {
+                                    floorData.forEach(floor => {
+                                        if (floor && floor.tables) {
+                                            floor.tables.forEach(t => {
+                                                const cmp = `${String(floor.floorName || '').trim()}_${String(t.id || '').trim()}`;
+                                                const pinR = pinDataInit.find(p => {
+                                                    const rem = parseSessionRemainderAfterHotel(p.table_id, hotelGlobalScopeID) || '';
+                                                    return normalizeTableKeyParts(rem).normKey === normalizeTableKeyParts(cmp).normKey;
+                                                });
+                                                if (pinR) {
+                                                    t.guestName = pinR.guest_name || '';
+                                                    t.isPinLocked = !!(pinR.locked_until && Date.parse(pinR.locked_until) > nowMsInit);
+                                                }
+                                            });
+                                        }
+                                    });
+                                }
                             }
+
+                            window.floorData = [...floorData];
+                            localStorage.setItem(getScopedStorageKey('restaurantFloors'), JSON.stringify(floorData));
                         }
-
-                        window.floorData = [...floorData];
-                        localStorage.setItem(getScopedStorageKey('restaurantFloors'), JSON.stringify(floorData));
                     }
+                } catch (cloudInitErr) {
+                    console.log("Cloud matrix recovery fallback logs:", cloudInitErr);
                 }
-            } catch (cloudInitErr) {
-                console.log("Cloud matrix recovery fallback logs:", cloudInitErr);
-            }
 
-            cosmicBackgroundStars = [];
-            for (let s = 0; s < 45; s++) {
-                cosmicBackgroundStars.push({ x: Math.random() * 320, y: Math.random() * 400, size: Math.random() * 2, alpha: Math.random() });
-            }
+                cosmicBackgroundStars = [];
+                for (let s = 0; s < 45; s++) {
+                    cosmicBackgroundStars.push({ x: Math.random() * 320, y: Math.random() * 400, size: Math.random() * 2, alpha: Math.random() });
+                }
 
                 try {
                     renderCustomerMenu();
@@ -16214,12 +16513,35 @@
         // ===================================================================
         // 🚪 FIXED TASK 2: PERSISTENCE SESSION GUARD PREVENTS TOKEN TRUNCATION BEFORE SIGNOUT
         // ===================================================================
+        function clearLocalSupabaseAuthTokens() {
+            try {
+                Object.keys(localStorage).forEach(k => {
+                    if (/^sb-.*-auth-token$/i.test(k)) {
+                        localStorage.removeItem(k);
+                    }
+                });
+            } catch (e) { }
+        }
+
         async function logoutAdmin() {
+            if (window.__rfLogoutInFlight) return;
+            window.__rfLogoutInFlight = true;
+
             try {
                 clearTimeout(configSaveTimeout);
 
+                let hasSession = false;
+                try {
+                    if (supabaseClient && supabaseClient.auth && typeof supabaseClient.auth.getSession === 'function') {
+                        const { data: sessionData } = await supabaseClient.auth.getSession();
+                        hasSession = !!(sessionData && sessionData.session);
+                    }
+                } catch (sessErr) {
+                    console.warn("Pre-logout session check warning:", sessErr && sessErr.message ? sessErr.message : sessErr);
+                }
+
                 let identityInput = document.getElementById('cfgHotelIdentityScopeKey');
-                if (identityInput && hotelGlobalScopeID && hotelGlobalScopeID !== 'Default_HQ_Arena') {
+                if (hasSession && identityInput && hotelGlobalScopeID && hotelGlobalScopeID !== 'Default_HQ_Arena') {
                     let typedBrandName = identityInput.value.trim() || "RestroFlow";
                     localStorage.setItem('restroflow_actual_brand_name_' + hotelGlobalScopeID, typedBrandName);
 
@@ -16245,13 +16567,317 @@
                     }
                 }
 
-                const { error: signOutErr } = await supabaseClient.auth.signOut();
-                if (signOutErr) {
-                    console.error("Sign-out failed:", signOutErr.message);
-                    showOnScreenNotification("⚠️ Logout failed: " + signOutErr.message, true);
+                if (hasSession && supabaseClient && supabaseClient.auth && typeof supabaseClient.auth.signOut === 'function') {
+                    try {
+                        const { error: signOutErr } = await supabaseClient.auth.signOut({ scope: 'local' });
+                        if (signOutErr) {
+                            console.warn("Local sign-out returned warning:", signOutErr.message);
+                            clearLocalSupabaseAuthTokens();
+                        }
+                    } catch (signOutEx) {
+                        console.warn("Local sign-out exception:", signOutEx && signOutEx.message ? signOutEx.message : signOutEx);
+                        clearLocalSupabaseAuthTokens();
+                    }
+                }
+            } catch (err) {
+                console.warn("Sign-out runtime warning:", err && err.message ? err.message : err);
+                clearLocalSupabaseAuthTokens();
+            } finally {
+                clearTimeout(configSaveTimeout);
+                clearTimeout(realtimeRenderTimeout);
+
+                window.latestAdminCloudSessions = [];
+                window.latestAdminRoomPinRows = [];
+                window.__adminTableQrTokenMap = {};
+                window.__rfCloudAnalyticsCache = {};
+                window.__rfActiveSettlementLocks = {};
+                if (typeof closeAdminSettlePaymentModal === 'function') closeAdminSettlePaymentModal(true);
+
+                if (window.adminBillingLiveRefreshTimer) {
+                    clearInterval(window.adminBillingLiveRefreshTimer);
+                    window.adminBillingLiveRefreshTimer = null;
+                }
+                if (window.adminApprovalTickerTimer) {
+                    clearInterval(window.adminApprovalTickerTimer);
+                    window.adminApprovalTickerTimer = null;
+                }
+                if (window.billingOrdersChannel) {
+                    const ch = window.billingOrdersChannel;
+                    window.billingOrdersChannel = null;
+                    try { await supabaseClient.removeChannel(ch); } catch (e) { }
+                }
+                if (window.billingSessionsChannel) {
+                    const ch = window.billingSessionsChannel;
+                    window.billingSessionsChannel = null;
+                    try { await supabaseClient.removeChannel(ch); } catch (e) { }
+                }
+                if (window.billingRoomPinsChannel) {
+                    const ch = window.billingRoomPinsChannel;
+                    window.billingRoomPinsChannel = null;
+                    try { await supabaseClient.removeChannel(ch); } catch (e) { }
+                }
+                if (typeof kdsRealtimeChannelInstance !== 'undefined' && kdsRealtimeChannelInstance) {
+                    const kdsCh = kdsRealtimeChannelInstance;
+                    kdsRealtimeChannelInstance = null;
+                    try { await supabaseClient.removeChannel(kdsCh); } catch (e) { }
+                }
+                if (typeof kdsClockIntervalTimerId !== 'undefined' && kdsClockIntervalTimerId) {
+                    clearInterval(kdsClockIntervalTimerId);
+                    kdsClockIntervalTimerId = null;
+                }
+                isKDSActive = false;
+                if (typeof releaseKdsScreenWakeLock === 'function') {
+                    try { await releaseKdsScreenWakeLock(); } catch (e) { }
+                }
+
+                const adminDashEl = document.getElementById('adminDashboard');
+                if (adminDashEl) adminDashEl.style.display = 'none';
+                const analyticsDashEl = document.getElementById('analyticsDashboard');
+                if (analyticsDashEl) analyticsDashEl.style.display = 'none';
+                const kdsDashEl = document.getElementById('kitchenDashboard');
+                if (kdsDashEl) kdsDashEl.style.display = 'none';
+                const custViewEl = document.getElementById('customerView');
+                if (custViewEl) custViewEl.style.display = 'block';
+
+                if (typeof renderCustomerMenu === 'function') renderCustomerMenu();
+                showOnScreenNotification("👋 Logged out successfully!");
+                window.__rfLogoutInFlight = false;
+            }
+        }
+
+        // ===================================================================
+        // 🗑️ PASSWORD-VERIFIED COMPLETE OWNER ACCOUNT DELETION
+        // ===================================================================
+        window.__rfDeleteAccountInFlight = false;
+
+        function setDeleteAccountError(msg) {
+            const errEl = document.getElementById('deleteAccountErrorMsg');
+            if (!errEl) return;
+            if (!msg) {
+                errEl.style.display = 'none';
+                errEl.textContent = '';
+            } else {
+                errEl.style.display = 'block';
+                errEl.textContent = String(msg);
+            }
+        }
+
+        async function openDeleteAccountModal() {
+            const modalEl = document.getElementById('deleteAccountModal');
+            if (!modalEl) return;
+
+            let activeEmail = String(hotelGlobalScopeID || '').trim();
+            try {
+                if (supabaseClient && supabaseClient.auth && typeof supabaseClient.auth.getSession === 'function') {
+                    const { data } = await supabaseClient.auth.getSession();
+                    const sessEmail = data && data.session && data.session.user && data.session.user.email
+                        ? String(data.session.user.email).trim()
+                        : '';
+                    if (sessEmail) activeEmail = sessEmail;
+                }
+            } catch (e) { }
+
+            const emailLabelEl = document.getElementById('deleteAccountEmailLabel');
+            if (emailLabelEl) emailLabelEl.textContent = activeEmail || '—';
+
+            const pwdEl = document.getElementById('deleteAccountPasswordInput');
+            if (pwdEl) pwdEl.value = '';
+            setDeleteAccountError('');
+
+            const confirmBtn = document.getElementById('deleteAccountConfirmBtn');
+            const cancelBtn = document.getElementById('deleteAccountCancelBtn');
+            if (confirmBtn) {
+                confirmBtn.disabled = false;
+                confirmBtn.textContent = '🗑️ Permanently Delete Account';
+            }
+            if (cancelBtn) cancelBtn.disabled = false;
+
+            modalEl.style.display = 'flex';
+            if (pwdEl) {
+                setTimeout(() => { try { pwdEl.focus(); } catch (e) { } }, 50);
+            }
+        }
+        window.openDeleteAccountModal = openDeleteAccountModal;
+
+        function closeDeleteAccountModal(forceClose = false) {
+            if (window.__rfDeleteAccountInFlight && !forceClose) return;
+            const modalEl = document.getElementById('deleteAccountModal');
+            if (modalEl) modalEl.style.display = 'none';
+            const pwdEl = document.getElementById('deleteAccountPasswordInput');
+            if (pwdEl) pwdEl.value = '';
+            setDeleteAccountError('');
+        }
+        window.closeDeleteAccountModal = closeDeleteAccountModal;
+
+        async function cleanupOwnerStorageDishesFolder(sessionEmail) {
+            try {
+                if (!supabaseClient || !supabaseClient.storage) return;
+                const sanitizedFolder = String(sessionEmail || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
+                if (!sanitizedFolder) return;
+
+                const bucket = supabaseClient.storage.from('dishes');
+                if (!bucket || typeof bucket.list !== 'function') return;
+
+                for (let batch = 0; batch < 25; batch++) {
+                    const { data: listed, error: listErr } = await bucket.list(sanitizedFolder, { limit: 100 });
+                    if (listErr || !Array.isArray(listed) || listed.length === 0) break;
+
+                    const pathsToRemove = listed
+                        .filter(item => item && item.name)
+                        .map(item => `${sanitizedFolder}/${item.name}`);
+                    if (pathsToRemove.length === 0) break;
+
+                    const { error: remErr } = await bucket.remove(pathsToRemove);
+                    if (remErr || listed.length < 100) break;
+                }
+            } catch (e) {
+                console.warn('Storage dish cleanup skipped:', e && e.message);
+            }
+        }
+
+        function purgeDeletedAccountBrowserStorage(sessionEmail) {
+            const scopeCandidates = Array.from(new Set([
+                String(sessionEmail || '').trim(),
+                String(sessionEmail || '').trim().toLowerCase(),
+                String(hotelGlobalScopeID || '').trim(),
+                String(hotelGlobalScopeID || '').trim().toLowerCase()
+            ].filter(Boolean)));
+
+            const scopedBases = [
+                'rf_local_analytics_v1',
+                'rf_analytics_sync_queue_v1',
+                'rf_analytics_ledger_cache',
+                'restaurantMenuCat',
+                'restaurantFloors',
+                'restaurantTaxSettings',
+                'gameRulesConfig',
+                'restroflow_actual_brand_name',
+                'restaurantCustomPaymentQR',
+                'rf_admin_sec_settings',
+                'rf_mock_qr_tokens',
+                'rf_admin_rejects'
+            ];
+
+            scopeCandidates.forEach(scopeVal => {
+                scopedBases.forEach(baseKey => {
+                    try { localStorage.removeItem(`${baseKey}_${scopeVal}`); } catch (e) { }
+                    try { sessionStorage.removeItem(`${baseKey}_${scopeVal}`); } catch (e) { }
+                });
+            });
+
+            try { localStorage.removeItem('restaurantHotelClassificationID'); } catch (e) { }
+            try { localStorage.removeItem('restaurantCustomPaymentQR'); } catch (e) { }
+
+            try {
+                const legacyGlobal = safeJsonParse(localStorage.getItem('restaurant_order_analytics_map'), {});
+                if (legacyGlobal && typeof legacyGlobal === 'object') {
+                    scopeCandidates.forEach(c => { delete legacyGlobal[c]; });
+                    localStorage.setItem('restaurant_order_analytics_map', JSON.stringify(legacyGlobal));
+                }
+            } catch (e) { }
+
+            const lowerCandidates = scopeCandidates.map(s => s.toLowerCase());
+            try {
+                Object.keys(localStorage).forEach(k => {
+                    const kl = k.toLowerCase();
+                    if (lowerCandidates.some(c => kl.endsWith('_' + c) || kl.includes(c + '_'))) {
+                        localStorage.removeItem(k);
+                    }
+                });
+            } catch (e) { }
+
+            try {
+                sessionStorage.removeItem('rf_admin_boot_loader');
+                Object.keys(sessionStorage).forEach(k => {
+                    const kl = k.toLowerCase();
+                    if (lowerCandidates.some(c => kl.endsWith('_' + c) || kl.includes(c + '_'))) {
+                        sessionStorage.removeItem(k);
+                    }
+                });
+            } catch (e) { }
+        }
+
+        async function executePermanentAccountDeletion() {
+            if (window.__rfDeleteAccountInFlight) return;
+            window.__rfDeleteAccountInFlight = true;
+
+            const confirmBtn = document.getElementById('deleteAccountConfirmBtn');
+            const cancelBtn = document.getElementById('deleteAccountCancelBtn');
+            const pwdInput = document.getElementById('deleteAccountPasswordInput');
+            if (confirmBtn) {
+                confirmBtn.disabled = true;
+                confirmBtn.textContent = '⏳ Verifying & Deleting...';
+            }
+            if (cancelBtn) cancelBtn.disabled = true;
+            setDeleteAccountError('');
+
+            try {
+                if (!supabaseClient || !supabaseClient.auth || (window.supabase && window.supabase._isOfflineMock)) {
+                    setDeleteAccountError('❌ Cloud connection is required to delete your account.');
                     return;
                 }
 
+                // Step 1: Verify active session + non-empty password
+                const { data: sessionData, error: sessionErr } = await supabaseClient.auth.getSession();
+                const activeSession = sessionData && sessionData.session ? sessionData.session : null;
+                const sessionEmail = activeSession && activeSession.user && activeSession.user.email
+                    ? String(activeSession.user.email).trim()
+                    : '';
+                if (sessionErr || !activeSession || !sessionEmail) {
+                    setDeleteAccountError('❌ Active login session expired. Please sign in again.');
+                    return;
+                }
+
+                const enteredPassword = pwdInput ? String(pwdInput.value || '') : '';
+                if (!enteredPassword.trim()) {
+                    setDeleteAccountError('❌ Please enter your account password to confirm deletion.');
+                    return;
+                }
+
+                // Step 2: Mandatory Password Verification
+                const { data: authData, error: authErr } = await supabaseClient.auth.signInWithPassword({
+                    email: sessionEmail,
+                    password: enteredPassword
+                });
+                if (authErr || !authData || !authData.user) {
+                    setDeleteAccountError('❌ Incorrect password. Account deletion cancelled.');
+                    return;
+                }
+
+                // Step 3: Storage Cleanup via Storage API (best-effort)
+                await cleanupOwnerStorageDishesFolder(sessionEmail);
+
+                // Step 4: Edge Cache Purge (best-effort)
+                try {
+                    if (typeof purgeEdgeHotelMenuCache === 'function') {
+                        await Promise.race([
+                            purgeEdgeHotelMenuCache(sessionEmail),
+                            new Promise(resolve => setTimeout(resolve, 1000))
+                        ]);
+                    }
+                } catch (edgeErr) { }
+
+                // Step 5: Complete DB + Auth Wipe RPC
+                const { data: delRes, error: delErr } = await supabaseClient.rpc('delete_owner_account_completely');
+                if (delErr || !delRes || !delRes.success) {
+                    const msg = (delErr && delErr.message) || (delRes && delRes.message) || 'Account deletion failed.';
+                    setDeleteAccountError('❌ ' + msg);
+                    return;
+                }
+
+                // Step 6: Full Local Cleanup & Exit
+                clearTimeout(configSaveTimeout);
+                clearTimeout(realtimeRenderTimeout);
+                purgeDeletedAccountBrowserStorage(sessionEmail);
+
+                hotelGlobalScopeID = '';
+                window.hotelGlobalScopeID = '';
+                menuCategories = [];
+                floorData = [];
+                window.floorData = [];
+                localLiveRunningBill = [];
+                maximumClaimedDisc = 0;
+                window.maximumClaimedDisc = 0;
                 window.latestAdminCloudSessions = [];
                 window.latestAdminRoomPinRows = [];
                 window.__adminTableQrTokenMap = {};
@@ -16290,23 +16916,46 @@
                 }
                 isKDSActive = false;
                 if (typeof releaseKdsScreenWakeLock === 'function') {
-                    await releaseKdsScreenWakeLock();
+                    try { await releaseKdsScreenWakeLock(); } catch (e) { }
                 }
+
+                try {
+                    await supabaseClient.auth.signOut({ scope: 'local' });
+                } catch (signOutErr) { }
+
+                closeDeleteAccountModal(true);
 
                 const adminDashEl = document.getElementById('adminDashboard');
                 if (adminDashEl) adminDashEl.style.display = 'none';
                 const analyticsDashEl = document.getElementById('analyticsDashboard');
                 if (analyticsDashEl) analyticsDashEl.style.display = 'none';
+                const kdsDashEl = document.getElementById('kitchenDashboard');
+                if (kdsDashEl) kdsDashEl.style.display = 'none';
+                const saDashEl = document.getElementById('superAdminDashboard');
+                if (saDashEl) saDashEl.style.display = 'none';
+
                 const custViewEl = document.getElementById('customerView');
                 if (custViewEl) custViewEl.style.display = 'block';
+                if (typeof setCustomerQrLockState === 'function' && !getCustomerQrToken()) {
+                    setCustomerQrLockState(true, 'Account deleted', 'Your RestroFlow workspace has been permanently deleted.');
+                } else {
+                    renderCustomerMenu();
+                }
 
-                renderCustomerMenu();
-                showOnScreenNotification("👋 Logged out successfully!");
+                showOnScreenNotification('✅ Your RestroFlow account and all data have been permanently deleted.', false);
             } catch (err) {
-                console.error("🚨 Sign-out runtime exception logged:", err);
-                showOnScreenNotification("⚠️ Unable to complete logout safely.", true);
+                console.error('Delete account execution error:', err);
+                setDeleteAccountError('❌ ' + ((err && err.message) || 'Unable to complete account deletion.'));
+            } finally {
+                window.__rfDeleteAccountInFlight = false;
+                if (confirmBtn) {
+                    confirmBtn.disabled = false;
+                    confirmBtn.textContent = '🗑️ Permanently Delete Account';
+                }
+                if (cancelBtn) cancelBtn.disabled = false;
             }
         }
+        window.executePermanentAccountDeletion = executePermanentAccountDeletion;
 
         // =================================================================
         // 🕒 STEP 4: KITCHEN DISPLAY SYSTEM (KDS) OPERATIONAL SYSTEM
@@ -16845,6 +17494,8 @@
                     return;
                 }
 
+                window.__lastAdminBillSig = '';
+                if (typeof queueDebouncedBillRender === 'function') queueDebouncedBillRender();
                 showOnScreenNotification("✅ Order Completed & Dispatched!");
                 fetchActiveKitchenOrdersQueue();
                 if (typeof renderAnalyticsDashboard === 'function') {
@@ -16862,9 +17513,10 @@
         }
 
         function filterKdsView(targetFilterState) {
-            currentKdsFilterState = targetFilterState;
+            const nextFilter = (targetFilterState === 'PENDING' || targetFilterState === 'PREPARING') ? targetFilterState : 'PENDING';
+            currentKdsFilterState = nextFilter;
             document.querySelectorAll('#kitchenDashboard .category-tab-btn').forEach(b => b.classList.remove('active'));
-            let activeFilterBtn = document.getElementById(`kdsFilterBtn_${targetFilterState}`);
+            let activeFilterBtn = document.getElementById(`kdsFilterBtn_${nextFilter}`);
             if (activeFilterBtn) activeFilterBtn.classList.add('active');
             renderKdsInterfaceMatrix();
         }
@@ -17012,12 +17664,23 @@
             const actBtnEl = document.getElementById('activatePlanTriggerBtn');
             if (actBtnEl) actBtnEl.style.display = 'block';
 
-            // Sign out to clear session credentials tokens securely
+            // Sign out locally to clear session credentials without trapping UI or hitting global logout 403s
             try {
-                const { error: signOutErr } = await supabaseClient.auth.signOut();
-                if (signOutErr) console.warn("Paywall sign-out warning:", signOutErr.message);
+                let hasPaywallSession = false;
+                if (supabaseClient && supabaseClient.auth && typeof supabaseClient.auth.getSession === 'function') {
+                    const { data: sessData } = await supabaseClient.auth.getSession();
+                    hasPaywallSession = !!(sessData && sessData.session);
+                }
+                if (hasPaywallSession && supabaseClient && supabaseClient.auth && typeof supabaseClient.auth.signOut === 'function') {
+                    const { error: signOutErr } = await supabaseClient.auth.signOut({ scope: 'local' });
+                    if (signOutErr) {
+                        console.warn("Paywall sign-out warning:", signOutErr.message);
+                        clearLocalSupabaseAuthTokens();
+                    }
+                }
             } catch (e) {
                 console.warn("Paywall sign-out exception:", e);
+                clearLocalSupabaseAuthTokens();
             }
             const custEl = document.getElementById('customerView');
             if (custEl) custEl.style.display = 'block';

@@ -4599,10 +4599,11 @@ DECLARE
     v_session_suffix text := '';
     v_price_check jsonb;
     v_unit_price numeric;
-    v_session record;
+    v_session public.table_sessions%ROWTYPE;
     v_bill jsonb := '[]'::jsonb;
     v_new_bill jsonb := '[]'::jsonb;
     v_elem jsonb;
+    v_elem_qty integer := 0;
     v_found boolean := false;
     v_idx integer;
     v_order_id uuid;
@@ -4613,6 +4614,10 @@ BEGIN
 
     IF v_clean_hotel = '' OR v_clean_table = '' OR v_clean_dish = '' THEN
         RETURN jsonb_build_object('success', false, 'code', 'INVALID_INPUT', 'message', 'Missing hotel, table, or dish.');
+    END IF;
+
+    IF v_clean_size NOT IN ('S', 'M', 'L') THEN
+        RETURN jsonb_build_object('success', false, 'code', 'INVALID_SIZE', 'message', 'Dish size must be S, M, or L.');
     END IF;
 
     IF v_qty < 1 OR v_qty > 50 THEN
@@ -4634,40 +4639,85 @@ BEGIN
             'message', coalesce(v_price_check ->> 'message', 'Dish not found in hotel menu.')
         );
     END IF;
-    v_clean_dish := v_price_check ->> 'dish_name';
-    v_unit_price := (v_price_check ->> 'unit_price')::numeric;
+    v_clean_dish := nullif(trim(coalesce(v_price_check ->> 'dish_name', '')), '');
+    IF v_clean_dish IS NULL THEN
+        RETURN jsonb_build_object('success', false, 'code', 'INVALID_DISH', 'message', 'Dish name cannot be empty.');
+    END IF;
+    v_unit_price := greatest(0::numeric, coalesce((v_price_check ->> 'unit_price')::numeric, 0));
 
     PERFORM pg_advisory_xact_lock(
         hashtext(lower(v_clean_hotel) || ':' || lower(replace(v_session_suffix, '-', '_')))
     );
     PERFORM set_config('app.restroflow_rpc', '1', true);
 
-    SELECT *
+    SELECT ts.*
     INTO v_session
-    FROM public.table_sessions
-    WHERE length(table_id) > length(v_clean_hotel) + 1
-      AND lower(left(table_id, length(v_clean_hotel) + 1)) = lower(v_clean_hotel) || '_'
+    FROM public.table_sessions ts
+    WHERE length(ts.table_id) > length(v_clean_hotel) + 1
+      AND lower(left(ts.table_id, length(v_clean_hotel) + 1)) = lower(v_clean_hotel) || '_'
       AND (
-          lower(table_id) = lower(v_clean_table)
-          OR lower(replace(substring(table_id FROM length(v_clean_hotel) + 2), '-', '_'))
+          lower(trim(ts.table_id)) = lower(v_clean_table)
+          OR lower(replace(substring(ts.table_id FROM length(v_clean_hotel) + 2), '-', '_'))
              = lower(replace(v_session_suffix, '-', '_'))
       )
-    ORDER BY (lower(table_id) = lower(v_clean_table)) DESC
+    ORDER BY (lower(trim(ts.table_id)) = lower(v_clean_table)) DESC
     FOR UPDATE
     LIMIT 1;
 
-    IF FOUND THEN
-        v_clean_table := v_session.table_id;
-        v_bill := CASE WHEN jsonb_typeof(v_session.live_bill::jsonb) = 'array' THEN v_session.live_bill::jsonb ELSE '[]'::jsonb END;
+    IF NOT FOUND THEN
+        INSERT INTO public.table_sessions (
+            table_id, live_bill, discount_claimed, waiter_bell, payment_status, session_mode
+        )
+        VALUES (
+            v_clean_table, '[]'::jsonb, 0, false, 'PENDING', 'IDLE'
+        )
+        ON CONFLICT (table_id) DO NOTHING;
+
+        SELECT ts.*
+        INTO v_session
+        FROM public.table_sessions ts
+        WHERE ts.table_id = v_clean_table
+           OR lower(trim(ts.table_id)) = lower(v_clean_table)
+        ORDER BY (ts.table_id = v_clean_table) DESC
+        FOR UPDATE
+        LIMIT 1;
+
+        IF NOT FOUND THEN
+            RETURN jsonb_build_object(
+                'success', false,
+                'code', 'SESSION_INIT_FAILED',
+                'message', 'Unable to initialize table session row.'
+            );
+        END IF;
     END IF;
+
+    v_clean_table := v_session.table_id;
+    IF length(v_clean_table) > length(v_clean_hotel) + 1
+       AND lower(left(v_clean_table, length(v_clean_hotel) + 1)) = lower(v_clean_hotel) || '_' THEN
+        v_session_suffix := substring(v_clean_table FROM length(v_clean_hotel) + 2);
+    END IF;
+
+    v_bill := CASE
+        WHEN v_session.live_bill IS NOT NULL AND jsonb_typeof(v_session.live_bill::jsonb) = 'array'
+            THEN v_session.live_bill::jsonb
+        ELSE '[]'::jsonb
+    END;
 
     FOR v_idx IN 0 .. jsonb_array_length(v_bill) - 1
     LOOP
         v_elem := v_bill -> v_idx;
+        IF v_elem IS NULL OR jsonb_typeof(v_elem) <> 'object' THEN
+            CONTINUE;
+        END IF;
         IF NOT v_found
            AND lower(trim(coalesce(v_elem ->> 'name', ''))) = lower(v_clean_dish)
-           AND upper(coalesce(v_elem ->> 'size', 'M')) = v_clean_size THEN
-            v_elem := jsonb_set(v_elem, '{qty}', to_jsonb(coalesce((v_elem ->> 'qty')::integer, 0) + v_qty));
+           AND upper(coalesce(nullif(trim(v_elem ->> 'size'), ''), 'M')) = v_clean_size THEN
+            v_elem_qty := CASE
+                WHEN trim(coalesce(v_elem ->> 'qty', '')) ~ '^\d+$'
+                    THEN (v_elem ->> 'qty')::integer
+                ELSE 0
+            END;
+            v_elem := jsonb_set(v_elem, '{qty}', to_jsonb(greatest(1, v_elem_qty + v_qty)));
             v_found := true;
         END IF;
         v_new_bill := v_new_bill || jsonb_build_array(v_elem);
@@ -4679,19 +4729,10 @@ BEGIN
         );
     END IF;
 
-    IF FOUND THEN
-        UPDATE public.table_sessions
-        SET live_bill = v_new_bill,
-            payment_status = CASE WHEN upper(coalesce(v_session.payment_status, '')) = 'SUCCESS_PAID' THEN 'PENDING' ELSE payment_status END
-        WHERE table_id = v_session.table_id;
-    ELSE
-        INSERT INTO public.table_sessions (
-            table_id, live_bill, discount_claimed, waiter_bell, payment_status
-        )
-        VALUES (
-            v_clean_table, v_new_bill, 0, false, 'PENDING'
-        );
-    END IF;
+    UPDATE public.table_sessions
+    SET live_bill = v_new_bill,
+        payment_status = CASE WHEN upper(coalesce(v_session.payment_status, '')) = 'SUCCESS_PAID' THEN 'PENDING' ELSE payment_status END
+    WHERE table_id = v_session.table_id;
 
     IF coalesce(p_send_to_kds, false) THEN
         INSERT INTO public.active_orders (hotel_id, table_id, status)
@@ -4708,8 +4749,15 @@ BEGIN
         'table_id', v_clean_table,
         'order_id', v_order_id,
         'live_bill', v_new_bill,
-        'discount_claimed', CASE WHEN FOUND THEN coalesce(v_session.discount_claimed, 0) ELSE 0 END
+        'discount_claimed', coalesce(v_session.discount_claimed, 0)
     );
+EXCEPTION
+    WHEN unique_violation OR foreign_key_violation OR not_null_violation OR check_violation THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'code', SQLSTATE,
+            'message', SQLERRM
+        );
 END;
 $$;
 
@@ -5961,6 +6009,123 @@ $$;
 
 revoke all on function public.record_daily_sales_settlement(text, date, text, text, text, numeric, numeric, numeric, numeric, text, jsonb) from public, anon, authenticated;
 grant execute on function public.record_daily_sales_settlement(text, date, text, text, text, numeric, numeric, numeric, numeric, text, jsonb) to authenticated, service_role;
+
+-- =====================================================================
+-- 19. COMPLETE OWNER ACCOUNT & DATA DELETION RPC
+-- =====================================================================
+
+drop function if exists public.delete_owner_account_completely();
+create or replace function public.delete_owner_account_completely()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    v_user_id uuid := auth.uid();
+    v_email text := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
+    v_escaped_prefix text := '';
+begin
+    if v_user_id IS NULL OR v_email = '' then
+        return jsonb_build_object(
+            'success', false,
+            'code', 'UNAUTHORIZED',
+            'message', 'Authenticated owner session required.'
+        );
+    end if;
+
+    if coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'founder' then
+        return jsonb_build_object(
+            'success', false,
+            'code', 'FOUNDER_PROTECTED',
+            'message', 'Founder master account cannot be self-deleted from this panel.'
+        );
+    end if;
+
+    perform set_config('app.restroflow_rpc', '1', true);
+
+    v_escaped_prefix := replace(replace(replace(v_email, '\', '\\'), '%', '\%'), '_', '\_') || '\_%';
+
+    delete from public.order_items
+    where order_id in (
+        select id
+        from public.active_orders
+        where lower(trim(hotel_id)) = v_email
+    );
+
+    delete from public.active_orders
+    where lower(trim(hotel_id)) = v_email;
+
+    delete from public.table_sessions
+    where lower(table_id) like v_escaped_prefix escape '\'
+       or left(lower(table_id), length(v_email) + 1) = v_email || '_'
+       or user_id = v_user_id;
+
+    delete from public.room_access_pins
+    where lower(trim(hotel_id)) = v_email;
+
+    delete from public.table_qr_tokens
+    where lower(trim(hotel_id)) = v_email;
+
+    if to_regclass('public.blocked_order_devices') IS NOT NULL then
+        delete from public.blocked_order_devices
+        where lower(trim(hotel_id)) = v_email;
+    end if;
+
+    if to_regclass('public.arcade_game_runs') IS NOT NULL then
+        delete from public.arcade_game_runs
+        where lower(trim(hotel_id)) = v_email;
+    end if;
+
+    if to_regclass('public.daily_sales_summary') IS NOT NULL then
+        delete from public.daily_sales_summary
+        where lower(trim(hotel_id)) = v_email;
+    end if;
+
+    if to_regclass('public.subscription_payments') IS NOT NULL then
+        update public.subscription_payments
+        set hotel_id = 'deleted_' || substr(md5(v_email), 1, 12),
+            notes_meta = case
+                when notes_meta is null then null
+                else jsonb_build_object('anonymized', true)
+            end
+        where lower(trim(hotel_id)) = v_email;
+    end if;
+
+    if to_regclass('public.login_rate_limits') IS NOT NULL then
+        delete from public.login_rate_limits
+        where lower(trim(identifier)) = v_email;
+    end if;
+
+    if to_regclass('public.dish_sales_analytics') IS NOT NULL then
+        delete from public.dish_sales_analytics
+        where hotel_id = v_user_id;
+    end if;
+
+    delete from public.subscriptions
+    where lower(trim(id)) = v_email;
+
+    delete from public.hotel_config
+    where lower(trim(id)) = v_email
+       or user_id = v_user_id;
+
+    if to_regclass('public.users') IS NOT NULL then
+        delete from public.users
+        where id = v_user_id;
+    end if;
+
+    delete from auth.users
+    where id = v_user_id;
+
+    return jsonb_build_object(
+        'success', true,
+        'deleted_email', v_email
+    );
+end;
+$$;
+
+revoke all on function public.delete_owner_account_completely() from public, anon, authenticated;
+grant execute on function public.delete_owner_account_completely() to authenticated, service_role;
 
 -- Reload PostgREST schema cache immediately so REST & RPC calls resolve without delay
 NOTIFY pgrst, 'reload schema';

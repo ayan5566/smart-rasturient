@@ -22,6 +22,11 @@
             var lastPopupTriggerTime = 0;
             var isCheckingConnection = false;
             var restoredTimer = null;
+            var barRestoredTimer = null;
+            var reconnectBackoffTimer = null;
+            var reconnectAttemptCount = 0;
+            var RECONNECT_BACKOFF_MS = [5000, 10000, 20000, 30000];
+            var nativeFetch = (typeof window.fetch === 'function') ? window.fetch.bind(window) : null;
 
             var nativeConsoleError = console.error ? console.error.bind(console) : function () { };
             var nativeConsoleWarn = console.warn ? console.warn.bind(console) : function () { };
@@ -95,8 +100,7 @@
             }, true);
 
             // Fetch wrapper
-            if (typeof window.fetch === 'function') {
-                var originalFetch = window.fetch;
+            if (nativeFetch) {
                 window.fetch = async function () {
                     var args = Array.prototype.slice.call(arguments);
                     if (!navigator.onLine) {
@@ -104,7 +108,7 @@
                         throw new TypeError('Network connection offline');
                     }
                     try {
-                        return await originalFetch.apply(this, args);
+                        return await nativeFetch.apply(window, args);
                     } catch (err) {
                         if (!navigator.onLine || isNetworkError([err])) {
                             showOfflineNotification();
@@ -562,11 +566,50 @@
                 }
             }
 
+            function clearReconnectBackoffTimer() {
+                if (reconnectBackoffTimer !== null) {
+                    clearTimeout(reconnectBackoffTimer);
+                    reconnectBackoffTimer = null;
+                }
+                reconnectAttemptCount = 0;
+            }
+
+            function scheduleReconnectBackoff() {
+                if (!isCurrentlyOffline) return;
+                if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                    if (reconnectBackoffTimer !== null) {
+                        clearTimeout(reconnectBackoffTimer);
+                        reconnectBackoffTimer = null;
+                    }
+                    return;
+                }
+                if (reconnectBackoffTimer !== null) return;
+                var delay = RECONNECT_BACKOFF_MS[Math.min(reconnectAttemptCount, RECONNECT_BACKOFF_MS.length - 1)];
+                reconnectBackoffTimer = setTimeout(async function () {
+                    reconnectBackoffTimer = null;
+                    if (!isCurrentlyOffline) return;
+                    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+                    reconnectAttemptCount++;
+                    var isReachable = await restroflowProbeConnection({ manual: false });
+                    if (isReachable) {
+                        showOnlineRestored();
+                    } else if (isCurrentlyOffline) {
+                        scheduleReconnectBackoff();
+                    }
+                }, delay);
+            }
+
             function showOfflineNotification() {
+                clearTimeout(restoredTimer);
+                clearTimeout(barRestoredTimer);
                 var now = Date.now();
-                if (now - lastPopupTriggerTime < 400) return;
-                lastPopupTriggerTime = now;
+                var wasAlreadyOffline = isCurrentlyOffline;
                 isCurrentlyOffline = true;
+                if (now - lastPopupTriggerTime < 400 && wasAlreadyOffline) {
+                    scheduleReconnectBackoff();
+                    return;
+                }
+                lastPopupTriggerTime = now;
 
                 ensureOfflineUIInjected();
 
@@ -613,10 +656,15 @@
                     bar.style.display = 'flex';
                     bar.classList.remove('rf-bar-online');
                 }
+
+                scheduleReconnectBackoff();
             }
 
             function showOnlineRestored() {
                 isCurrentlyOffline = false;
+                clearReconnectBackoffTimer();
+                clearTimeout(restoredTimer);
+                clearTimeout(barRestoredTimer);
                 ensureOfflineUIInjected();
 
                 var modal = document.getElementById('restroflowOfflineModal');
@@ -665,7 +713,8 @@
                     bar.classList.add('rf-bar-online');
                     var barText = document.getElementById('rfBarText');
                     if (barText) barText.innerText = "🟢 Internet connection restored! Reconnecting...";
-                    setTimeout(function () {
+                    clearTimeout(barRestoredTimer);
+                    barRestoredTimer = setTimeout(function () {
                         bar.style.display = 'none';
                         bar.classList.remove('rf-bar-online');
                     }, 2500);
@@ -713,30 +762,82 @@
                 } catch (e) { }
             }
 
-            async function restroflowProbeConnection() {
-                if (!navigator.onLine) return false;
+            function resolveSupabaseUrl() {
                 try {
-                    var controller = new AbortController();
-                    var timer = setTimeout(function () { controller.abort(); }, 3500);
-                    var testUrl = (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL + "/rest/v1/?_rfping=" : "favicon.png?_rfping=") + Date.now();
-                    var resp = await fetch(testUrl, {
-                        method: 'HEAD',
-                        cache: 'no-store',
-                        signal: controller.signal
-                    });
-                    clearTimeout(timer);
-                    return resp.ok || resp.status < 500;
-                } catch (e) {
-                    return new Promise(function (resolve) {
-                        var img = new Image();
-                        img.onload = function () { resolve(true); };
-                        img.onerror = function () { resolve(false); };
-                        img.src = "favicon.png?_rfping=" + Date.now();
-                        setTimeout(function () { resolve(false); }, 3000);
-                    });
+                    if (typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL) return String(SUPABASE_URL).trim();
+                } catch (e) { }
+                if (window.SUPABASE_URL) return String(window.SUPABASE_URL).trim();
+                if (window.supabaseClient && window.supabaseClient.supabaseUrl) return String(window.supabaseClient.supabaseUrl).trim();
+                return '';
+            }
+
+            function resolveSupabaseAnonKey() {
+                try {
+                    if (typeof SUPABASE_ANON_KEY !== 'undefined' && SUPABASE_ANON_KEY) return String(SUPABASE_ANON_KEY).trim();
+                } catch (e) { }
+                if (window.SUPABASE_ANON_KEY) return String(window.SUPABASE_ANON_KEY).trim();
+                if (window.supabaseClient && window.supabaseClient.supabaseKey) return String(window.supabaseClient.supabaseKey).trim();
+                return '';
+            }
+
+            async function restroflowProbeConnection(options) {
+                var opts = (options && typeof options === 'object') ? options : {};
+                var manual = !!opts.manual;
+
+                if (typeof navigator !== 'undefined' && navigator.onLine === false && !manual) {
+                    return false;
+                }
+
+                if (window.__rfActiveProbePromise) {
+                    return window.__rfActiveProbePromise;
+                }
+
+                var sbUrl = resolveSupabaseUrl();
+                var sbAnonKey = resolveSupabaseAnonKey();
+                var probeFetch = nativeFetch || (typeof window.fetch === 'function' ? window.fetch.bind(window) : null);
+                if (!sbUrl || !sbAnonKey || !probeFetch) {
+                    return false;
+                }
+
+                var healthUrl = sbUrl.replace(/\/+$/, '') + '/auth/v1/health';
+                var probePromise = (async function () {
+                    var controller = (typeof AbortController === 'function') ? new AbortController() : null;
+                    var timer = controller ? setTimeout(function () {
+                        try { controller.abort(); } catch (err) { }
+                    }, 4000) : null;
+
+                    try {
+                        var resp = await probeFetch(healthUrl, {
+                            method: 'GET',
+                            cache: 'no-store',
+                            headers: {
+                                'apikey': sbAnonKey,
+                                'Authorization': 'Bearer ' + sbAnonKey
+                            },
+                            signal: controller ? controller.signal : undefined
+                        });
+                        return !!(resp && resp.ok);
+                    } catch (err) {
+                        return false;
+                    } finally {
+                        if (timer !== null) {
+                            clearTimeout(timer);
+                            timer = null;
+                        }
+                    }
+                })();
+
+                window.__rfActiveProbePromise = probePromise;
+                try {
+                    return await probePromise;
+                } finally {
+                    if (window.__rfActiveProbePromise === probePromise) {
+                        window.__rfActiveProbePromise = null;
+                    }
                 }
             }
 
+            window.restroflowProbeConnection = restroflowProbeConnection;
             window.showRestroFlowOfflinePopup = showOfflineNotification;
             window.showRestroFlowOnlineRestored = showOnlineRestored;
 
@@ -768,8 +869,12 @@
                 }
                 if (status) status.innerText = "Testing network connection...";
 
-                var isOnline = await restroflowProbeConnection();
-                isCheckingConnection = false;
+                var isOnline = false;
+                try {
+                    isOnline = await restroflowProbeConnection({ manual: true });
+                } finally {
+                    isCheckingConnection = false;
+                }
 
                 if (isOnline) {
                     showOnlineRestored();
@@ -785,6 +890,7 @@
                         void card.offsetWidth;
                         card.classList.add('rf-shake');
                     }
+                    scheduleReconnectBackoff();
                 }
             };
 
@@ -796,11 +902,18 @@
             };
 
             window.addEventListener('offline', function () {
+                clearReconnectBackoffTimer();
                 showOfflineNotification();
             });
 
-            window.addEventListener('online', function () {
-                showOnlineRestored();
+            window.addEventListener('online', async function () {
+                clearReconnectBackoffTimer();
+                var isOnline = await restroflowProbeConnection({ manual: false });
+                if (isOnline) {
+                    showOnlineRestored();
+                } else if (isCurrentlyOffline) {
+                    scheduleReconnectBackoff();
+                }
             });
 
             if (!navigator.onLine) {
@@ -2051,6 +2164,8 @@
         //SUPABASE CLIENT TOP-LEVEL INITIALIZATION
         const SUPABASE_URL = "https://dintuoiiaynpcxzwjxhf.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRpbnR1b2lpYXlucGN4endqeGhmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxMzAwNzAsImV4cCI6MjA5NTcwNjA3MH0.C3SSyuVl303mt77c3ZU57HPTZMAcDZGorXBe3Ep99Yw";
+        window.SUPABASE_URL = SUPABASE_URL;
+        window.SUPABASE_ANON_KEY = SUPABASE_ANON_KEY;
         const SUPABASE_CLIENT_OPTIONS = {
             auth: {
                 autoRefreshToken: true,
@@ -2515,16 +2630,26 @@
             //EXACT INJECTION POINT: Game controls toggles manage ho rahe hain (Space/Snake buttons removed)
             if (document.getElementById('brickControls')) document.getElementById('brickControls').style.display = (selectedTargetMode === 'BRICK') ? 'flex' : 'none';
 
-            // Baki games ke liye engine direct launch ready rahega
-            if (document.getElementById('startBtn')) {
-                document.getElementById('startBtn').style.display = 'block';
-                document.getElementById('startBtn').innerText = "Launch " + selectedTargetMode + " Run Engine";
+            // Baki games ke liye engine direct launch ready rahega (only after QR validation)
+            const startBtnEl = document.getElementById('startBtn');
+            if (startBtnEl) {
+                if (window.isGameQrValidated) {
+                    startBtnEl.style.display = 'block';
+                    startBtnEl.innerText = "Launch " + selectedTargetMode + " Run Engine";
+                } else {
+                    startBtnEl.style.display = 'none';
+                }
             }
 
-            // Stage update code if already active in fullscreen modal layout
+            // Stage update code if already active in fullscreen modal layout and QR validated
             let gameBox = document.querySelector('.game-box');
-            if (gameBox && gameBox.classList.contains('fullscreen-arcade-active')) {
+            if (window.isGameQrValidated && gameBox && gameBox.classList.contains('fullscreen-arcade-active')) {
                 startSelectedGame();
+            } else if (!window.isGameQrValidated) {
+                const statusElLocal = document.getElementById('gameScreenStatusMsg');
+                if (statusElLocal && statusElLocal.innerText.trim()) {
+                    statusElLocal.style.display = 'block';
+                }
             }
         }
 
@@ -2602,6 +2727,21 @@
         //FIXED: WATER LIQUID RESPONSIVE ENGINE (DYNAMIC CANVAS ENGINE)
         // ===================================================================
         function startSelectedGame() {
+            if (!window.isGameQrValidated) {
+                clearArcadeGameplayTimers();
+                stopArcadeLoop();
+                if (typeof stopArrowGame === 'function') stopArrowGame();
+                if (typeof stopRingsGame === 'function') stopRingsGame();
+                const startBtnGuard = document.getElementById('startBtn');
+                if (startBtnGuard) startBtnGuard.style.display = 'none';
+                const lossOverlayGuard = document.getElementById('inGameLossOverlay');
+                if (lossOverlayGuard) lossOverlayGuard.style.display = 'none';
+                const statusGuard = document.getElementById('gameScreenStatusMsg');
+                if (statusGuard && statusGuard.innerText.trim()) {
+                    statusGuard.style.display = 'block';
+                }
+                return;
+            }
             window.currentArcadeRunToken = '';
             window.currentArcadeRunGameKey = '';
             window.__arcadeRunStartPromise = null;
@@ -2620,7 +2760,7 @@
             if (couponDisplay) couponDisplay.style.display = "none";
 
             const statusMsg = document.getElementById('gameScreenStatusMsg');
-            if (statusMsg) statusMsg.style.display = "none";
+            if (statusMsg && window.isGameQrValidated) statusMsg.style.display = "none";
 
             const lossOverlay = document.getElementById('inGameLossOverlay');
             if (lossOverlay) lossOverlay.style.display = "none";
@@ -2798,7 +2938,7 @@
             }
 
             const statusMsg = document.getElementById('gameScreenStatusMsg');
-            if (statusMsg) statusMsg.style.display = "none";
+            if (statusMsg && window.isGameQrValidated) statusMsg.style.display = "none";
 
             const lossOverlay = document.getElementById('inGameLossOverlay');
             if (lossOverlay) lossOverlay.style.display = "none";
@@ -2853,11 +2993,12 @@
                 });
             });
 
-            // Auto-boot into activeGameMode from query parameter
+            // Determine initial mode from query parameter; launch ONLY after QR validation succeeds
             const validModes = ['FLAPPY', 'SPACE', 'SNAKE', 'BRICK', 'TOWER', 'HOCKEY', 'ARROW', 'RINGS'];
             const bootMode = (typeof activeGameMode !== 'undefined' && activeGameMode) ? String(activeGameMode).toUpperCase() : 'FLAPPY';
-            if (validModes.includes(bootMode) && typeof switchGameMode === 'function') {
-                switchGameMode(bootMode);
+            const initialStartBtn = document.getElementById('startBtn');
+            if (initialStartBtn && !window.isGameQrValidated) {
+                initialStartBtn.style.display = 'none';
             }
 
             // ===================================================================
@@ -2880,6 +3021,10 @@
                 };
 
                 const failGameQrClosed = (msgText) => {
+                    clearArcadeGameplayTimers();
+                    stopArcadeLoop();
+                    if (typeof stopArrowGame === 'function') stopArrowGame();
+                    if (typeof stopRingsGame === 'function') stopRingsGame();
                     const prevQr = String(window.validatedGameQrToken || urlParamsGame.get('qr') || '').trim();
                     if (prevQr) invalidateGameQrCaches(prevQr);
                     window.isGameQrValidated = false;
@@ -2891,6 +3036,14 @@
                     clientCurrentActiveTable = '';
                     maximumClaimedDisc = 0;
                     window.maximumClaimedDisc = 0;
+                    ['flappyCanvas', 'spaceCanvas', 'snakeCanvas', 'brickCanvas', 'towerCanvas', 'hockeyCanvas', 'arrowCanvas', 'ringsCanvas'].forEach(id => {
+                        const cEl = document.getElementById(id);
+                        if (cEl) cEl.style.display = 'none';
+                    });
+                    ['arrowGameWrapper', 'ringsGameWrapper', 'hockeyControls', 'brickControls', 'couponDisplay', 'inGameLossOverlay', 'startBtn'].forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) el.style.display = 'none';
+                    });
                     const badge = document.getElementById('liveCoinBadge');
                     if (badge) badge.innerText = '0%';
                     stripGameForgedParams();
@@ -3148,7 +3301,11 @@
                     return false;
                 }
             };
-            window.resolveGameQrBootstrap();
+            Promise.resolve(window.resolveGameQrBootstrap()).then((ok) => {
+                if (ok && window.isGameQrValidated && validModes.includes(bootMode) && typeof switchGameMode === 'function') {
+                    switchGameMode(bootMode);
+                }
+            }).catch(() => { });
         });
 
         // ===================================================================
@@ -8812,7 +8969,8 @@
             const bootMode = validModes.includes(modeParam)
                 ? modeParam
                 : (validModes.includes(String(activeGameMode || '').toUpperCase()) ? String(activeGameMode).toUpperCase() : 'FLAPPY');
-            if (typeof switchGameMode === 'function') {
+            activeGameMode = bootMode;
+            if (window.isGameQrValidated && typeof switchGameMode === 'function') {
                 switchGameMode(bootMode);
                 if (typeof startSelectedGame === 'function') {
                     startSelectedGame();
@@ -10930,8 +11088,18 @@
             clearArcadeGameplayTimers();
             stopArcadeLoop();
 
-            // 2. Hide top status msg to eliminate overhead push & jump
+            // 2. Hide top status msg ONLY when QR is validated (never hide invalid-QR warning)
             let statusMsg = document.getElementById('gameScreenStatusMsg');
+            if (!window.isGameQrValidated) {
+                if (statusMsg && statusMsg.innerText.trim()) {
+                    statusMsg.style.display = "block";
+                }
+                let lossOverlayLocked = document.getElementById('inGameLossOverlay');
+                if (lossOverlayLocked) lossOverlayLocked.style.display = "none";
+                let startBtnLocked = document.getElementById('startBtn');
+                if (startBtnLocked) startBtnLocked.style.display = "none";
+                return;
+            }
             if (statusMsg) {
                 statusMsg.style.display = "none";
             }
